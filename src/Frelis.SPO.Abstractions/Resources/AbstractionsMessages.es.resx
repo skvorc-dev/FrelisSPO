@@ -107,6 +107,9 @@
   <data name="SchemaGeneratedLinkTableHasExtraColumns" xml:space="preserve">
     <value>La tabla de enlace '{0}' tiene columnas adicionales. Asígnela a una clase de enlace con dos referencias.</value>
   </data>
+  <data name="SchemaAuditGuardMissing" xml:space="preserve">
+    <value>La protección de auditoría de la tabla '{0}' falta, está deshabilitada o está desactualizada.</value>
+  </data>
   <data name="SchemaMismatchMany" xml:space="preserve">
     <value>La base de datos no coincide con el modelo: {0} diferencias: {1}. No se cambió nada.</value>
     <comment>Error codes: SPO1004</comment>

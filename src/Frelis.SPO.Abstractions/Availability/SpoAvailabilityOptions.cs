@@ -1,3 +1,5 @@
+using System.Collections.ObjectModel;
+
 namespace Frelis.SPO.Abstractions.Availability;
 
 /// <summary>How a data layer is checked and watched (D-185). Everything is set in code.</summary>
@@ -9,11 +11,13 @@ public sealed class SpoAvailabilityOptions
     // A timer takes at most about 49.7 days; a round limit below it leaves no rounding at the edge.
     private static readonly TimeSpan LongestWait = TimeSpan.FromDays(49);
 
-    private static readonly TimeSpan[] DefaultDelays = [TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(20), TimeSpan.FromSeconds(30)];
+    private sealed class RetryDelaySnapshot(TimeSpan[] delays) : ReadOnlyCollection<TimeSpan>(delays);
+
+    private static readonly RetryDelaySnapshot DefaultDelays = new([TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(20), TimeSpan.FromSeconds(30)]);
 
     private TimeSpan checkInterval = TimeSpan.FromSeconds(120);
     private TimeSpan checkTimeout = TimeSpan.FromSeconds(5);
-    private TimeSpan[] retryDelays = DefaultDelays;
+    private RetryDelaySnapshot retryDelays = DefaultDelays;
 
     /// <summary>The time between two checks while the layer is available, and while it is unavailable. 120 seconds by default; at most 49 days.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is not positive, or longer than 49 days.</exception>
@@ -44,6 +48,7 @@ public sealed class SpoAvailabilityOptions
     /// <summary>
     /// The waits before the retries after a failure: one retry per entry, so the count is the number of tries. 10, 20 and 30 seconds by
     /// default; each delay is at most 49 days; an empty list makes the first failure <see cref="SpoAvailabilityState.Unavailable"/> at once.
+    /// Assigning a list takes a read-only snapshot of its entries.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">A delay is not positive, or longer than 49 days.</exception>
     public IReadOnlyList<TimeSpan> RetryDelays
@@ -52,13 +57,19 @@ public sealed class SpoAvailabilityOptions
         set
         {
             ArgumentNullException.ThrowIfNull(value);
+            // A snapshot created here already owns and validates its buffer. Options copies can share it safely.
+            if (value is RetryDelaySnapshot snapshot)
+            {
+                retryDelays = snapshot;
+                return;
+            }
             var copy = value.ToArray();
             foreach (var delay in copy)
             {
                 ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(delay, TimeSpan.Zero);
                 ArgumentOutOfRangeException.ThrowIfGreaterThan(delay, LongestWait);
             }
-            retryDelays = copy;
+            retryDelays = new RetryDelaySnapshot(copy);
         }
     }
 

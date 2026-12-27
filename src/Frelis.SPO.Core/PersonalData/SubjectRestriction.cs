@@ -7,8 +7,10 @@ using Frelis.SPO.Abstractions.Providers;
 using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Audit;
+using Frelis.SPO.Core.Files;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.ObjectSpace;
+using Frelis.SPO.Core.Protection;
 
 namespace Frelis.SPO.Core.PersonalData;
 
@@ -124,7 +126,7 @@ internal static class SubjectRestriction
                     firstSubjectRoot = subjectRootId;
             }
 
-            foreach (var entry in model.SubjectPaths.EntriesOf(new EntityId(subjectRootId)))
+            foreach (var entry in model.SubjectPaths.MembershipOf(new EntityId(subjectRootId)))
             {
                 var entryRootId = (entry.Holder.Metadata.Hierarchy?.RootId ?? entry.Holder.Metadata.Id).Value;
                 if (entryRootId != holderRootId)
@@ -133,6 +135,44 @@ internal static class SubjectRestriction
                 subjectPred = subjectPred is null ? pathPred : new SpoOrPredicate(subjectPred, pathPred);
                 if (firstSubjectRoot == Guid.Empty)
                     firstSubjectRoot = subjectRootId;
+            }
+
+            if (FileOwnership.IsFile(new EntityId(holderRootId)))
+            {
+                var addedDirectOwner = false;
+                foreach (var fileOwner in model.SubjectPaths.FileOwnersOf(new EntityId(subjectRootId)))
+                {
+                    if (fileOwner.FileRootId.Value != holderRootId)
+                        continue;
+                    if (fileOwner.IsDirectSubjectOwner)
+                    {
+                        if (addedDirectOwner)
+                            continue;
+                        addedDirectOwner = true;
+                        var ownerTypeCol = holder.Table.Columns[holder.FindColumnByNumber(FilesModule.OwnerTypeNumber)].Name;
+                        var ownerIdCol = holder.Table.Columns[holder.FindColumnByNumber(FilesModule.OwnerIdNumber)].Name;
+                        var textKeys = restrictedKeys.Select(static k => (object)BoundData.RowKeyText(k)).ToArray();
+                        var directFile = new SpoAndPredicate(
+                            new SpoComparisonPredicate(ownerTypeCol, SpoComparisonOperator.Equal, subjectRootId),
+                            InPredicate(ownerIdCol, textKeys));
+                        subjectPred = subjectPred is null ? directFile : new SpoOrPredicate(subjectPred, directFile);
+                        if (firstSubjectRoot == Guid.Empty)
+                            firstSubjectRoot = subjectRootId;
+                    }
+                    else if (!FileOwnership.IsFile(fileOwner.Owner.Metadata.Hierarchy?.RootId ?? fileOwner.Owner.Metadata.Id))
+                    {
+                        var ownerPath = PathInCondition(model, rowScope, fileOwner.Owner, fileOwner.OwnerPath, 0, restrictedKeys);
+                        var nonNullFile = new SpoNullCheckPredicate(fileOwner.FileFkColumn, IsNull: false);
+                        SpoPredicate ownerPred = new SpoAndPredicate(ownerPath, nonNullFile);
+                        if (fileOwner.Owner.Table.TypeFilter is { } ownerTf)
+                            ownerPred = new SpoAndPredicate(ownerTf, ownerPred);
+                        var ownerWhere = rowScope.Where(fileOwner.Owner.Table, ownerPred, filtered: false);
+                        var fileSubquery = new SpoSubqueryPredicate(keyCol, RowScope.StoredOf(fileOwner.Owner.Table), fileOwner.FileFkColumn, ownerWhere);
+                        subjectPred = subjectPred is null ? fileSubquery : new SpoOrPredicate(subjectPred, fileSubquery);
+                        if (firstSubjectRoot == Guid.Empty)
+                            firstSubjectRoot = subjectRootId;
+                    }
+                }
             }
         }
 
@@ -181,7 +221,7 @@ internal static class SubjectRestriction
             if (endRootId == subjectRootId)
                 Add(InPredicate(column, restrictedKeys), subjectRootId, restrictedKeys.Count);
 
-            foreach (var entry in model.SubjectPaths.EntriesOf(new EntityId(subjectRootId)))
+            foreach (var entry in model.SubjectPaths.MembershipOf(new EntityId(subjectRootId)))
             {
                 var holder = entry.Holder;
                 if ((holder.Metadata.Hierarchy?.RootId ?? holder.Metadata.Id).Value != endRootId)

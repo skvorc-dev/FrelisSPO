@@ -107,6 +107,9 @@
   <data name="SchemaGeneratedLinkTableHasExtraColumns" xml:space="preserve">
     <value>Spojna tablica '{0}' ima dodatne stupce. Mapirajte je kao spojnu klasu s dvije reference.</value>
   </data>
+  <data name="SchemaAuditGuardMissing" xml:space="preserve">
+    <value>Revizijska zaštita tablice '{0}' nedostaje, onemogućena je ili je zastarjela.</value>
+  </data>
   <data name="SchemaMismatchMany" xml:space="preserve">
     <value>Baza podataka ne odgovara modelu: {0} razlika: {1}. Ništa nije promijenjeno.</value>
     <comment>Error codes: SPO1004</comment>

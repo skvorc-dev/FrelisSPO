@@ -35,7 +35,8 @@ internal sealed record SetRow(
     SpoKeyValue Key,
     bool IsSubject,
     IReadOnlyList<string> Paths,
-    IReadOnlyList<SetCell> Cells);
+    IReadOnlyList<SetCell> Cells,
+    Guid? CompanyId = null);
 
 /// <summary>One many-to-many link row connecting a row in the subject's set to another row (represented as a reference only).</summary>
 internal sealed record SetLink(

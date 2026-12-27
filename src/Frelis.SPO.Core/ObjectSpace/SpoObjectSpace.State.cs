@@ -322,7 +322,7 @@ internal sealed partial class SpoObjectSpace
                 return;
             List<(SPOLiteObject Entity, List<string> Names)>? restored = null;
             // A mark can go from the object itself and, after a commit that did not finish, from what it owns.
-            var marked = hiddenByMark is not null && (tracked.PendingDelete || cascaded is not null) ? MarkedForDelete() : null;
+            var marked = WatchesHiddenReferences && (tracked.PendingDelete || cascaded is not null) ? MarkedForDelete() : null;
             DiscardOne(tracked, ref restored);
             if (marked is not null)
                 ResolveReferencesToUnmarked(marked, ref restored);
@@ -472,6 +472,7 @@ internal sealed partial class SpoObjectSpace
             UndoLinks(); // while the new objects are still tracked: the pending links leave the loaded collections
             List<(SPOLiteObject Entity, List<string> Names)>? restored = null;
             List<Tracked>? marked = null;
+            var watchesHiddenReferences = WatchesHiddenReferences;
             // Forget changes the map, so the entries are walked from a copy.
             foreach (var tracked in map.Values.ToArray())
             {
@@ -486,7 +487,7 @@ internal sealed partial class SpoObjectSpace
                 // decides about the rest.
                 if (!tracked.Settled)
                 {
-                    if (tracked.PendingDelete && hiddenByMark is not null)
+                    if (tracked.PendingDelete && watchesHiddenReferences)
                         (marked ??= []).Add(tracked);
                     Revert(tracked, ref restored);
                     Core.Audit.AuditReconstructor.ClearPendingRevert(tracked.Entity);
@@ -521,16 +522,33 @@ internal sealed partial class SpoObjectSpace
 
     private List<Tracked> MarkedForDelete() => [.. map.Values.Where(static t => t.PendingDelete)];
 
+    private bool WatchesHiddenReferences => hiddenByMark is { Count: > 0 } || OpenChildren > 0;
+
     // A reference read for the first time while its target was marked for delete is loaded as nothing although its key stayed.
     // With the mark gone it gives the target again. Only those: a filter or a rule that hides a target still hides it.
     private void ResolveReferencesToUnmarked(List<Tracked> marked, ref List<(SPOLiteObject Entity, List<string> Names)>? restored)
     {
-        if (hiddenByMark is not { Count: > 0 } hidden)
+        if (!WatchesHiddenReferences)
             return;
         var unmarked = new Dictionary<(string Entity, SpoKeyValue Key), Tracked>(marked.Count);
         foreach (var tracked in marked)
             if (!tracked.PendingDelete)
                 unmarked[(tracked.Info.Identity, tracked.Key)] = tracked;
+        ResolveReferencesToUnmarked(unmarked, ref restored);
+    }
+
+    private void ResolveReferencesToUnmarked(Dictionary<(string Entity, SpoKeyValue Key), Tracked> unmarked,
+        ref List<(SPOLiteObject Entity, List<string> Names)>? restored)
+    {
+        if (hiddenByMark is { Count: > 0 } hidden)
+            ResolveLocalReferencesToUnmarked(unmarked, hidden, ref restored);
+        foreach (var child in ChildrenNow())
+            child.ResolveReferencesToUnmarked(unmarked, ref restored);
+    }
+
+    private void ResolveLocalReferencesToUnmarked(Dictionary<(string Entity, SpoKeyValue Key), Tracked> unmarked,
+        HashSet<(SPOLiteObject Referrer, AssociationMetadata Association)> hidden, ref List<(SPOLiteObject Entity, List<string> Names)>? restored)
+    {
         foreach (var reference in hidden.ToArray())
         {
             var (referrer, association) = reference;
@@ -546,7 +564,12 @@ internal sealed partial class SpoObjectSpace
                 || !unmarked.TryGetValue((target.Identity, new SpoKeyValue(key)), out var owner)
                 || !association.TargetClrType.IsInstanceOfType(owner.Entity))
                 continue;
-            association.SetValue(referrer, owner.Entity);
+            if (ChainHides(owner.Info.Identity, owner.Key))
+                continue;
+            var resolved = parent is null ? owner.Entity : CopyOfAbove(owner.Info, owner.Key);
+            if (resolved is null || !association.TargetClrType.IsInstanceOfType(resolved))
+                continue;
+            association.SetValue(referrer, resolved);
             (restored ??= []).Add((referrer, [association.Name]));
             hidden.Remove(reference);
         }

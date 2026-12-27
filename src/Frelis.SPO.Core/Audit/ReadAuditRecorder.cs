@@ -28,12 +28,14 @@ internal static class ReadAuditRecorder
         int rowCount,
         IReadOnlyList<string>? returnedKeys,
         CancellationToken cancellationToken,
-        SpoObjectSpace? owner = null)
+        SpoObjectSpace? owner = null,
+        Guid? companyId = null,
+        bool explicitCompany = false)
     {
         if (model.AuditReadTable is null)
             return ValueTask.CompletedTask;
 
-        var record = Prepare(model, context, systemReason, entityId, entityName, filterText, rowCount, returnedKeys);
+        var record = Prepare(model, context, systemReason, entityId, entityName, filterText, rowCount, returnedKeys, companyId, explicitCompany);
         return RecordPreparedAsync(async, model, connection, activeTransaction, logChannel, record, cancellationToken, owner);
     }
 
@@ -45,7 +47,9 @@ internal static class ReadAuditRecorder
         string entityName,
         string? filterText,
         int rowCount,
-        IReadOnlyList<string>? returnedKeys)
+        IReadOnlyList<string>? returnedKeys,
+        Guid? companyId = null,
+        bool explicitCompany = false)
     {
         var now = model.TimeProvider.GetUtcNow();
         var occurredAtUtc = AuditWriter.WholeMicroseconds(now);
@@ -64,7 +68,7 @@ internal static class ReadAuditRecorder
         return new ReadAuditRecord(
             Id: model.AuditOptions.FailureMode == SpoAuditFailure.Block ? SpoGuid.NewVersion7(model.TimeProvider, now) : Guid.Empty,
             TenantId: context?.TenantId ?? Guid.Empty,
-            CompanyId: model.CompanyMode ? context?.CurrentCompanyId : null,
+            CompanyId: model.CompanyMode ? (explicitCompany ? companyId : context?.CurrentCompanyId) : null,
             OccurredAtUtc: occurredAtUtc,
             ActorId: null,
             Actor: AuditEntryBuilder.ActorOf(context, systemReason),

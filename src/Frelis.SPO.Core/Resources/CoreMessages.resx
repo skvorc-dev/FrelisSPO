@@ -409,7 +409,7 @@
     <comment>Error codes: SPO1110</comment>
   </data>
   <data name="ObjectSpaceReferencedNewObject" xml:space="preserve">
-    <value>The '{0}' object was deleted before it was ever saved, so it will never be stored, but objects of these classes still refer to it: {1} (SPO1110). Nothing was saved. Point their references elsewhere or delete them before the commit; the exception lists up to five keys per class.</value>
+    <value>The '{0}' object was deleted before it was ever saved, so it will never be stored, but objects of these classes still refer to it: {1} (SPO1110). Nothing was saved. Point their references elsewhere or remove the referring objects before the commit. Purge any saved referrer that uses soft delete. The exception lists up to five keys per class.</value>
     <comment>Error codes: SPO1110</comment>
   </data>
   <data name="ModelIndexPropertyWithoutColumn" xml:space="preserve">

@@ -352,7 +352,7 @@ internal sealed class SelectTemplate
                     return false;
                 cursor.At++;
                 for (var i = 0; i < op.B; i++)
-                    cursor.Args[cursor.Count++] = cursor.ToStored(op.Schemas![i], r.Values[i], cursor.Table);
+                    cursor.Args[cursor.Count++] = SqlRenderer.QueryValue(cursor.ToStored, op.Schemas![i], r.Values[i], cursor.Table);
                 return true;
             case SpoStringMatchPredicate s:
                 if (op.Kind != Kind.StringMatch || op.A != (int)s.Kind || !string.Equals(op.Column, s.Column, StringComparison.Ordinal) || cursor.Count >= cursor.Args.Length)

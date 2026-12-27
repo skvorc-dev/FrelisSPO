@@ -42,7 +42,7 @@ public interface ISpoAvailabilityMonitor
     /// <returns><see cref="SpoAvailabilityState.Available"/>, or <see cref="SpoAvailabilityState.Unavailable"/> after the last retry failed. The monitor keeps watching.</returns>
     /// <exception cref="OperationCanceledException">The token was cancelled.</exception>
     /// <remarks>If the monitor itself fails (its clock throws, say), the wait ends with that exception and the monitor is no longer started.</remarks>
-    Task<SpoAvailabilityState> StartAsync(CancellationToken cancellationToken = default);
+    Task<SpoAvailabilityState> StartAndWaitAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Stops watching; the state stays as it is. It can be started again.</summary>
     void Stop();

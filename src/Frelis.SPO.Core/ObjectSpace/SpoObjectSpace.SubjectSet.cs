@@ -221,7 +221,7 @@ internal sealed partial class SpoObjectSpace
             }
         }
         ownCells.Sort(static (a, b) => a.Property.Number.CompareTo(b.Property.Number));
-        var ownRow = new SetRow(concreteSubject, subjectRoot, key, IsSubject: true, [], ownCells);
+        var ownRow = new SetRow(concreteSubject, subjectRoot, key, IsSubject: true, [], ownCells, ownHasCompanyCol ? ownCompany : null);
 
         // (3) Related rows per (holder, path) entry, merged on (holder root, key).
         var entries = model.SubjectPaths.EntriesOf(subjectRootId);
@@ -243,7 +243,8 @@ internal sealed partial class SpoObjectSpace
             foreach (var col in entry.Columns)
                 if (holderDenied is null || !holderDenied[col.Column])
                     grantedCols.Add(col);
-            if (grantedCols.Count == 0)
+            var hasExportableFiles = entry.Files.Count > 0;
+            if (grantedCols.Count == 0 && !hasExportableFiles)
                 continue;
 
             var holderKeyCol = holder.Table.Columns[holder.KeyColumns[0]].Name;
@@ -283,8 +284,8 @@ internal sealed partial class SpoObjectSpace
                         openedCells.Add(cell);
                 }
 
-                // If every personal value on this entry belonged to another person or was unattributed, omit this entry for the row.
-                if (openedCells.Count == 0 && omittedAny)
+                // A related file has its own attribution check. Scalar attribution alone cannot decide whether to include it.
+                if (openedCells.Count == 0 && omittedAny && !hasExportableFiles)
                     continue;
 
                 var relKeyText = BoundData.RowKeyText(relKeyVal);
@@ -297,7 +298,7 @@ internal sealed partial class SpoObjectSpace
                         {
                             EntityName = subjectInfo.Metadata.ClrName,
                         };
-                    builder = new RelatedRowBuilder(holder, holderRoot, new SpoKeyValue(relKeyVal));
+                    builder = new RelatedRowBuilder(holder, holderRoot, new SpoKeyValue(relKeyVal), hasCompany ? relCompany : null);
                     relatedMap[mapKey] = builder;
                     relatedOrder.Add(mapKey);
                 }
@@ -590,7 +591,7 @@ internal sealed partial class SpoObjectSpace
         }
     }
 
-    private sealed class RelatedRowBuilder(EntityInfo entity, EntityInfo root, SpoKeyValue key)
+    private sealed class RelatedRowBuilder(EntityInfo entity, EntityInfo root, SpoKeyValue key, Guid? companyId)
     {
         private readonly SortedSet<string> paths = new(StringComparer.Ordinal);
         private readonly Dictionary<int, SetCell> cells = [];
@@ -600,6 +601,6 @@ internal sealed partial class SpoObjectSpace
         public void AddCell(SetCell cell) => cells.TryAdd(cell.Property.Number, cell);
 
         public SetRow Build() =>
-            new(entity, root, key, IsSubject: false, [.. paths], [.. cells.Values.OrderBy(static c => c.Property.Number)]);
+            new(entity, root, key, IsSubject: false, [.. paths], [.. cells.Values.OrderBy(static c => c.Property.Number)], companyId);
     }
 }

@@ -194,7 +194,7 @@ internal sealed partial class SpoObjectSpace
         }
     }
 
-    // A tracked object for the key: found (true, the object or null when a query would leave it out), or not tracked (false).
+    // A tracked object for the key: found (true, including a new object; null when the tracked object is hidden), or not tracked (false).
     private bool TrackedByKey<T>(EntityInfo info, object keyValue, out T? found) where T : class
     {
         var key = new SpoKeyValue(keyValue);
@@ -202,7 +202,8 @@ internal sealed partial class SpoObjectSpace
         {
             // What a query would leave out is not found here either: a pending delete, and a row loaded as soft-deleted.
             var hidden = tracked.PendingDelete || (info.HasSoftDelete && tracked.Entity.SpoHasSystemFields && tracked.Entity.SystemIsDeleted);
-            found = hidden ? null : (T)(object)tracked.Entity;
+            // The key is shared by the classes of a hierarchy: an object of another class is not one of this class.
+            found = hidden ? null : tracked.Entity as T;
             return true;
         }
         found = null;

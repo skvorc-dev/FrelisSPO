@@ -145,7 +145,10 @@ internal sealed partial class SpoObjectSpace
     {
         var keyColumn = info.Table.Columns[info.KeyColumns[0]].Name;
         var read = pending.Values.SelectMany(static p => p.Columns).Distinct().Order().ToArray();
-        var columns = new[] { keyColumn }.Concat(read.Select(c => info.Table.Columns[c].Name)).ToArray();
+        var withCompany = NeedsRowCompanyForReadAudit(info);
+        var columns = withCompany
+            ? new[] { keyColumn }.Concat(read.Select(c => info.Table.Columns[c].Name)).Append(info.Table.CompanyColumn!).ToArray()
+            : new[] { keyColumn }.Concat(read.Select(c => info.Table.Columns[c].Name)).ToArray();
         var keys = pending.Keys.ToList();
         var perBatch = KeysPerStatement(new SpoQuery(info.Table, null, [], null, null));
         var found = new HashSet<SpoKeyValue>();
@@ -159,12 +162,22 @@ internal sealed partial class SpoObjectSpace
             // The delayed projection starts with the stored key. Audit before its values are made accessible on the tracked object.
             if (AuditsReads(info) && rows.Count > 0)
             {
-                var limit = Math.Min(rows.Count, model.AuditOptions.ReadKeyProbeLimit);
-                var readKeys = new List<string>(limit);
-                for (var i = 0; i < limit; i++)
-                    if (Audit.AuditEntryBuilder.KeyTextOf([rows[i][0]], 1) is { } text)
-                        readKeys.Add(text);
-                await RecordReadAuditAsync(async, info, "load", null, rows.Count, readKeys, ct);
+                if (withCompany)
+                {
+                    var auditRows = new (string? Key, Guid? Company)[rows.Count];
+                    for (var i = 0; i < rows.Count; i++)
+                        auditRows[i] = (Audit.AuditEntryBuilder.KeyTextOf([rows[i][0]], 1), rows[i][^1] as Guid?);
+                    await RecordGroupedKeyReadAuditAsync(async, info, "load", null, auditRows, ct);
+                }
+                else
+                {
+                    var limit = Math.Min(rows.Count, model.AuditOptions.ReadKeyProbeLimit);
+                    var readKeys = new List<string>(limit);
+                    for (var i = 0; i < limit; i++)
+                        if (Audit.AuditEntryBuilder.KeyTextOf([rows[i][0]], 1) is { } text)
+                            readKeys.Add(text);
+                    await RecordReadAuditAsync(async, info, "load", null, rows.Count, readKeys, ct);
+                }
             }
             foreach (var row in rows)
             {

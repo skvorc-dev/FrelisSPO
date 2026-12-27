@@ -20,7 +20,7 @@ namespace Frelis.SPO.Core.ObjectSpace;
 internal sealed partial class SpoObjectSpace
 {
     // Per class and operation: the evaluators of the query filters, for the checks in memory; built once per ObjectSpace.
-    private Dictionary<(EntityInfo Info, SpoOperation Operation), FilterEvaluator[]>? gateEvaluators;
+    private Dictionary<(EntityInfo Info, SpoOperation Operation, SpoWriteOperation? ExactWrite), FilterEvaluator[]>? gateEvaluators;
 
     private SpoChangeEntry? changeEntry;
 
@@ -74,7 +74,11 @@ internal sealed partial class SpoObjectSpace
                     await AskSpaceGatesAsync(async, gates, spaceEntry, added[i], SpoWriteOperation.Insert, ct);
             foreach (var tracked in WriteTargets(linked))
                 if (WriteOperationOf(tracked, linked) is { } operation)
+                {
                     await AskSpaceGatesAsync(async, gates, spaceEntry, tracked, operation, ct);
+                    if (WritesOtherFields(tracked, operation, linked))
+                        await AskSpaceGatesAsync(async, gates, spaceEntry, tracked, SpoWriteOperation.Update, ct);
+                }
             spaceEntry.Clear();
         }
         for (var i = 0; i < added.Count; i++)
@@ -107,7 +111,7 @@ internal sealed partial class SpoObjectSpace
                 if (WriteOperationOf(tracked, linked) is { } operation)
                 {
                     await AskGatesAsync(async, gates, entry, tracked, operation, ct);
-                    if (IsSoftDeleteWithFieldChanges(tracked, operation, linked))
+                    if (operation == SpoWriteOperation.Delete && WritesOtherFields(tracked, operation, linked))
                         await AskGatesAsync(async, gates, entry, tracked, SpoWriteOperation.Update, ct);
                 }
         }
@@ -260,10 +264,12 @@ internal sealed partial class SpoObjectSpace
         }
     }
 
-    // Card P1.F14.17: a soft delete that also changes fields writes an UPDATE carrying those values, so it is checked like an update too.
-    private bool IsSoftDeleteWithFieldChanges(Tracked tracked, SpoWriteOperation operation, HashSet<SPOLiteObject>? linked) =>
-        operation == SpoWriteOperation.Delete
-        && tracked.Info.HasSoftDelete
+    internal bool RestoreWritesOtherFields(SPOLiteObject entity) =>
+        TryTracked(entity, out var tracked) && WritesOtherFields(tracked, SpoWriteOperation.Restore, LinkedEnds());
+
+    // A soft delete or restore can write other changes in the same statement. Those changes also need update permission.
+    private bool WritesOtherFields(Tracked tracked, SpoWriteOperation operation, HashSet<SPOLiteObject>? linked) =>
+        (operation == SpoWriteOperation.Restore || (operation == SpoWriteOperation.Delete && tracked.Info.HasSoftDelete))
         && (tracked.Entity.SpoHasChanges || ChangedBeforeBlock(tracked.Entity) is not null || linked?.Contains(tracked.Entity) == true);
 
     private async ValueTask<Dictionary<EntityInfo, Dictionary<SpoKeyValue, (string Entity, SpoWriteOperation Operation)>>?> CheckRulesAsync(bool async,
@@ -272,14 +278,15 @@ internal sealed partial class SpoObjectSpace
     {
         var (entity, info) = (tracked.Entity, tracked.Info);
         var name = info.Metadata.ClrName;
-        var softDeleteWithChanges = IsSoftDeleteWithFieldChanges(tracked, operation, linked);
+        var writesOtherFields = WritesOtherFields(tracked, operation, linked);
 
         // The query filter of the operation, on the old values; an update (or a soft delete that changes fields, card P1.F14.17)
         // also on the new ones (a row may not move out of reach).
         if (seam is not null && operation != SpoWriteOperation.Insert)
         {
             var filtered = operation is SpoWriteOperation.Delete or SpoWriteOperation.Purge ? SpoOperation.Delete : SpoOperation.Update;
-            var evaluators = Evaluators(seam, info, filtered);
+            var exactWrite = operation is SpoWriteOperation.Restore or SpoWriteOperation.Purge ? operation : (SpoWriteOperation?)null;
+            var evaluators = Evaluators(seam, info, filtered, exactWrite);
             // Card P1.F14.6: a filter by company groups reads the row's company; a saved row's is read here once, so the checks below find it known.
             if (info.Table.CompanyColumn is not null && Array.Exists(evaluators, static e => e.ReadsCompany))
                 await CompanyOfAsync(async, info, entity, 0, ct);
@@ -287,7 +294,7 @@ internal sealed partial class SpoObjectSpace
                 if (!evaluator.Matches(entity, Context, original: true, GateCompany(evaluator, tracked))
                     || (filtered == SpoOperation.Update && !MatchesAsWritten(evaluator, tracked, insert: false)))
                     throw new SpoAccessDeniedException(name, operation, SpoAccessDeniedException.RowFilter);
-            if (softDeleteWithChanges)
+            if (writesOtherFields)
             {
                 var updateEvaluators = Evaluators(seam, info, SpoOperation.Update);
                 if (info.Table.CompanyColumn is not null && Array.Exists(updateEvaluators, static e => e.ReadsCompany))
@@ -311,7 +318,7 @@ internal sealed partial class SpoObjectSpace
                     throw new SpoAccessDeniedException(name, operation, SpoAccessDeniedException.FieldNotGranted);
         }
 
-        if (operation == SpoWriteOperation.Purge || (operation == SpoWriteOperation.Delete && !softDeleteWithChanges))
+        if (operation == SpoWriteOperation.Purge || (operation == SpoWriteOperation.Delete && !writesOtherFields))
             return targets;
 
         if (model.CompanyMode && info.Table.CompanyColumn is not null)
@@ -514,12 +521,12 @@ internal sealed partial class SpoObjectSpace
             ? CompanyOfAsync(false, tracked.Info, tracked.Entity, 0, default).GetAwaiter().GetResult()
             : null;
 
-    private FilterEvaluator[] Evaluators(QueryFilterSeam seam, EntityInfo info, SpoOperation operation)
+    private FilterEvaluator[] Evaluators(QueryFilterSeam seam, EntityInfo info, SpoOperation operation, SpoWriteOperation? exactWrite = null)
     {
         gateEvaluators ??= [];
-        if (!gateEvaluators.TryGetValue((info, operation), out var evaluators))
+        if (!gateEvaluators.TryGetValue((info, operation, exactWrite), out var evaluators))
         {
-            var filters = seam.Filters(info, operation);
+            var filters = seam.Filters(info, operation, exactWrite);
             evaluators = new FilterEvaluator[filters.Count];
             for (var i = 0; i < evaluators.Length; i++)
             {
@@ -529,7 +536,7 @@ internal sealed partial class SpoObjectSpace
                     throw SpoQueryNotSupportedException.ForOperator(collection);
                 evaluators[i] = FilterEvaluator.Create(filters[i], info, model.FindEntity);
             }
-            gateEvaluators[(info, operation)] = evaluators;
+            gateEvaluators[(info, operation, exactWrite)] = evaluators;
         }
         return evaluators;
     }
@@ -681,7 +688,7 @@ internal sealed partial class SpoObjectSpace
         {
             if (WriteOperationOf(tracked, linked) is not { } operation)
                 continue;
-            if (hit is null && operation is SpoWriteOperation.Update or SpoWriteOperation.Restore)
+            if (hit is null && (operation is SpoWriteOperation.Update or SpoWriteOperation.Restore || tracked.Entity is Frelis.SPO.Abstractions.Files.SpoFileBase))
                 hit = await CheckTrackedRestrictionInMemoryAsync(async, tracked, operation, restrictedTextByRoot, ct);
             if (hit is not null)
                 break;
@@ -691,6 +698,17 @@ internal sealed partial class SpoObjectSpace
                 if (!existingByType.TryGetValue(tracked.Info, out var entry))
                     existingByType[tracked.Info] = entry = ([], operation);
                 entry.Keys.Add(rowKey);
+            }
+            if (tracked.Entity is Frelis.SPO.Abstractions.Files.SpoFileBase ownedFile
+                && ownedFile.OwnerType != Guid.Empty && !string.IsNullOrEmpty(ownedFile.OwnerId)
+                && !Files.FileOwnership.IsFile(new EntityId(ownedFile.OwnerType))
+                && model.FindEntity(ownedFile.OwnerType) is { } ownerInfo
+                && SubjectRestriction.ParseSubjectKey(ownerInfo, ownedFile.OwnerId) is { } ownerKey)
+            {
+                existingByType ??= [];
+                if (!existingByType.TryGetValue(ownerInfo, out var ownerEntry))
+                    existingByType[ownerInfo] = ownerEntry = ([], operation);
+                ownerEntry.Keys.Add(ownerKey);
             }
         }
 
@@ -762,9 +780,15 @@ internal sealed partial class SpoObjectSpace
             && directKeys.Contains(BoundData.RowKeyText(ownKey)))
             return (info.Metadata.ClrName, operation, holderRootId);
 
+        if (entity is Frelis.SPO.Abstractions.Files.SpoFileBase ownedFile
+            && ownedFile.OwnerType != Guid.Empty && !string.IsNullOrEmpty(ownedFile.OwnerId)
+            && restrictedTextByRoot.TryGetValue(ownedFile.OwnerType, out var ownerKeys)
+            && ownerKeys.Contains(ownedFile.OwnerId))
+            return (info.Metadata.ClrName, operation, ownedFile.OwnerType);
+
         foreach (var (subjectRootId, keys) in restrictedTextByRoot)
         {
-            foreach (var entry in model.SubjectPaths.EntriesOf(new EntityId(subjectRootId)))
+            foreach (var entry in model.SubjectPaths.MembershipOf(new EntityId(subjectRootId)))
             {
                 var entryRootId = RootOf(entry.Holder.Metadata).Value;
                 if (entryRootId != holderRootId)

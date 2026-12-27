@@ -1,4 +1,5 @@
 using Frelis.SPO.Abstractions.Metadata;
+using Frelis.SPO.Core.Files;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.ObjectSpace;
 using Frelis.SPO.Core.Protection;
@@ -6,28 +7,43 @@ using Frelis.SPO.Core.Protection;
 namespace Frelis.SPO.Core.PersonalData;
 
 /// <summary>
-/// Reverse index from each data-subject root entity to the classes that hold its personal-data columns (1..3 reference hops away) and to the
-/// single-column references that point at the subject outside any personal-data path (card P1.F17.3a, D-94).
+/// Reverse index from each data-subject root entity to the classes that hold its personal-data columns or files (1..3 reference hops away),
+/// full subject-set membership (including export-excluded fields and personal files), owned file classes, and single-column references
+/// outside any personal-data path (card P1.F17.3a, D-94).
 /// </summary>
 internal sealed class SubjectPathIndex
 {
     private readonly Dictionary<EntityId, IReadOnlyList<SubjectPathEntry>> entriesBySubject;
+    private readonly Dictionary<EntityId, IReadOnlyList<SubjectPathEntry>> membershipBySubject;
+    private readonly Dictionary<EntityId, IReadOnlyList<SubjectFileOwner>> fileOwnersBySubject;
     private readonly Dictionary<EntityId, IReadOnlyList<IncomingReference>> incomingBySubject;
     private readonly Dictionary<EntityId, IReadOnlyList<DownstreamFieldEntry>> downstreamByMiddle;
 
     private SubjectPathIndex(
         Dictionary<EntityId, IReadOnlyList<SubjectPathEntry>> entriesBySubject,
+        Dictionary<EntityId, IReadOnlyList<SubjectPathEntry>> membershipBySubject,
+        Dictionary<EntityId, IReadOnlyList<SubjectFileOwner>> fileOwnersBySubject,
         Dictionary<EntityId, IReadOnlyList<IncomingReference>> incomingBySubject,
         Dictionary<EntityId, IReadOnlyList<DownstreamFieldEntry>> downstreamByMiddle)
     {
         this.entriesBySubject = entriesBySubject;
+        this.membershipBySubject = membershipBySubject;
+        this.fileOwnersBySubject = fileOwnersBySubject;
         this.incomingBySubject = incomingBySubject;
         this.downstreamByMiddle = downstreamByMiddle;
     }
 
-    /// <summary>Personal-data path entries targeting <paramref name="subjectRoot"/>, sorted by holder CLR name then path text.</summary>
+    /// <summary>Exportable personal-data path entries targeting <paramref name="subjectRoot"/>, sorted by holder CLR name then path text.</summary>
     public IReadOnlyList<SubjectPathEntry> EntriesOf(EntityId subjectRoot) =>
         entriesBySubject.TryGetValue(subjectRoot, out var list) ? list : [];
+
+    /// <summary>Full personal-data membership entries targeting <paramref name="subjectRoot"/> (including export-excluded columns and personal files).</summary>
+    public IReadOnlyList<SubjectPathEntry> MembershipOf(EntityId subjectRoot) =>
+        membershipBySubject.TryGetValue(subjectRoot, out var list) ? list : [];
+
+    /// <summary>Owned file reference paths reachable from <paramref name="subjectRoot"/> (direct subject file properties and files on member classes).</summary>
+    public IReadOnlyList<SubjectFileOwner> FileOwnersOf(EntityId subjectRoot) =>
+        fileOwnersBySubject.TryGetValue(subjectRoot, out var list) ? list : [];
 
     /// <summary>Single-column reference associations targeting <paramref name="subjectRoot"/> that are not the first hop of a personal-data entry.</summary>
     public IReadOnlyList<IncomingReference> IncomingOf(EntityId subjectRoot) =>
@@ -50,9 +66,11 @@ internal sealed class SubjectPathIndex
 
         // (subjectRoot, holderRoot, pathKey) -> mutable builder (for export, excluding ExportExclude)
         var grouped = new Dictionary<(EntityId SubjectRoot, EntityId HolderRoot, string PathKey), EntryBuilder>();
+        // (subjectRoot, holderRoot, pathKey) -> mutable builder (full membership, including ExportExclude and personal files)
+        var membershipGrouped = new Dictionary<(EntityId SubjectRoot, EntityId HolderRoot, string PathKey), EntryBuilder>();
         // (holderRoot, pathKey) -> mutable builder (for multi-hop re-seal: non-retained personal data and files, including ExportExclude, path length 2..3)
         var resealGrouped = new Dictionary<(EntityId HolderRoot, string PathKey), EntryBuilder>();
-        // (subjectRoot, holderRoot, firstHopFieldNumber) for excluding 1-hop personal paths from IncomingOf
+        // (subjectRoot, holderRoot, firstHopFieldNumber) for excluding 1-hop exportable personal paths from IncomingOf
         var firstHops = new HashSet<(EntityId SubjectRoot, EntityId HolderRoot, int FirstHopField)>();
 
         foreach (var entity in model.Entities)
@@ -61,9 +79,28 @@ internal sealed class SubjectPathIndex
                 continue;
             // The files that follow the person: encrypted content is refused in hierarchies, so the class declares them itself.
             foreach (var file in holder.ProtectedFiles?.Values ?? [])
-                if (file is { Protection: { IsPersonalData: true, Retain: false }, SubjectPath: { Count: 2 or 3 } filePath }
-                    && ResolvePath(model, holder, filePath, byId) is { } found)
-                    ResealBuilderOf((RootIdOf(holder.Metadata, byId), string.Join(',', filePath)), holder, filePath, found).AddFile(file);
+            {
+                if (!file.Protection.IsPersonalData || file.SubjectPath is not { Count: >= 1 and <= 3 } filePath)
+                    continue;
+                if (ResolvePath(model, holder, filePath, byId) is not { } found)
+                    continue;
+
+                var subjectRoot = RootIdOf(found.Target.Metadata, byId);
+                var holderRoot = RootIdOf(holder.Metadata, byId);
+                var pathKey = string.Join(',', filePath);
+                var groupKey = (subjectRoot, holderRoot, pathKey);
+
+                MembershipBuilderOf(groupKey, holder, filePath, found).AddFile(file);
+
+                if (!file.Protection.ExportExclude)
+                {
+                    ExportBuilderOf(groupKey, holder, filePath, found).AddFile(file);
+                    firstHops.Add((subjectRoot, holderRoot, filePath[0]));
+                }
+
+                if (!file.Protection.Retain && filePath.Count is 2 or 3)
+                    ResealBuilderOf((holderRoot, pathKey), holder, filePath, found).AddFile(file);
+            }
             foreach (var column in holder.Protected)
             {
                 if (!column.Protection.IsPersonalData)
@@ -77,16 +114,13 @@ internal sealed class SubjectPathIndex
                 var declaringHolder = MostBaseDeclaringHolder(model, holder, column.Property.Number, byId);
                 var holderRoot = RootIdOf(declaringHolder.Metadata, byId);
                 var pathKey = string.Join(',', path);
+                var groupKey = (subjectRoot, holderRoot, pathKey);
+
+                MembershipBuilderOf(groupKey, declaringHolder, path, resolved).AddColumn(column);
 
                 if (!column.Protection.ExportExclude)
                 {
-                    var groupKey = (subjectRoot, holderRoot, pathKey);
-                    if (!grouped.TryGetValue(groupKey, out var builder))
-                    {
-                        builder = new EntryBuilder(declaringHolder, path, resolved.PathText, resolved.Hops);
-                        grouped[groupKey] = builder;
-                    }
-                    builder.AddColumn(column);
+                    ExportBuilderOf(groupKey, declaringHolder, path, resolved).AddColumn(column);
                     firstHops.Add((subjectRoot, holderRoot, path[0]));
                 }
 
@@ -96,6 +130,20 @@ internal sealed class SubjectPathIndex
             }
         }
 
+        EntryBuilder ExportBuilderOf((EntityId SubjectRoot, EntityId HolderRoot, string PathKey) key, EntityInfo holder, IReadOnlyList<int> path, ResolvedPath resolved)
+        {
+            if (!grouped.TryGetValue(key, out var builder))
+                grouped[key] = builder = new EntryBuilder(holder, path, resolved.PathText, resolved.Hops);
+            return builder;
+        }
+
+        EntryBuilder MembershipBuilderOf((EntityId SubjectRoot, EntityId HolderRoot, string PathKey) key, EntityInfo holder, IReadOnlyList<int> path, ResolvedPath resolved)
+        {
+            if (!membershipGrouped.TryGetValue(key, out var builder))
+                membershipGrouped[key] = builder = new EntryBuilder(holder, path, resolved.PathText, resolved.Hops);
+            return builder;
+        }
+
         EntryBuilder ResealBuilderOf((EntityId HolderRoot, string PathKey) key, EntityInfo holder, IReadOnlyList<int> path, ResolvedPath resolved)
         {
             if (!resealGrouped.TryGetValue(key, out var builder))
@@ -103,24 +151,138 @@ internal sealed class SubjectPathIndex
             return builder;
         }
 
-        var entriesMap = new Dictionary<EntityId, List<SubjectPathEntry>>();
-        foreach (var ((subjectRoot, _, _), builder) in grouped)
+        static Dictionary<EntityId, IReadOnlyList<SubjectPathEntry>> BuildSubjectMap(
+            Dictionary<(EntityId SubjectRoot, EntityId HolderRoot, string PathKey), EntryBuilder> source)
         {
-            if (!entriesMap.TryGetValue(subjectRoot, out var list))
-                entriesMap[subjectRoot] = list = [];
-            list.Add(builder.Build());
+            var map = new Dictionary<EntityId, List<SubjectPathEntry>>();
+            foreach (var ((subjectRoot, _, _), builder) in source)
+            {
+                if (!map.TryGetValue(subjectRoot, out var list))
+                    map[subjectRoot] = list = [];
+                list.Add(builder.Build());
+            }
+
+            var result = new Dictionary<EntityId, IReadOnlyList<SubjectPathEntry>>(map.Count);
+            foreach (var (subjectRoot, list) in map)
+            {
+                list.Sort(static (a, b) =>
+                {
+                    var cmp = StringComparer.Ordinal.Compare(a.Holder.Metadata.ClrName, b.Holder.Metadata.ClrName);
+                    return cmp != 0 ? cmp : StringComparer.Ordinal.Compare(a.PathText, b.PathText);
+                });
+                result[subjectRoot] = list;
+            }
+            return result;
         }
 
-        var entriesBySubject = new Dictionary<EntityId, IReadOnlyList<SubjectPathEntry>>(entriesMap.Count);
-        foreach (var (subjectRoot, list) in entriesMap)
+        var entriesBySubject = BuildSubjectMap(grouped);
+        var membershipBySubject = BuildSubjectMap(membershipGrouped);
+
+        // Owned file properties on data subjects and on classes in a subject's full membership set, plus aggregated file attachments.
+        var fileOwnersMap = new Dictionary<EntityId, List<SubjectFileOwner>>();
+        var seenFileOwners = new HashSet<(EntityId SubjectRoot, EntityId FileRoot, EntityId OwnerId, string PathKey, string FkCol)>();
+        void AddFileOwner(EntityId subjectRoot, EntityId fileRoot, EntityInfo owner, IReadOnlyList<int> ownerPath, string fileFkCol, bool isDirect)
         {
-            list.Sort(static (a, b) =>
-            {
-                var cmp = StringComparer.Ordinal.Compare(a.Holder.Metadata.ClrName, b.Holder.Metadata.ClrName);
-                return cmp != 0 ? cmp : StringComparer.Ordinal.Compare(a.PathText, b.PathText);
-            });
-            entriesBySubject[subjectRoot] = list;
+            var key = (subjectRoot, fileRoot, owner.Metadata.Id, string.Join(',', ownerPath), fileFkCol);
+            if (!seenFileOwners.Add(key))
+                return;
+            if (!fileOwnersMap.TryGetValue(subjectRoot, out var list))
+                fileOwnersMap[subjectRoot] = list = [];
+            list.Add(new SubjectFileOwner(fileRoot, owner, ownerPath, fileFkCol, isDirect));
         }
+
+        void CollectFileReferences(EntityId subjectRoot, EntityInfo owner, IReadOnlyList<int> ownerPath, bool isDirect)
+        {
+            foreach (var candidate in model.ClassesOf(owner))
+            {
+                if (candidate.IsNonPersistent)
+                    continue;
+                foreach (var association in candidate.Metadata.Associations)
+                {
+                    if (!FileOwnership.IsFileReference(association) || association.ForeignKeyFieldNumbers is not [var fkField])
+                        continue;
+                    if (candidate.FindColumnByNumber(fkField) is not (var colIdx and >= 0))
+                        continue;
+                    if (!byId.TryGetValue(association.TargetEntityId, out var targetMeta))
+                        continue;
+                    var fileRoot = RootIdOf(targetMeta, byId);
+                    AddFileOwner(subjectRoot, fileRoot, candidate, ownerPath, candidate.Table.Columns[colIdx].Name, isDirect);
+                }
+            }
+        }
+
+        foreach (var entity in model.Entities)
+        {
+            if (model.FindEntity(entity.ClrName) is not { } info || info.IsNonPersistent)
+                continue;
+            if (entity.IsDataSubject && (entity.Hierarchy is null || entity.Hierarchy.RootId == entity.Id))
+                CollectFileReferences(entity.Id, info, [], isDirect: true);
+        }
+        foreach (var (subjectRoot, entries) in membershipBySubject)
+            foreach (var entry in entries)
+                CollectFileReferences(subjectRoot, entry.Holder, entry.Path, isDirect: false);
+
+        // Aggregated file attachments (SpoFileBase subclasses with an aggregated back-reference to a subject or member class).
+        foreach (var entity in model.Entities)
+        {
+            if (model.FindEntity(entity.ClrName) is not { } attachment || attachment.IsNonPersistent)
+                continue;
+            var fileRoot = RootIdOf(entity, byId);
+            if (!FileOwnership.IsFile(fileRoot))
+                continue;
+            foreach (var association in entity.Associations)
+            {
+                if (association.Kind != AssociationKind.Reference || association.ForeignKeyFieldNumbers is not [var fkField])
+                    continue;
+                if (!byId.TryGetValue(association.TargetEntityId, out var targetMeta))
+                    continue;
+                var isOwnedBack = targetMeta.Associations.Any(a =>
+                    a.Kind == AssociationKind.Collection && a.IsAggregated && a.AssociationName == association.AssociationName);
+                if (!isOwnedBack)
+                    continue;
+                var targetRoot = RootIdOf(targetMeta, byId);
+                if (IsDataSubject(targetMeta, byId))
+                {
+                    var path = new[] { fkField };
+                    if (ResolvePath(model, attachment, path, byId) is { } resolved)
+                    {
+                        var groupKey = (targetRoot, fileRoot, string.Join(',', path));
+                        if (!membershipGrouped.ContainsKey(groupKey))
+                            membershipGrouped[groupKey] = new EntryBuilder(attachment, path, resolved.PathText, resolved.Hops);
+                        if (attachment.FindColumnByNumber(fkField) is var colIdx and >= 0)
+                            AddFileOwner(targetRoot, fileRoot, attachment, path, attachment.Table.Columns[colIdx].Name, isDirect: false);
+                    }
+                }
+                else
+                {
+                    foreach (var (subjectRoot, entries) in membershipBySubject)
+                        foreach (var entry in entries)
+                        {
+                            if (RootIdOf(entry.Holder.Metadata, byId) != targetRoot)
+                                continue;
+                            var path = new int[entry.Path.Count + 1];
+                            path[0] = fkField;
+                            for (var i = 0; i < entry.Path.Count; i++)
+                                path[i + 1] = entry.Path[i];
+                            if (ResolvePath(model, attachment, path, byId) is { } resolved)
+                            {
+                                var groupKey = (subjectRoot, fileRoot, string.Join(',', path));
+                                if (!membershipGrouped.ContainsKey(groupKey))
+                                    membershipGrouped[groupKey] = new EntryBuilder(attachment, path, resolved.PathText, resolved.Hops);
+                                if (attachment.FindColumnByNumber(fkField) is var colIdx and >= 0)
+                                    AddFileOwner(subjectRoot, fileRoot, attachment, path, attachment.Table.Columns[colIdx].Name, isDirect: false);
+                            }
+                        }
+                }
+            }
+        }
+        // Rebuild membershipBySubject if any aggregated attachment paths were added.
+        if (membershipGrouped.Count > membershipBySubject.Values.Sum(static l => l.Count))
+            membershipBySubject = BuildSubjectMap(membershipGrouped);
+
+        var fileOwnersBySubject = new Dictionary<EntityId, IReadOnlyList<SubjectFileOwner>>(fileOwnersMap.Count);
+        foreach (var (subjectRoot, list) in fileOwnersMap)
+            fileOwnersBySubject[subjectRoot] = list;
 
         // Incoming single-column references targeting any data-subject root, excluding first hops of (b) entries.
         var incomingMap = new Dictionary<EntityId, List<IncomingReference>>();
@@ -200,7 +362,7 @@ internal sealed class SubjectPathIndex
             downstreamByMiddle[middleRoot] = fields;
         }
 
-        return new SubjectPathIndex(entriesBySubject, incomingBySubject, downstreamByMiddle);
+        return new SubjectPathIndex(entriesBySubject, membershipBySubject, fileOwnersBySubject, incomingBySubject, downstreamByMiddle);
     }
 
     private static ResolvedPath? ResolvePath(SpoModel model, EntityInfo holder, IReadOnlyList<int> path, Dictionary<EntityId, EntityMetadata> byId)
@@ -280,29 +442,38 @@ internal sealed class SubjectPathIndex
     private sealed class EntryBuilder(EntityInfo holder, IReadOnlyList<int> path, string pathText, IReadOnlyList<SubjectPathHop> hops)
     {
         private readonly Dictionary<int, ProtectedColumn> columns = [];
-        private readonly List<ProtectedFileProperty> files = [];
+        private readonly Dictionary<int, ProtectedFileProperty> files = [];
 
-        public IReadOnlyList<ProtectedFileProperty> Files => files;
+        public IReadOnlyList<ProtectedFileProperty> Files => [.. files.Values.OrderBy(static f => f.Association.ForeignKeyFieldNumbers[0])];
 
-        public void AddFile(ProtectedFileProperty file) => files.Add(file);
+        public void AddFile(ProtectedFileProperty file) => files.TryAdd(file.Association.ForeignKeyFieldNumbers[0], file);
 
         public void AddColumn(ProtectedColumn column) => columns.TryAdd(column.Property.Number, column);
 
         public SubjectPathEntry Build() =>
-            new(holder, path, pathText, hops, [.. columns.Values.OrderBy(static c => c.Property.Number)]);
+            new(holder, path, pathText, hops, [.. columns.Values.OrderBy(static c => c.Property.Number)], Files);
     }
 }
 
 /// <summary>One hop along a reverse path from a holder entity toward a data subject.</summary>
 internal sealed record SubjectPathHop(EntityInfo From, AssociationMetadata Association, string ForeignKeyColumn, EntityInfo Target, bool HasIndex);
 
-/// <summary>One (holder, path) entry holding personal-data columns of a data subject.</summary>
+/// <summary>One (holder, path) entry holding personal-data columns or files of a data subject.</summary>
 internal sealed record SubjectPathEntry(
     EntityInfo Holder,
     IReadOnlyList<int> Path,
     string PathText,
     IReadOnlyList<SubjectPathHop> Hops,
-    IReadOnlyList<ProtectedColumn> Columns);
+    IReadOnlyList<ProtectedColumn> Columns,
+    IReadOnlyList<ProtectedFileProperty> Files);
+
+/// <summary>An owned file reference reachable from a data subject or one of its member classes.</summary>
+internal sealed record SubjectFileOwner(
+    EntityId FileRootId,
+    EntityInfo Owner,
+    IReadOnlyList<int> OwnerPath,
+    string FileFkColumn,
+    bool IsDirectSubjectOwner);
 
 /// <summary>A single-column reference pointing at a data subject that is not a personal-data path entry.</summary>
 internal sealed record IncomingReference(EntityInfo Holder, AssociationMetadata Association, string ForeignKeyColumn, bool HasIndex);

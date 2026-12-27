@@ -13,7 +13,7 @@ namespace Frelis.SPO.Core.Data;
 /// <see cref="ReadSchemaToken"/> is read when the model or the provider's connection checks at every open.
 /// Two equal tokens must mean the same database with a schema that has not changed in between: the model skips the schema check for a
 /// token it has already checked with the same schema mode. A token that changes forces a new check. A provider with a built-in schema
-/// change counter returns it (SQLite: <c>schema_version</c>, with a hash of the model tables' definitions). A provider without one
+/// change counter returns it (SQLite: <c>schema_version</c>, with a hash of the model catalog definitions). A provider without one
 /// returns a fingerprint of exactly the catalog values its check compares for the model's tables, read in one query that needs no extra
 /// rights and creates nothing (PostgreSQL). The model records a token only when it read the same token before and after a successful
 /// check, so a change made during the check is never trusted.

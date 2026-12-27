@@ -23,7 +23,7 @@ internal sealed partial class SpoObjectSpace
         public List<StagedSecurityEvent>? StagedSecurityEvents;
         public FileWork? Files;
         public bool ForgotNew;
-        public HashSet<Tracked>? DroppedForMark;
+        public HashSet<MapKey>? DroppedForMark;
         public RowScope? RowElevatedScope;
         public HashSet<(SPOLiteObject Referrer, AssociationMetadata Association)>? HiddenByMark;
     }
@@ -142,7 +142,7 @@ internal sealed partial class SpoObjectSpace
     }
 
     // The marked objects whose rows the reads of the running reference load brought and left out (LoadReferenceTargetsAsync).
-    private HashSet<Tracked>? droppedForMark
+    private HashSet<MapKey>? droppedForMark
     {
         get => rare?.DroppedForMark;
         set

@@ -60,14 +60,7 @@ internal static class AuditWriter
         var (onBehalfId, onBehalf) = AuditEntryBuilder.OnBehalfOf(context);
         if ((onBehalf is not null || onBehalfId is not null) && context?.IsSystem != true)
         {
-            var allowed = false;
-            if (model.AuditAccess is { } access && context is not null)
-            {
-                allowed = async
-                    ? await access.IsAllowedAsync(context, SpoAuditPermission.Impersonate, cancellationToken).ConfigureAwait(false)
-                    : access.IsAllowedAsync(context, SpoAuditPermission.Impersonate, cancellationToken).GetAwaiter().GetResult();
-            }
-            if (!allowed)
+            if (!await AuditReader.HasPermissionAsync(async, model, context, false, SpoAuditPermission.Impersonate, cancellationToken).ConfigureAwait(false))
                 throw new SpoObjectSpaceException(SpoObjectSpaceException.AuditImpersonationNotAllowed, Core.Resources.CoreMessages.AuditImpersonationNotAllowed());
         }
 

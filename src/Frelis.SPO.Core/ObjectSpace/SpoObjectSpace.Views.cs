@@ -12,8 +12,15 @@ internal sealed partial class SpoObjectSpace
 {
     private async Task<List<T>> LoadViewsAsync<T>(bool async, EntityInfo info, SpoQuery query, CancellationToken ct)
     {
-        var found = async ? await connection.QueryAsync(rowScope.Query(query), ct) : connection.Query(rowScope.Query(query));
-        return MaterializeViews<T>(info, found, rowScope.Grants?.Of(info)?.ReadDenied);
+        var withCompany = NeedsRowCompanyForReadAudit(info) && query.Columns is null && query.Grouping is null;
+        var scoped = withCompany ? rowScope.QueryWithCompany(query) : rowScope.Query(query);
+        var found = async ? await connection.QueryAsync(scoped, ct) : connection.Query(scoped);
+        var results = MaterializeViews<T>(info, found, rowScope.Grants?.Of(info)?.ReadDenied);
+        if (withCompany)
+            for (var i = 0; i < results.Count; i++)
+                if (results[i] is { } item && found[i][^1] is Guid company)
+                    CompaniesW.AddOrUpdate(item, company);
+        return results;
     }
 
     private static List<T> MaterializeViews<T>(EntityInfo info, IReadOnlyList<IReadOnlyList<object?>> rows, bool[]? denied = null)
@@ -44,11 +51,16 @@ internal sealed partial class SpoObjectSpace
         TraceAs(SpoTraceOperation.Get, info);
         RefuseRemote("GetObjectByKey");
         rowScope.Grants?.RefuseView(info);
-        var read = async ? await rowScope.ReadRowAsync(connection, info.Table, key, ct) : rowScope.ReadRow(connection, info.Table, key);
+        IReadOnlyList<object?>? read;
+        Guid? loadedCompany = null;
+        if (NeedsRowCompanyForReadAudit(info))
+            (read, loadedCompany) = async ? await rowScope.ReadRowWithCompanyAsync(connection, info.Table, key, ct) : rowScope.ReadRowWithCompany(connection, info.Table, key);
+        else
+            read = async ? await rowScope.ReadRowAsync(connection, info.Table, key, ct) : rowScope.ReadRow(connection, info.Table, key);
         if (read is null)
             return null;
         if (AuditsReads(info) && Audit.AuditEntryBuilder.KeyTextOf([.. key.Values], key.Count) is { } keyText)
-            await RecordReadAuditAsync(async, info, "get-by-key", null, 1, [keyText], ct);
+            await RecordSingleRowReadAuditAsync(async, info, "get-by-key", keyText, loadedCompany, ct);
         return (T)MaterializeView(info, read);
     }
 

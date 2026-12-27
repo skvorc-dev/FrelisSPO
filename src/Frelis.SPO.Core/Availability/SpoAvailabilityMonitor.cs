@@ -37,7 +37,7 @@ internal sealed class SpoAvailabilityMonitor : ISpoAvailabilityMonitor, IDisposa
     private readonly TimeProvider time;
     private readonly TimeSpan interval;
     private readonly TimeSpan timeout;
-    private readonly TimeSpan[] delays;
+    private readonly IReadOnlyList<TimeSpan> delays;
     private readonly bool enabled;
     private readonly CancellationTokenSource lifetime = new();
     private readonly Lock gate = new();
@@ -63,7 +63,7 @@ internal sealed class SpoAvailabilityMonitor : ISpoAvailabilityMonitor, IDisposa
         time = options.TimeProvider ?? TimeProvider.System;
         interval = options.CheckInterval;
         timeout = options.CheckTimeout;
-        delays = [.. options.RetryDelays];
+        delays = options.RetryDelays;
         enabled = options.Enabled;
     }
 
@@ -80,7 +80,7 @@ internal sealed class SpoAvailabilityMonitor : ISpoAvailabilityMonitor, IDisposa
 
     public void Start() => Begin(out _);
 
-    public async Task<SpoAvailabilityState> StartAsync(CancellationToken cancellationToken = default)
+    public async Task<SpoAvailabilityState> StartAndWaitAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var current = Begin(out var created);
@@ -417,7 +417,7 @@ internal sealed class SpoAvailabilityMonitor : ISpoAvailabilityMonitor, IDisposa
         }
         if (State == SpoAvailabilityState.Available)
             attempt = 0;
-        if (attempt < delays.Length)
+        if (attempt < delays.Count)
         {
             var delay = delays[attempt];
             attempt++;
@@ -437,7 +437,7 @@ internal sealed class SpoAvailabilityMonitor : ISpoAvailabilityMonitor, IDisposa
         var handlers = Changed;
         if (handlers is null)
             return;
-        var args = new SpoAvailabilityChangedEventArgs(newState, attempt, delays.Length, nextTry, errorCode, LastSuccess);
+        var args = new SpoAvailabilityChangedEventArgs(newState, attempt, delays.Count, nextTry, errorCode, LastSuccess);
         foreach (var handler in handlers.GetInvocationList())
         {
             try

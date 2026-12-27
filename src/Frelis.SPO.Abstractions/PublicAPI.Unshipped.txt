@@ -499,6 +499,7 @@ const Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationException.Multiple
 const Frelis.SPO.Abstractions.Migrations.SpoMigrationOperationException.TableNotConvertibleCode = "SPO1152" -> string!
 Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.GetTenantOf(Frelis.SPO.Abstractions.Entities.SPOLiteObject! obj) -> System.Guid
 Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.GetCompanyOf(Frelis.SPO.Abstractions.Entities.SPOLiteObject! obj) -> System.Guid
+Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.GetCompanyOfAsync(Frelis.SPO.Abstractions.Entities.SPOLiteObject! obj, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Guid>
 Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.SetCompanyOf(Frelis.SPO.Abstractions.Entities.SPOLiteObject! obj, System.Guid companyId) -> void
 Frelis.SPO.Abstractions.Metadata.EntityMetadata.CompanyOwned.get -> bool
 Frelis.SPO.Abstractions.Metadata.EntityMetadata.CompanyOwned.init -> void
@@ -1259,7 +1260,7 @@ Frelis.SPO.Abstractions.Availability.ISpoAvailabilityMonitor.Changed -> System.E
 Frelis.SPO.Abstractions.Availability.ISpoAvailabilityMonitor.IsStarted.get -> bool
 Frelis.SPO.Abstractions.Availability.ISpoAvailabilityMonitor.LastSuccess.get -> System.DateTimeOffset?
 Frelis.SPO.Abstractions.Availability.ISpoAvailabilityMonitor.Start() -> void
-Frelis.SPO.Abstractions.Availability.ISpoAvailabilityMonitor.StartAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Frelis.SPO.Abstractions.Availability.SpoAvailabilityState>!
+Frelis.SPO.Abstractions.Availability.ISpoAvailabilityMonitor.StartAndWaitAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Frelis.SPO.Abstractions.Availability.SpoAvailabilityState>!
 Frelis.SPO.Abstractions.Availability.ISpoAvailabilityMonitor.State.get -> Frelis.SPO.Abstractions.Availability.SpoAvailabilityState
 Frelis.SPO.Abstractions.Availability.ISpoAvailabilityMonitor.Stop() -> void
 Frelis.SPO.Abstractions.Availability.SpoAvailabilityChangedEventArgs
@@ -1971,8 +1972,8 @@ abstract Frelis.SPO.Abstractions.Audit.SpoAuditQuery.ToList() -> System.Collecti
 abstract Frelis.SPO.Abstractions.Audit.SpoAuditQuery.ToListAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Frelis.SPO.Abstractions.Audit.SpoAuditEntry!>!>!
 const Frelis.SPO.Abstractions.Audit.SpoAuditOptions.DefaultSealBatchSize = 500 -> int
 static readonly Frelis.SPO.Abstractions.Audit.SpoAuditOptions.DefaultSealInterval -> System.TimeSpan
-Frelis.SPO.Abstractions.Audit.ISpoAudit.Write(string! code, string? message = null, Frelis.SPO.Abstractions.Entities.SPOLiteObject? about = null) -> void
-Frelis.SPO.Abstractions.Audit.ISpoAudit.WriteAsync(string! code, string? message = null, Frelis.SPO.Abstractions.Entities.SPOLiteObject? about = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Frelis.SPO.Abstractions.Audit.ISpoAudit.Stage(string! code, string? message = null, Frelis.SPO.Abstractions.Entities.SPOLiteObject? about = null) -> void
+Frelis.SPO.Abstractions.Audit.ISpoAudit.WriteNowAsync(string! code, string? message = null, Frelis.SPO.Abstractions.Entities.SPOLiteObject? about = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 Frelis.SPO.Abstractions.Audit.ISpoAudit.WriteNow(string! code, string? message = null, Frelis.SPO.Abstractions.Entities.SPOLiteObject? about = null) -> void
 Frelis.SPO.Abstractions.Audit.SpoAuditKind.Custom = 20 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
 abstract Frelis.SPO.Abstractions.Audit.SpoAuditQuery.ByCode(string! code) -> Frelis.SPO.Abstractions.Audit.SpoAuditQuery!
@@ -2321,7 +2322,7 @@ Frelis.SPO.Abstractions.Metadata.EntityMetadata.FileLimits.init -> void
 Frelis.SPO.Abstractions.Metadata.EntityMetadata.FileStore.get -> object?
 Frelis.SPO.Abstractions.Metadata.EntityMetadata.FileStore.init -> void
 Frelis.SPO.Abstractions.Metadata.SpoFileLimitAttribute
-Frelis.SPO.Abstractions.Metadata.SpoFileLimitAttribute.AllowedTypes.get -> string![]!
+Frelis.SPO.Abstractions.Metadata.SpoFileLimitAttribute.AllowedTypes.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Frelis.SPO.Abstractions.Metadata.SpoFileLimitAttribute.MaxPixels.get -> long
 Frelis.SPO.Abstractions.Metadata.SpoFileLimitAttribute.MaxPixels.set -> void
 Frelis.SPO.Abstractions.Metadata.SpoFileLimitAttribute.MaxSize.get -> string?
@@ -2711,7 +2712,9 @@ Frelis.SPO.Abstractions.Migrations.SpoMigrationScriptException.Code.get -> strin
 const Frelis.SPO.Abstractions.Migrations.SpoMigrationScriptException.ErrorCode = "SPO1646" -> string!
 Frelis.SPO.Abstractions.Migrations.SpoMigrationScriptException.Steps.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpaceFactory.GenerateMigrationScript(string? dataLayer = null) -> Frelis.SPO.Abstractions.Migrations.SpoMigrationScript!
+Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpaceFactory.GenerateMigrationScript(string? dataLayer, string! targetKey) -> Frelis.SPO.Abstractions.Migrations.SpoMigrationScript!
 Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpaceFactory.GenerateMigrationScriptAsync(string? dataLayer = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Frelis.SPO.Abstractions.Migrations.SpoMigrationScript!>!
+Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpaceFactory.GenerateMigrationScriptAsync(string? dataLayer, string! targetKey, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Frelis.SPO.Abstractions.Migrations.SpoMigrationScript!>!
 Frelis.SPO.Abstractions.Updates.ISpoScriptableStep
 Frelis.SPO.Abstractions.Updates.ISpoScriptableStep.GetScriptSql(string! provider) -> string?
 Frelis.SPO.Abstractions.Audit.SpoAuditKind.SignIn = 31 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
@@ -2735,3 +2738,4 @@ Frelis.SPO.Abstractions.Audit.SpoAuditKind.PasskeyRemoved = 47 -> Frelis.SPO.Abs
 Frelis.SPO.Abstractions.Audit.SpoAuditKind.SecondFactorReset = 48 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
 Frelis.SPO.Abstractions.Audit.SpoAuditKind.PasskeyRegistered = 45 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
 Frelis.SPO.Abstractions.Migrations.SpoMigrationState.FeatureOff = 8 -> Frelis.SPO.Abstractions.Migrations.SpoMigrationState
+Frelis.SPO.Abstractions.Schema.SpoSchemaMismatchKind.AuditGuardMissing = 15 -> Frelis.SPO.Abstractions.Schema.SpoSchemaMismatchKind

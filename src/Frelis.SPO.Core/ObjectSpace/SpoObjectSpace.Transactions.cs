@@ -140,6 +140,9 @@ internal sealed partial class SpoObjectSpace
         /// <summary>The security-relevant types the bulk calls of this layer changed: the sinks hear of them when the block's transaction commits, and of none of them when it does not.</summary>
         public List<EntityMetadata>? SecurityTypes { get; set; }
 
+        /// <summary>Revert audit markers taken off after a savepoint. A rollback puts them back with the changes they describe.</summary>
+        public List<(SPOLiteObject Entity, Audit.AuditReconstructor.PendingRevert Revert)>? WrittenReverts { get; set; }
+
         /// <summary>The former locators of the files the commits of this layer moved to another person.</summary>
         public List<Guid>? MovedLocators { get; set; }
     }
@@ -716,6 +719,8 @@ internal sealed partial class SpoObjectSpace
     {
         if (layer.DatabaseReads is { } read)
             RestoreDatabaseReads(read, ref restoredReads);
+        if (layer.WrittenReverts is { } reverts)
+            Audit.AuditReconstructor.RestoreWrittenReverts(reverts);
         foreach (var locator in layer.MovedLocators ?? [])
             fileWork?.MovedLocators?.Remove(locator); // the rows name the former content again
         List<Tracked>? inserted = null;
@@ -804,6 +809,8 @@ internal sealed partial class SpoObjectSpace
             foreach (var type in security)
                 if (!(outer.SecurityTypes ??= []).Contains(type))
                     outer.SecurityTypes.Add(type);
+        if (inner.WrittenReverts is { } reverts)
+            (outer.WrittenReverts ??= []).AddRange(reverts);
         if (inner.MovedLocators is { } locators)
             (outer.MovedLocators ??= []).AddRange(locators);
     }

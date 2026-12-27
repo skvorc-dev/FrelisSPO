@@ -107,6 +107,9 @@
   <data name="SchemaGeneratedLinkTableHasExtraColumns" xml:space="preserve">
     <value>Die Verknüpfungstabelle '{0}' hat zusätzliche Spalten. Ordnen Sie sie als Verknüpfungsklasse mit zwei Referenzen zu.</value>
   </data>
+  <data name="SchemaAuditGuardMissing" xml:space="preserve">
+    <value>Der Auditschutz der Tabelle '{0}' fehlt, ist deaktiviert oder veraltet.</value>
+  </data>
   <data name="SchemaMismatchMany" xml:space="preserve">
     <value>Die Datenbank passt nicht zum Modell: {0} Abweichungen: {1}. Es wurde nichts geändert.</value>
     <comment>Error codes: SPO1004</comment>

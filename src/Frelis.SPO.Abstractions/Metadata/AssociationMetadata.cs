@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using Frelis.SPO.Abstractions.Entities;
 
 namespace Frelis.SPO.Abstractions.Metadata;
@@ -117,12 +118,14 @@ public sealed class AssociationMetadata
     public Func<object, object?> GetValue { get; }
 
     /// <summary>Stores loaded content on an entity instance without reflection and marks the end loaded; nothing is tracked as a change and a reference's stored key is not touched.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public Action<object, object?> SetValue { get; }
 
     /// <summary>Whether the end of an entity instance is loaded.</summary>
     public Func<object, bool> GetIsLoaded { get; }
 
     /// <summary>Marks the end of an entity instance loaded or, with false, unloaded and drops the loaded content.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public Action<object, bool> SetIsLoaded { get; }
 
     private SpoCollection CollectionOf(object owner) =>

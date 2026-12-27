@@ -59,9 +59,8 @@ internal sealed partial class SpoObjectSpace
                     LeaveBecauseRowIsGone(copy);
                     throw new SpoObjectSpaceException(SpoObjectSpaceException.ReloadRowGone, CoreMessages.ObjectSpaceReloadRowGone(info.Metadata.ClrName), copy.Key);
                 }
-                var unmarking = hiddenByMark is not null && (copy.PendingDelete || cascaded is not null) ? MarkedForDelete() : null;
-                CopyAgain(copy, from);
-                ResolveReferencesAfterReload(unmarking);
+                var unmarking = WatchesHiddenReferences && (copy.PendingDelete || cascaded is not null) ? MarkedForDelete() : null;
+                CopyAgain(copy, from, unmarking);
                 TellReloaded(copy.Entity);
                 return;
             }
@@ -73,11 +72,16 @@ internal sealed partial class SpoObjectSpace
 
             TraceAs(Diagnostics.SpoTraceOperation.Get, info);
             IReadOnlyList<object?>? row;
+            Guid? loadedCompany = null;
             if (remote is not null)
                 row = await ReadRemoteRowAsync(async, info, tracked.Key, ct);
             else
             {
-                var stored = async ? await rowScope.ReadRowAsync(connection, info.Table, tracked.Key, ct) : rowScope.ReadRow(connection, info.Table, tracked.Key);
+                IReadOnlyList<object?>? stored;
+                if (NeedsRowCompanyForReadAudit(info))
+                    (stored, loadedCompany) = async ? await rowScope.ReadRowWithCompanyAsync(connection, info.Table, tracked.Key, ct) : rowScope.ReadRowWithCompany(connection, info.Table, tracked.Key);
+                else
+                    stored = async ? await rowScope.ReadRowAsync(connection, info.Table, tracked.Key, ct) : rowScope.ReadRow(connection, info.Table, tracked.Key);
                 await OpenRowAsync(async, info, stored, ct); // D-93, card P1.F16.4
                 row = RowOf(info, stored);
             }
@@ -86,12 +90,13 @@ internal sealed partial class SpoObjectSpace
                 LeaveBecauseRowIsGone(tracked);
                 throw new SpoObjectSpaceException(SpoObjectSpaceException.ReloadRowGone, CoreMessages.ObjectSpaceReloadRowGone(info.Metadata.ClrName), tracked.Key);
             }
+            if (loadedCompany is { } company)
+                CompaniesW.AddOrUpdate(tracked.Entity, company);
 
             if (AuditsReads(info) && Audit.AuditEntryBuilder.KeyTextOf(info, tracked.Entity) is { } readKey)
-                await RecordReadAuditAsync(async, info, "refresh", null, 1, [readKey], ct);
-            var marked = hiddenByMark is not null && (tracked.PendingDelete || cascaded is not null) ? MarkedForDelete() : null;
-            RefreshFromRow(tracked, row);
-            ResolveReferencesAfterReload(marked);
+                await RecordSingleRowReadAuditAsync(async, info, "refresh", readKey, loadedCompany ?? KnownRowCompany(info, tracked.Entity), ct);
+            var marked = WatchesHiddenReferences && (tracked.PendingDelete || cascaded is not null) ? MarkedForDelete() : null;
+            RefreshFromRow(tracked, row, marked);
             // D-180: a row that names another target leaves the reference unloaded; its field is filled again.
             if (Fills(info))
                 await FillAtLoadAsync(async, [tracked.Entity], ct);
@@ -127,13 +132,13 @@ internal sealed partial class SpoObjectSpace
     }
 
     // A tracked object takes the values of its row, read just now (ReloadObject, and GetForUpdate for an object without changes).
-    private void RefreshFromRow(Tracked tracked, IReadOnlyList<object?> row)
+    private void RefreshFromRow(Tracked tracked, IReadOnlyList<object?> row, List<Tracked>? marked = null)
     {
         // D-83: the reloaded object's collections are the database's again (unloaded until the next load), and a reference
         // whose key the row changed moves the object between the loaded collections of the old and the new target.
         var targets = ReferenceTargets(tracked);
         var undeleted = tracked.PendingDelete;
-        ApplyRow(tracked, row);
+        ApplyRow(tracked, row, marked);
         UnloadCollections(tracked);
         Ungroup(tracked); // loaded on its own now: its next lazy load is for it alone (D-83)
         FollowReloadedReferences(tracked, targets);
@@ -306,7 +311,7 @@ internal sealed partial class SpoObjectSpace
     /// Applies a freshly read row to a tracked object: its changes and its delete mark are dropped, the row is written while loading
     /// (the setters only store), and the loading hooks run again. The loaded values are the new baseline.
     /// </summary>
-    private void ApplyRow(Tracked tracked, IReadOnlyList<object?> row)
+    private void ApplyRow(Tracked tracked, IReadOnlyList<object?> row, List<Tracked>? marked = null)
     {
         var (info, entity) = (tracked.Info, tracked.Entity);
         var hooks = HooksOf(info) & (SpoHookMask.OnLoading | SpoHookMask.OnLoaded);
@@ -331,6 +336,7 @@ internal sealed partial class SpoObjectSpace
         ForgetCascadesOf(tracked);
         if (tracked is NestedTracked copy)
             copy.PendingCompany = null;
+        ResolveReferencesAfterReload(marked);
         if (hooks != 0)
             RunLoadHook(entity, hooks & SpoHookMask.OnLoaded, detachOnFailure: false);
         // Every property may have a new value: the empty name is .NET's "all properties changed", so a bound view reads them again.

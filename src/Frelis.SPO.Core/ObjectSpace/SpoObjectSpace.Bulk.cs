@@ -82,16 +82,24 @@ internal sealed partial class SpoObjectSpace
                     RefuseUnfitCopies(info, sets);
                 }
                 // The gates answer for the set first, then the field-access checks run over the statement as it will be sent, extra filters included.
-                var where = AskBulkGates(info, operation, sets, query.Where);
-                CheckBulkFields(info, sets, where);
+                SpoPredicate? where;
+                try
+                {
+                    where = AskBulkGates(info, operation, sets, query.Where);
+                    CheckBulkFields(info, sets, where);
+                }
+                catch (Exception refused) when (GuardedContext is not null && refused is SpoAccessDeniedException or SpoFieldNotGrantedException)
+                {
+                    // The rights may have changed since they were read: asked again when the stored ones are newer.
+                    if (await RightsChangedAsync(async, decidedOn, ct))
+                        continue;
+                    throw;
+                }
                 RefuseRowRuleSets(info, sets);
-                await CheckBulkReferencesAsync(async, info, references, ct);
-                await CheckBulkRestrictionsAsync(async, info, operation, ct);
                 // D-92, card P1.F22.3: what the statement changes is audited row by row, or the call is refused before any SQL. Taken before the
                 // statement adds its stamps to the assignments.
                 var audit = PlanBulkAudit(info, purge, sets, set?.Entries);
                 var command = BuildBulk(info, where, sets, purge);
-                await CheckBulkLinkRestrictionsAsync(async, info, operation, command, ct);
                 (List<string> Names, int Key, int Version, int Company, int Owner)? auditColumns = null;
                 if (audit is not null)
                 {
@@ -102,11 +110,20 @@ internal sealed partial class SpoObjectSpace
                     auditColumns = columns;
                     command = command with { Returning = columns.Names };
                 }
+                await CheckBulkProcessingRestrictionsAsync(async, info, operation, command, useCache: true, ct);
                 Checkpoint(ct); // a statement boundary (D-81)
                 TraceAs(set is null ? SpoTraceOperation.Delete : SpoTraceOperation.Update, info);
                 try
                 {
-                    affected = await RunBulkAsync(async, bulk, info, command, audit, auditColumns, decidedOn, ct);
+                    // What depends on stored data is asked inside the statement's transaction, on what is stored there now.
+                    async Task CheckStoredAsync()
+                    {
+                        await CheckBulkReferencesAsync(async, info, references, ct);
+                        await CheckBulkProcessingRestrictionsAsync(async, info, operation, command, useCache: false, ct);
+                        // The questions above are queries; what follows is the statement itself again.
+                        TraceAs(set is null ? SpoTraceOperation.Delete : SpoTraceOperation.Update, info);
+                    }
+                    affected = await RunBulkAsync(async, bulk, info, command, audit, auditColumns, decidedOn, CheckStoredAsync, ct);
                     break;
                 }
                 catch (RulesChangedException)
@@ -161,8 +178,8 @@ internal sealed partial class SpoObjectSpace
         // A gate that cannot answer for a set refuses the call; one that can is asked in AskBulkGates.
         if ((IsSystem ? model.SystemWriteGates : model.WriteGates).Any(static g => g is not ISpoBulkWriteGate))
             throw new SpoObjectSpaceException(SpoObjectSpaceException.BulkRefused, CoreMessages.ObjectSpaceBulkRefused(name, "write gate"));
-        // Card P1.F5d.4: a set statement would leave the content of the files it removes behind.
-        if (delete && model.FileContents.Count > 0 && classes.Any(static c => Files.FileOwnership.IsFile(c.Metadata.Hierarchy?.RootId ?? c.Metadata.Id)))
+        // Card P1.F5d.4: a set statement would leave the content of the files it removes behind (in database tables or external stores).
+        if (delete && model.FileStorage?.Stores is not null && classes.Any(static c => Files.FileOwnership.IsFile(c.Metadata.Hierarchy?.RootId ?? c.Metadata.Id)))
             throw new SpoObjectSpaceException(SpoObjectSpaceException.BulkRefused, CoreMessages.ObjectSpaceBulkRefused(name, "file content"));
         if (delete && classes.Any(static c => c.HasAggregated))
             throw new SpoObjectSpaceException(SpoObjectSpaceException.BulkRefused, CoreMessages.ObjectSpaceBulkRefused(name, "owned objects"));
@@ -430,7 +447,10 @@ internal sealed partial class SpoObjectSpace
         // Card P1.F2b.10: a class of a hierarchy is filtered on its read table (its root's, or the joined read) behind its type condition,
         // and the restriction of the operation is the class's own.
         var hierarchy = info.Levels is not null;
-        var restriction = IsSystem ? null : hierarchy ? scope.Seam?.For(info, operation) : scope.Seam?.For(info.Table, operation);
+        var exactWrite = purge ? SpoWriteOperation.Purge : (SpoWriteOperation?)null;
+        var restriction = IsSystem ? null : hierarchy
+            ? scope.Seam?.For(info, operation, exactWrite: exactWrite)
+            : scope.Seam?.For(info.Table, operation, exactWrite: exactWrite);
         var filtered = restriction is null ? where : where is null ? restriction : new SpoAndPredicate(where, restriction);
         // Card P1.F18.25: a set statement's later statements may change what a subtype probe reads (HierarchyBulk orders by the columns its
         // filter names, which a probe hides): refused, never a statement whose rows depend on that order.
@@ -528,11 +548,12 @@ internal sealed partial class SpoObjectSpace
     }
 
     private Task<int> RunBulkAsync(bool async, IBulkConnection bulk, EntityInfo info, BulkCommand command, BulkAuditPlan? audit,
-        (List<string> Names, int Key, int Version, int Company, int Owner)? auditColumns, int decidedOn, CancellationToken ct) =>
+        (List<string> Names, int Key, int Version, int Company, int Owner)? auditColumns, int decidedOn, Func<Task> checkStored, CancellationToken ct) =>
         RunWriteAsync(async, async transaction =>
         {
             if (decidedOn != securityAnswersForgotten)
                 throw new RulesChangedException();
+            await checkStored();
             var outcome = new BulkOutcome(0, []);
             int affected;
             try
@@ -565,6 +586,13 @@ internal sealed partial class SpoObjectSpace
                 await WriteBulkAuditAsync(async, transaction, info, audit, auditColumns!.Value, outcome, ct); // Safe: set together with audit
             return affected;
         }, ct);
+
+    // The security re-check alone, in a transaction (or savepoint) that writes nothing.
+    private async Task<bool> RightsChangedAsync(bool async, int decidedOn, CancellationToken ct)
+    {
+        await RunWriteAsync(async, static _ => Task.FromResult(0), ct);
+        return decidedOn != securityAnswersForgotten;
+    }
 
     // The re-check found newer rules than the ones a set statement was built with. Never leaves ExecuteBulkAsync.
     private sealed class RulesChangedException : Exception;
@@ -627,15 +655,17 @@ internal sealed partial class SpoObjectSpace
 
     // The sinks hear of a change of a marked class as of a commit (card P1.F10.10), after the statement stands; the failures of all sinks
     // are thrown together.
-    private void TellSecurityChanged(EntityMetadata type)
+    private void TellSecurityChanged(IReadOnlyList<EntityMetadata> types)
     {
         List<Exception>? failures = null;
-        TellSecurityChanged(type, ref failures);
+        TellSecurityChanged(types, ref failures);
         if (failures is not null)
             throw new SpoAfterCommitException(failures, SpoCommitResult.Empty);
     }
 
-    private void TellSecurityChanged(EntityMetadata type, ref List<Exception>? failures)
+    private void TellSecurityChanged(EntityMetadata type, ref List<Exception>? failures) => TellSecurityChanged([type], ref failures);
+
+    private void TellSecurityChanged(IReadOnlyList<EntityMetadata> types, ref List<Exception>? failures)
     {
         var outer = BeginUserCode(UserCode.AfterCommit, "ISpoSecurityChangeSink.SecurityDataChanged");
         try
@@ -643,7 +673,7 @@ internal sealed partial class SpoObjectSpace
             foreach (var sink in model.SecurityChangeSinks)
                 try
                 {
-                    sink.SecurityDataChanged(Context.TenantId, [type]);
+                    sink.SecurityDataChanged(Context.TenantId, types);
                 }
 #pragma warning disable CA1031 // every sink runs whatever an earlier one threw; all failures are rethrown together (D-124)
                 catch (Exception ex)
@@ -658,30 +688,51 @@ internal sealed partial class SpoObjectSpace
         }
     }
 
-    // Card P1.F17.4b: bulk statements do not load rows, so when any restricted subject owns rows of this entity type, refuse
-    // unless an audited system-ObjectSpace override is active.
-    private async ValueTask CheckBulkRestrictionsAsync(bool async, EntityInfo info, SpoWriteOperation operation, CancellationToken ct)
+    private async ValueTask CheckBulkProcessingRestrictionsAsync(bool async, EntityInfo info, SpoWriteOperation operation,
+        BulkCommand command, bool useCache, CancellationToken ct)
     {
-        if (model.SubjectStateTable is null)
-            return;
-        var snapshot = await model.SubjectStateCache.GetAsync(async, model, connection, KeyTenant, ct);
-        if (snapshot.Restricted.Count == 0)
-            return;
-        if (IsSystem && CurrentRestrictionOverrideReason is not null)
+        if (model.SubjectStateTable is null || (IsSystem && CurrentRestrictionOverrideReason is not null))
             return;
 
+        // The cached answer can refuse early. The write transaction reads stored state again before any affected row or link changes.
+        IReadOnlyList<SubjectStateRow> restricted = useCache
+            ? (await model.SubjectStateCache.GetAsync(async, model, connection, KeyTenant, ct)).Restricted
+            : await SubjectStateStore.ReadTenantStatesAsync(async, model, connection, KeyTenant, SubjectStateKind.Restricted, ct);
+        if (restricted.Count == 0)
+            return;
+
+        CheckBulkRestrictions(info, operation, restricted);
+        // The link questions are statements of their own, so they run once: in the transaction, where the answer decides.
+        if (!useCache)
+            await CheckBulkLinkRestrictionsAsync(async, info, operation, command, restricted, ct);
+    }
+
+    // A bulk statement does not load rows. When a restricted person owns rows of this entity type, refuse the statement.
+    private void CheckBulkRestrictions(EntityInfo info, SpoWriteOperation operation, IReadOnlyList<SubjectStateRow> restricted)
+    {
         var holderRootId = RootOf(info.Metadata).Value;
         var seenRoots = new HashSet<Guid>();
-        foreach (var row in snapshot.Restricted)
+        foreach (var row in restricted)
         {
             if (!seenRoots.Add(row.EntityId))
                 continue;
             var matches = row.EntityId == holderRootId;
             if (!matches)
             {
-                foreach (var entry in model.SubjectPaths.EntriesOf(new EntityId(row.EntityId)))
+                foreach (var entry in model.SubjectPaths.MembershipOf(new EntityId(row.EntityId)))
                 {
                     if (RootOf(entry.Holder.Metadata).Value == holderRootId)
+                    {
+                        matches = true;
+                        break;
+                    }
+                }
+            }
+            if (!matches && Files.FileOwnership.IsFile(new EntityId(holderRootId)))
+            {
+                foreach (var fileOwner in model.SubjectPaths.FileOwnersOf(new EntityId(row.EntityId)))
+                {
+                    if (fileOwner.FileRootId.Value == holderRootId)
                     {
                         matches = true;
                         break;

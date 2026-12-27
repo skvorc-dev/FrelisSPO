@@ -14,6 +14,10 @@ internal interface ISpoSpaceQueryFilter : ISpoQueryFilter
     /// <summary>The restriction on the rows of <paramref name="type"/> for <paramref name="operation"/>, or null for no restriction.</summary>
     SpoFilter? FilterFor(EntityMetadata type, SpoOperation operation, ISpoExecutionContext context, ISpoObjectSpace space);
 
+    /// <summary>Resolves an exact internal write for a filter that distinguishes it from the public operation.</summary>
+    SpoFilter? FilterFor(EntityMetadata type, SpoOperation operation, ISpoExecutionContext context, ISpoObjectSpace space, SpoWriteOperation? exactWrite) =>
+        FilterFor(type, operation, context, space);
+
     /// <summary>
     /// Whether the context may read <paramref name="type"/> at all (D-178 (1)). False makes a direct read of the type (a query, a find, a read by key)
     /// <see cref="Abstractions.Exceptions.SpoAccessDeniedException"/> before any statement; a reference or an include of the type still gets the rows of

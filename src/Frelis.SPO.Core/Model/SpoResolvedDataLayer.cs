@@ -121,6 +121,20 @@ internal sealed class SpoResolvedDataLayer : IDisposable, IAsyncDisposable
         return status!; // Safe: WithTargetAsync either ran the read or threw.
     }
 
+    public SpoMigrationScript GenerateMigrationScript(string targetKey)
+    {
+        SpoMigrationScript? script = null;
+        WithTarget(targetKey, layer => script = layer.GenerateMigrationScript());
+        return script!; // WithTarget either generated a script or threw.
+    }
+
+    public async Task<SpoMigrationScript> GenerateMigrationScriptAsync(string targetKey, CancellationToken cancellationToken)
+    {
+        SpoMigrationScript? script = null;
+        await WithTargetAsync(targetKey, async layer => script = await layer.GenerateMigrationScriptAsync(cancellationToken).ConfigureAwait(false)).ConfigureAwait(false);
+        return script!; // WithTargetAsync either generated a script or threw.
+    }
+
     public void RunPendingUpdates(string targetKey, SpoUpdateUnit unit) =>
         WithTarget(targetKey, layer => layer.RunPendingUpdates(unit));
 

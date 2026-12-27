@@ -2,6 +2,7 @@ using Frelis.SPO.Core.Schema;
 using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.Data;
 using Frelis.SPO.Abstractions.Entities;
+using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Providers;
 using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Core.Data;
@@ -410,11 +411,12 @@ internal sealed partial class SpoObjectSpace
             if (info.Table.CompanyColumn is not null && model.AuditTable is not null && model.ResolveAuditLevel(info.Metadata) >= SpoAuditLevel.Changes)
                 _ = await AuditCompanyOfAsync(async, info, tracked.Entity, ct);
             TraceAs(SpoTraceOperation.Delete, info);
+            var exactWrite = tracked.Purge ? SpoWriteOperation.Purge : (SpoWriteOperation?)null;
             deleted = info.Levels is { } levels
-                ? await DeleteLevelsAsync(async, transaction, info, levels, tracked.Key, versionColumn, expectedVersion, ct)
+                ? await DeleteLevelsAsync(async, transaction, info, levels, tracked.Key, versionColumn, expectedVersion, exactWrite, ct)
                 : async
-                    ? await rowScope.DeleteAsync(connection, transaction, info.Table, tracked.Key, versionColumn, expectedVersion, ct)
-                    : rowScope.Delete(connection, transaction, info.Table, tracked.Key, versionColumn, expectedVersion);
+                    ? await rowScope.DeleteAsync(connection, transaction, info.Table, tracked.Key, versionColumn, expectedVersion, ct, exactWrite: exactWrite)
+                    : rowScope.Delete(connection, transaction, info.Table, tracked.Key, versionColumn, expectedVersion, exactWrite: exactWrite);
         }
         catch (Exception ex) when (MapViolation(ex, info) is { } violation)
         {

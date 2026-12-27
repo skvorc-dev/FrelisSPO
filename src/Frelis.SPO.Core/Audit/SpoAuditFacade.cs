@@ -60,13 +60,13 @@ internal sealed class SpoAuditFacade(SpoObjectSpace space) : ISpoAudit
     public Task RevertAsync<T>(T obj, Guid transactionId, bool force = false, CancellationToken cancellationToken = default) where T : SPOLiteObject =>
         space.AuditRevertAsync(true, obj, transactionId, force, cancellationToken).AsTask();
 
-    public void Write(string code, string? message = null, SPOLiteObject? about = null) =>
+    public void Stage(string code, string? message = null, SPOLiteObject? about = null) =>
         space.AuditWritePending(code, message, about);
 
     public void WriteNow(string code, string? message = null, SPOLiteObject? about = null) =>
         space.AuditWriteNowAsync(false, code, message, about, CancellationToken.None).GetAwaiter().GetResult();
 
-    public Task WriteAsync(string code, string? message = null, SPOLiteObject? about = null, CancellationToken cancellationToken = default) =>
+    public Task WriteNowAsync(string code, string? message = null, SPOLiteObject? about = null, CancellationToken cancellationToken = default) =>
         space.AuditWriteNowAsync(true, code, message, about, cancellationToken).AsTask();
 
     public Task WriteSecurityEventAsync(SpoAuditKind kind, SPOLiteObject? about = null, CancellationToken cancellationToken = default) =>

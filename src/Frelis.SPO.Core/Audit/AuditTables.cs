@@ -5,14 +5,6 @@ using Frelis.SPO.Core.Sql;
 
 namespace Frelis.SPO.Core.Audit;
 
-/// <summary>Whether a table is an audit table and whether it allows the sealer's one-time <c>seq</c> assignment (card P1.F15.2).</summary>
-internal enum AuditTableKind
-{
-    None = 0,
-    Entries = 1,
-    AppendOnly = 2,
-}
-
 /// <summary>
 /// The five system tables of the audit trail (D-92, card P1.F15.2): <c>spo_audit</c>, <c>spo_audit_value</c>, <c>spo_audit_seal</c>,
 /// <c>spo_audit_read</c>, and <c>spo_audit_read_key</c>, in FrankenSPO-owned migration streams.
@@ -87,19 +79,6 @@ internal static class AuditTables
     public const int ClientInfoLength = 500;
     public const int HintLength = 200;
 
-    /// <summary>Identifies whether <paramref name="tableName"/> (with or without application prefix) is an audit table.</summary>
-    public static AuditTableKind KindOf(string tableName)
-    {
-        if (tableName.EndsWith(AuditName, StringComparison.Ordinal))
-            return AuditTableKind.Entries;
-        if (tableName.EndsWith(ValueName, StringComparison.Ordinal)
-            || tableName.EndsWith(SealName, StringComparison.Ordinal)
-            || tableName.EndsWith(ReadName, StringComparison.Ordinal)
-            || tableName.EndsWith(ReadKeyName, StringComparison.Ordinal))
-            return AuditTableKind.AppendOnly;
-        return AuditTableKind.None;
-    }
-
     /// <summary>Compares a stored, whole-microsecond audit time against an arbitrary UTC clock boundary without rounding rows in or out.</summary>
     internal static SpoComparisonPredicate OccurredAtBoundary(SpoComparisonOperator operation, DateTime utc)
     {
@@ -156,6 +135,7 @@ internal static class AuditTables
 
         return new SchemaTable(name, cols, pk)
         {
+            AuditKind = AuditTableKind.Entries,
             Indexes =
             [
                 new SchemaIndex(SchemaNames.Index(name, idxEntity, maxId, unique: false), idxEntity, isUnique: false),
@@ -188,6 +168,7 @@ internal static class AuditTables
         string[] idxAudit = tenantMode ? [TenantId, AuditId] : [AuditId];
         return new SchemaTable(name, cols, pk)
         {
+            AuditKind = AuditTableKind.AppendOnly,
             Indexes = [new SchemaIndex(SchemaNames.Index(name, idxAudit, maxId, unique: false), idxAudit, isUnique: false)],
         };
     }
@@ -213,6 +194,7 @@ internal static class AuditTables
         string[] idxSeal = tenantMode ? [TenantId, SealNumber] : [SealNumber];
         return new SchemaTable(name, cols, pk)
         {
+            AuditKind = AuditTableKind.AppendOnly,
             Indexes = [new SchemaIndex(SchemaNames.Index(name, idxSeal, maxId, unique: true), idxSeal, isUnique: true)],
         };
     }
@@ -241,6 +223,7 @@ internal static class AuditTables
         string[] idxEntity = tenantMode ? [TenantId, EntityId, OccurredAt] : [EntityId, OccurredAt];
         return new SchemaTable(name, cols, pk)
         {
+            AuditKind = AuditTableKind.AppendOnly,
             Indexes = [new SchemaIndex(SchemaNames.Index(name, idxEntity, maxId, unique: false), idxEntity, isUnique: false)],
         };
     }
@@ -261,6 +244,7 @@ internal static class AuditTables
         string[] idxEntity = tenantMode ? [TenantId, EntityId, EntityKey, OccurredAt] : [EntityId, EntityKey, OccurredAt];
         return new SchemaTable(name, cols, pk)
         {
+            AuditKind = AuditTableKind.AppendOnly,
             Indexes = [new SchemaIndex(SchemaNames.Index(name, idxEntity, maxId, unique: false), idxEntity, isUnique: false)],
         };
     }
@@ -283,7 +267,8 @@ internal static class AuditTables
             },
             MaxLength = c.MaxLength,
         }).ToArray();
-        m.CreateTable(table.Name, cols, [.. table.PrimaryKey]);
+        m.CreateTable(table.Name, cols, table.PrimaryKey);
+        m.Operations[^1].AuditKind = table.AuditKind;
         foreach (var index in table.Indexes)
         {
             if (index.IsUnique)

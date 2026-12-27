@@ -85,6 +85,9 @@ public sealed class SpoMigrationOperation
     /// </summary>
     internal string? GuidFormat { get; set; }
 
+    // Set on system audit table creation. Provider guards are not part of the migration checksum.
+    internal Schema.AuditTableKind AuditKind { get; set; }
+
     /// <summary>The column of the counter table that holds <see cref="EntityId"/>, with the id as its value: what a renderer makes the literal from.</summary>
     internal SpoMigrationColumn SequenceEntityColumn =>
         new(SpoMigrationBuilder.SequenceEntityIdColumn, Frelis.SPO.Abstractions.Schema.SpoStorageType.Guid, false) { Format = GuidFormat, DefaultValue = EntityId };

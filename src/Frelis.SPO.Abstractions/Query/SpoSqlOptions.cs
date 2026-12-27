@@ -17,8 +17,13 @@ public sealed class SpoSqlOptions
     /// <summary>
     /// The model classes the statement reads, <c>[typeof(Invoice), typeof(Customer)]</c>. FrankenSPO does not parse the SQL: this is the caller's
     /// statement, reported with the read and used by later steps (audit of reads). Optional in this step.
+    /// The options take a read-only snapshot of this list when assigned.
     /// </summary>
-    public IReadOnlyList<Type>? Tables { get; init; }
+    public IReadOnlyList<Type>? Tables
+    {
+        get;
+        init => field = value is null ? null : Array.AsReadOnly(value.ToArray());
+    }
 
     /// <summary>
     /// Accepts a raw read on a provider that cannot make the database refuse writes during it (SQL Server): only the keyword check guards the

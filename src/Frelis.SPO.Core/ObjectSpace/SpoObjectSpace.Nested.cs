@@ -309,7 +309,7 @@ internal sealed partial class SpoObjectSpace
 
     // The copy takes the ancestor's current values again, as when it was first made: its changes and marks are dropped, no load hook
     // runs, and it starts from the versions of this moment.
-    private void CopyAgain(NestedTracked held, Tracked from)
+    private void CopyAgain(NestedTracked held, Tracked from, List<Tracked>? marked = null)
     {
         var (info, entity) = (held.Info, held.Entity);
         var targets = ReferenceTargets(held);
@@ -328,6 +328,7 @@ internal sealed partial class SpoObjectSpace
         (held.PendingDelete, held.Purge, held.PendingRestore) = (false, false, false);
         ForgetCascadesOf(held);
         (held.Source, held.Stamp, held.Seen) = (from, ChangeVersionOf(from), null);
+        ResolveReferencesAfterReload(marked);
         entity.SpoRaisePropertyChanged(string.Empty);
         UnloadCollections(held);
         Ungroup(held);

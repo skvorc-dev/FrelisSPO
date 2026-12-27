@@ -28,6 +28,11 @@ public sealed class SpoSqlWriteOptions
     /// <summary>
     /// The model classes the statement changes, <c>[typeof(Stock)]</c>. FrankenSPO does not parse the SQL: this is the caller's statement. A
     /// class that is marked security-relevant tells the security-change sinks after a write that changed rows.
+    /// The options take a read-only snapshot of this list when assigned.
     /// </summary>
-    public IReadOnlyList<Type>? Tables { get; init; }
+    public IReadOnlyList<Type>? Tables
+    {
+        get;
+        init => field = value is null ? null : Array.AsReadOnly(value.ToArray());
+    }
 }

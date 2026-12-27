@@ -49,13 +49,13 @@ internal static class RetentionSearch
         var items = new List<SpoExpiredItem>();
         var noPeriodPurposes = new HashSet<string>(StringComparer.Ordinal);
 
-        // Group personal-data protected columns by (EntityInfo, Purpose, FromColumnName).
+        // Group personal-data fields by class, purpose, retention date and subject path.
         foreach (var info in model.ProtectedEntities)
         {
             if (info.IsNonPersistent || info.KeyColumns.Count != 1)
                 continue;
             var stored = RowScope.StoredOf(info.Table);
-            var groups = new Dictionary<(string Purpose, string FromCol), List<ProtectedColumn>>();
+            var groups = new Dictionary<(string Purpose, string FromCol, string? SubjectPath), List<ProtectedColumn>>();
             foreach (var col in info.Protected)
             {
                 if (!col.Protection.IsPersonalData || string.IsNullOrEmpty(col.Protection.Purpose))
@@ -63,13 +63,13 @@ internal static class RetentionSearch
                 var fromColName = ResolveRetentionFromColumn(model, info, col.Protection.RetentionFrom);
                 if (fromColName is null)
                     continue;
-                var key = (col.Protection.Purpose, fromColName);
+                var key = (col.Protection.Purpose, fromColName, col.SubjectPath is { } path ? string.Join(',', path) : null);
                 if (!groups.TryGetValue(key, out var list))
                     groups[key] = list = [];
                 list.Add(col);
             }
 
-            foreach (var ((purpose, fromColName), fields) in groups)
+            foreach (var ((purpose, fromColName, _), fields) in groups)
             {
                 var fromSchema = stored.Columns.FirstOrDefault(c => string.Equals(c.Name, fromColName, StringComparison.Ordinal));
                 if (fromSchema is null)
@@ -208,19 +208,12 @@ internal static class RetentionSearch
         foreach (var f in fields)
             selectCols.Add(f.Field.Column);
 
-        // Also select any first-hop FK columns needed to resolve the data subject.
-        var fkColIndices = new Dictionary<int, int>();
-        foreach (var f in fields)
+        var path = fields[0].SubjectPath;
+        var subjectIndex = -1;
+        if (path is { Count: > 0 } && info.FindColumnByNumber(path[0]) is var firstColumn and >= 0)
         {
-            if (f.SubjectPath is { Count: > 0 } path && !fkColIndices.ContainsKey(path[0]))
-            {
-                var colIdx = info.FindColumnByNumber(path[0]);
-                if (colIdx >= 0)
-                {
-                    fkColIndices[path[0]] = selectCols.Count;
-                    selectCols.Add(info.Table.Columns[colIdx].Name);
-                }
-            }
+            subjectIndex = selectCols.Count;
+            selectCols.Add(info.Table.Columns[firstColumn].Name);
         }
 
         var query = BuildExpiredSearchQuery(rowScope, info, stored, fromSchema, fields, cutoffParam, includeCompany, excludeCompanies, selectCols);
@@ -237,16 +230,8 @@ internal static class RetentionSearch
                 : null;
             Guid? companyId = companyIdx >= 0 && row[companyIdx] is Guid g ? g : null;
 
-            // Resolve subject for this row (from first field with a path).
-            (Guid RootId, string KeyText, string EntityName)? subject = null;
-            foreach (var f in fields)
-            {
-                if (f.SubjectPath is null)
-                    continue;
-                subject = await ResolveSubjectFromRowAsync(async, model, rowScope, connection, info, rowKey, f.SubjectPath, row, fkColIndices, ct).ConfigureAwait(false);
-                if (subject is not null)
-                    break;
-            }
+            var subject = path is null ? null : await ResolveSubjectAsync(async, model, rowScope, connection,
+                info, rowKey, path, subjectIndex < 0 ? null : row[subjectIndex], ct).ConfigureAwait(false);
 
             var isErased = subject is not null && erasedSet.Contains((subject.Value.RootId, subject.Value.KeyText));
             var isRestricted = subject is not null && restrictedSet.Contains((subject.Value.RootId, subject.Value.KeyText));
@@ -282,7 +267,33 @@ internal static class RetentionSearch
         }
     }
 
-    private static async ValueTask<(Guid RootId, string KeyText, string EntityName)?> ResolveSubjectFromRowAsync(
+    internal static async ValueTask<(Guid RootId, string KeyText, string EntityName)?> ReadSubjectAsync(
+        bool async, SpoModel model, RowScope rowScope, ISpoConnection connection, EntityInfo info, object rowKey,
+        Guid? company, IReadOnlyList<int> path, CancellationToken ct)
+    {
+        object? firstKey = null;
+        if (path.Count > 0)
+        {
+            if (info.FindColumnByNumber(path[0]) is not (var firstColumn and >= 0))
+                return null;
+            var stored = RowScope.StoredOf(info.Table);
+            var keyColumn = info.Table.Columns[info.KeyColumns[0]].Name;
+            SpoPredicate existingRow = new SpoComparisonPredicate(keyColumn, SpoComparisonOperator.Equal, rowKey);
+            if (stored.CompanyColumn is { } companyColumn && company is { } id)
+                existingRow = new SpoAndPredicate(existingRow, new SpoComparisonPredicate(companyColumn, SpoComparisonOperator.Equal, id));
+            if (info.Table.TypeFilter is { } type)
+                existingRow = new SpoAndPredicate(existingRow, type);
+            var where = rowScope.Where(info.Table, existingRow, filtered: false);
+            var query = new SpoQuery(stored, where, [], null, 1, [info.Table.Columns[firstColumn].Name]);
+            var rows = async ? await connection.QueryAsync(query, ct).ConfigureAwait(false) : connection.Query(query);
+            if (rows.Count == 0)
+                return null;
+            firstKey = rows[0][0];
+        }
+        return await ResolveSubjectAsync(async, model, rowScope, connection, info, rowKey, path, firstKey, ct).ConfigureAwait(false);
+    }
+
+    private static async ValueTask<(Guid RootId, string KeyText, string EntityName)?> ResolveSubjectAsync(
         bool async,
         SpoModel model,
         RowScope rowScope,
@@ -290,8 +301,7 @@ internal static class RetentionSearch
         EntityInfo startInfo,
         object startKey,
         IReadOnlyList<int> path,
-        IReadOnlyList<object?> startRow,
-        Dictionary<int, int> fkColIndices,
+        object? firstKey,
         CancellationToken ct)
     {
         if (path.Count == 0)
@@ -301,7 +311,7 @@ internal static class RetentionSearch
             return (root.Value, BoundData.RowKeyText(startKey), rootName);
         }
 
-        if (!fkColIndices.TryGetValue(path[0], out var idx) || startRow[idx] is not { } currentKey)
+        if (firstKey is not { } currentKey)
             return null;
 
         var currentInfo = NextHop(model, startInfo, path[0]);
@@ -352,20 +362,31 @@ internal static class RetentionSearch
                 continue;
 
             var ownPersonal = info.Protected.Where(static c => c.Protection.IsPersonalData).ToList();
-            var childPaths = model.SubjectPaths.EntriesOf(meta.Id);
-            if (ownPersonal.Count == 0 && childPaths.Count == 0)
+            var ownPersonalFiles = info.ProtectedFiles is { Count: > 0 }
+                ? info.ProtectedFiles.Values.Where(static f => f.Protection.IsPersonalData).ToList()
+                : [];
+            var childPaths = model.SubjectPaths.MembershipOf(meta.Id);
+            if (ownPersonal.Count == 0 && ownPersonalFiles.Count == 0 && childPaths.Count == 0)
                 continue;
 
             var stored = RowScope.StoredOf(info.Table);
             var keyCol = info.Table.Columns[info.KeyColumns[0]].Name;
             var companyCol = stored.CompanyColumn;
 
-            // Find subject rows whose own personal columns are all NULL.
+            // Find subject rows whose own personal columns and personal file references are all NULL.
             SpoPredicate? allOwnNull = null;
             foreach (var col in ownPersonal)
             {
                 var isNull = new SpoNullCheckPredicate(col.Field.Column, IsNull: true);
                 allOwnNull = allOwnNull is null ? isNull : new SpoAndPredicate(allOwnNull, isNull);
+            }
+            foreach (var file in ownPersonalFiles)
+            {
+                if (info.FindColumnByNumber(file.Association.ForeignKeyFieldNumbers[0]) is var colIdx and >= 0)
+                {
+                    var isNull = new SpoNullCheckPredicate(info.Table.Columns[colIdx].Name, IsNull: true);
+                    allOwnNull = allOwnNull is null ? isNull : new SpoAndPredicate(allOwnNull, isNull);
+                }
             }
             if (info.Table.TypeFilter is { } tf)
                 allOwnNull = allOwnNull is null ? tf : new SpoAndPredicate(tf, allOwnNull);
@@ -384,17 +405,30 @@ internal static class RetentionSearch
                 if (erasedSet.Contains((meta.Id.Value, keyText)))
                     continue;
 
-                // Verify no child table along subject paths still holds a non-null personal field for this subject.
+                // Verify no child table along full membership paths still holds a non-null personal field or personal file for this subject.
                 var hasChildPersonal = false;
                 foreach (var entry in childPaths)
                 {
-                    if (entry.Columns.Count == 0)
+                    SpoPredicate? anyNonNull = null;
+                    for (var i = 0; i < entry.Columns.Count; i++)
+                    {
+                        var pred = new SpoNullCheckPredicate(entry.Columns[i].Field.Column, IsNull: false);
+                        anyNonNull = anyNonNull is null ? pred : new SpoOrPredicate(anyNonNull, pred);
+                    }
+                    for (var i = 0; i < entry.Files.Count; i++)
+                    {
+                        if (entry.Holder.FindColumnByNumber(entry.Files[i].Association.ForeignKeyFieldNumbers[0]) is var colIdx and >= 0)
+                        {
+                            var pred = new SpoNullCheckPredicate(entry.Holder.Table.Columns[colIdx].Name, IsNull: false);
+                            anyNonNull = anyNonNull is null ? pred : new SpoOrPredicate(anyNonNull, pred);
+                        }
+                    }
+                    if (anyNonNull is null)
                         continue;
-                    SpoPredicate anyNonNull = new SpoNullCheckPredicate(entry.Columns[0].Field.Column, IsNull: false);
-                    for (var i = 1; i < entry.Columns.Count; i++)
-                        anyNonNull = new SpoOrPredicate(anyNonNull, new SpoNullCheckPredicate(entry.Columns[i].Field.Column, IsNull: false));
                     var pathPred = BuildSingleSubjectPathPredicate(model, rowScope, entry.Holder, entry.Path, 0, keyVal);
-                    var combined = new SpoAndPredicate(pathPred, anyNonNull);
+                    SpoPredicate combined = new SpoAndPredicate(pathPred, anyNonNull);
+                    if (entry.Holder.Table.TypeFilter is { } childTf)
+                        combined = new SpoAndPredicate(childTf, combined);
                     var childWhere = rowScope.Where(entry.Holder.Table, combined, filtered: false);
                     var childQuery = new SpoQuery(RowScope.StoredOf(entry.Holder.Table), childWhere, [], null, null);
                     var exists = async

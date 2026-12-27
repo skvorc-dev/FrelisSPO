@@ -297,11 +297,15 @@ internal sealed partial class SpoObjectSpace
         {
             var query = BuildServerListQuery(info, request);
             TraceAs(Diagnostics.SpoTraceOperation.Query, info);
-            var found = async ? await connection.QueryAsync(rowScope.Query(query), token) : connection.Query(rowScope.Query(query));
+            var scoped = rowScope.Query(query);
+            var companies = AddProjectionCompanies(info, null, ref scoped);
+            var found = async ? await connection.QueryAsync(scoped, token) : connection.Query(scoped);
             if (request.RowBudget is { } budget && found.Count > budget)
                 throw new SpoServerRowLimitException();
+            if (companies is not null)
+                found = [.. found.Select(companies.Read)];
             if (found.Count > 0)
-                await RecordReadAuditAsync(async, info, "projection", query.Where, found.Count, null, token);
+                await RecordProjectionReadAuditAsync(async, info, null, query, "projection", found.Count, null, token, companies);
             rows.Values = [.. found.Select(row => (IReadOnlyList<SpoWireValue>)[.. row.Select(static cell => SpoWireValue.From(cell))])];
         }, ct);
 
