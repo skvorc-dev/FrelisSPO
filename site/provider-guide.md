@@ -1,7 +1,7 @@
 # Writing a database provider
 
 <!-- spo-feature: provider_author_contract, provider_conformance_package -->
-Available since `0.1.0-alpha.7`. Current pre-release: `0.1.0-alpha.8`.
+Available since `0.1.0-alpha.7`. Current pre-release: `0.1.0-alpha.9`.
 
 Put the driver adapter in its own library and put database provisioning and raw verification queries in a test project.
 Reference `Frelis.SPO.Abstractions` from the adapter. Reference `Frelis.SPO.Core` from a test or application that builds
@@ -29,7 +29,7 @@ Applications choose a provider through `UseProvider` or a provider-specific conf
 
 ## Run conformance tests
 
-The `Frelis.SPO.Conformance` package is newer than `0.1.0-alpha.7`. Until the next pre-release, pack it from a checkout.
+The `Frelis.SPO.Conformance` package has shipped with the GitHub pre-releases since `0.1.0-alpha.8`. For a source build, pack it from the same checkout as the other Frelis SPO packages.
 
 Reference `Frelis.SPO.Conformance` at the same version as your Frelis SPO libraries. Implement one `ProviderFixture`
 to provision a disposable database and one `ProviderDatabase` to open an independent raw connection for verifying

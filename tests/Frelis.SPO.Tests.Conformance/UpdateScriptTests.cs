@@ -8,6 +8,7 @@ using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Abstractions.Updates;
 using Frelis.SPO.Core.Audit;
 using Frelis.SPO.Core.Model;
+using Frelis.SPO.Core.Query;
 using Xunit;
 
 namespace Frelis.SPO.Tests.Conformance;
@@ -187,6 +188,27 @@ public abstract class UpdateScriptTests(ProviderFixture fixture) : ConformanceTe
         Assert.True(Convert.ToInt64(row[6]) >= 0);
         Assert.Equal(1L, Convert.ToInt64(row[7]));
         Assert.NotNull(row[8]);
+    }
+
+    [ConformanceFact]
+    public async Task AScriptAndASeederKeepTheAuditEntriesOfTheirTrackedWrites()
+    {
+        static void Audited(SpoModelBuilder builder) => builder.UseAudit(SpoAuditLevel.Values, options => options.NoSeals());
+        UpdateNoteModule.Scripts.Value = null;
+        UpdateNoteModule.SeederList.Value = null;
+        using (var install = Db.CreateFactory(Builder(false, Audited).Define()))
+            await install.MigrateAsync();
+
+        UpdateNoteModule.Scripts.Value = [Script("audit-script", 1, SpoUpdatePhase.AfterSchema, context => AddNote(context, "script"))];
+        UpdateNoteModule.SeederList.Value = [new TestSeeder("audit-seeder", context => AddNote(context, "seeder"))];
+        using var factory = Db.CreateFactory(Builder(false, Audited).Define(), options => options.AllowSystemObjectSpace = true);
+        await factory.MigrateAsync();
+
+        using var reader = factory.CreateSystemObjectSpace("inspect update history");
+        Assert.Equal(2, await reader.Query<UpdateNote>().CountAsync());
+        var entries = await reader.Audit.Query().ByEntity<UpdateNote>().ByKind(SpoAuditKind.Create).ToListAsync();
+        Assert.Equal(2, entries.Count);
+        Assert.All(entries, entry => Assert.Contains(entry.Values, value => value.FieldName == nameof(UpdateNote.Text)));
     }
 
     [ConformanceTheory]

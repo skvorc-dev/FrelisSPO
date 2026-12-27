@@ -1,9 +1,9 @@
 # Providers
 
-**Status: tested** for SQLite and PostgreSQL through one shared conformance suite. The SQL Server provider is being
-built: it creates and checks the schema, applies migrations, and reads and writes objects; the first half
-of the shared suite runs on it, the rest follows, and it is not released. The provider author contract below covers
-portable row access, querying, transactions and schema checks. The shared conformance tests can be packed from source.
+**Status: tested** for SQLite and PostgreSQL through one shared conformance suite. The SQL Server provider ships since
+`0.1.0-alpha.6` as an experimental provider; the shared suite runs on it too, and its [known limits](../../site/sql-server.md#known-limits)
+are listed. The provider author contract below covers
+portable row access, querying, transactions and schema checks. The shared conformance tests ship as `Frelis.SPO.Conformance`.
 
 What a database provider must offer, how its capabilities are declared and checked, and how the three in-repository
 providers differ. User guides: [site/postgresql.md](../../site/postgresql.md).
@@ -30,7 +30,7 @@ flowchart LR
 
 | | SQLite | PostgreSQL | SQL Server |
 |---|---|---|---|
-| Status | Available | Available | In development, not released (see [SQL Server](../../site/sql-server.md)) |
+| Status | Available | Available | Available, experimental (see [SQL Server](../../site/sql-server.md)) |
 | Package | `Frelis.SPO.Provider.SQLite` | `Frelis.SPO.Provider.PostgreSQL` | `Frelis.SPO.Provider.SqlServer` |
 | Driver | `Microsoft.Data.Sqlite` | Npgsql | `Microsoft.Data.SqlClient` |
 | Versions | 3.35 or newer for migrations | — | SQL Server 2022 and newer, Azure SQL Database, Azure SQL Managed Instance |

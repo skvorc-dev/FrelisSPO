@@ -169,6 +169,76 @@ public sealed partial class RestrPersonalDoc : SPOBaseObject
     public string Title { get => field; set => SetPropertyValue(nameof(Title), ref field, value); } = "";
 }
 
+[SpoEntity("2fd3ab85-790c-483b-936a-e566490472e4"), SpoDataSubject]
+public sealed partial class RestrSharedSubject : SPOBaseObject
+{
+    [SpoField(1), SpoAssociation("RestrSharedSubject-Photo")]
+    public partial SpoFile? Photo { get; set; }
+
+    [SpoAssociation("RestrLinkedFile-Person"), SpoAggregated]
+    public partial SpoCollection<RestrLinkedFile> Files { get; }
+}
+
+[SpoEntity("2fd3ab85-790c-483b-936a-e566490472e1"), SpoMapInheritance(SpoInheritance.ParentTable)]
+public partial class RestrLinkedFile : SpoFile
+{
+    [SpoField(1000), SpoAssociation("RestrLinkedFile-Person")]
+    public partial RestrSharedSubject? Person { get; set; }
+}
+
+public sealed class SubjectRestrictionHierarchyModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [RestrSharedSubject.SpoMetadata, RestrLinkedFile.SpoMetadata];
+}
+
+[SpoEntity("0419db73-465c-4650-a93c-17cbece51151"), SpoDataSubject]
+public sealed partial class AttachmentSubject : SPOBaseObject
+{
+    [SpoAssociation("AttachmentSubject-Correspondence"), SpoAggregated]
+    public partial SpoCollection<SubjectCorrespondence> Correspondence { get; }
+
+    [SpoAssociation("AttachmentSubject-Receipt"), SpoAggregated]
+    public partial SpoCollection<SubjectReceipt> Receipts { get; }
+}
+
+[SpoEntity("0419db73-465c-4650-a93c-17cbece51152"), SpoMapInheritance(SpoInheritance.OwnTable)]
+public partial class SubjectCorrespondence : SpoFile
+{
+    [SpoField(1000), SpoAssociation("AttachmentSubject-Correspondence")]
+    public partial AttachmentSubject? Recipient { get; set; }
+}
+
+[SpoEntity("0419db73-465c-4650-a93c-17cbece51153"), SpoMapInheritance(SpoInheritance.OwnTable)]
+public partial class SubjectReceipt : SpoFile
+{
+    [SpoField(1000), SpoAssociation("AttachmentSubject-Receipt")]
+    public partial AttachmentSubject? Buyer { get; set; }
+}
+
+[SpoEntity("0419db73-465c-4650-a93c-17cbece51155"), SpoMapInheritance(SpoInheritance.OwnTable)]
+public partial class SubjectContract : SPOBaseObject
+{
+    [SpoField(1), SpoAssociation("SubjectContract-Scan")]
+    public partial SpoFile? Scan { get; set; }
+}
+
+[SpoEntity("0419db73-465c-4650-a93c-17cbece51156"), SpoMapInheritance(SpoInheritance.OwnTable)]
+public partial class SubjectLease : SubjectContract
+{
+    [SpoField(2)] public int Months { get => field; set => SetPropertyValue(nameof(Months), ref field, value); }
+}
+
+public sealed class SubjectContractModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [SubjectContract.SpoMetadata, SubjectLease.SpoMetadata];
+}
+
+public sealed class SubjectAttachmentModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities =>
+        [AttachmentSubject.SpoMetadata, SubjectCorrespondence.SpoMetadata, SubjectReceipt.SpoMetadata];
+}
+
 public sealed class SubjectRestrictionFilesModule : ISpoModule
 {
     public IEnumerable<EntityMetadata> Entities =>
@@ -763,17 +833,55 @@ public abstract class SubjectRestrictionTests(ProviderFixture fixture) : Conform
         Assert.Equal(before + 1, starts);
     }
 
+    [ConformanceFact]
+    public void SubjectMembershipKeepsEachAttachmentClassAndItsReference()
+    {
+        var model = new SpoModelBuilder().AddModule<SubjectAttachmentModule>()
+            .UseFileStorage<RestrFileStores>(files => files.AddDatabase(RestrFileStores.Database).Default(RestrFileStores.Database))
+            .Build(NewProvider());
+
+        var membership = model.SubjectPaths.MembershipOf(AttachmentSubject.SpoMetadata.Id);
+        Assert.Collection(membership,
+            correspondence =>
+            {
+                Assert.Equal(SubjectCorrespondence.SpoMetadata.Id, correspondence.Holder.Metadata.Id);
+                Assert.Equal("AttachmentSubject-Correspondence", Assert.Single(correspondence.Hops).Association.AssociationName);
+            },
+            receipt =>
+            {
+                Assert.Equal(SubjectReceipt.SpoMetadata.Id, receipt.Holder.Metadata.Id);
+                Assert.Equal("AttachmentSubject-Receipt", Assert.Single(receipt.Hops).Association.AssociationName);
+            });
+    }
+
+    [ConformanceFact]
+    public void AnInheritedFileReferenceIsOneAssociationInTheWholeHierarchy()
+    {
+        var model = new SpoModelBuilder().AddModule<SubjectContractModule>()
+            .UseFileStorage<RestrFileStores>(files => files.AddDatabase(RestrFileStores.Database).Default(RestrFileStores.Database))
+            .Build(NewProvider());
+
+        var declared = Assert.Single(model.FindEntity(typeof(SubjectContract))!.Metadata.Associations);
+        var inherited = Assert.Single(model.FindEntity(typeof(SubjectLease))!.Metadata.Associations);
+
+        // Re-encryption after a changed reference finds the hop of a path in the changed class by this object.
+        Assert.True(declared.IsAggregated);
+        Assert.Same(declared, inherited);
+    }
+
     private enum RestrFileStores { Database }
 
-    private ISpoObjectSpaceFactory CreateFileFactory(FixedClock clock, ISpoTrace? trace = null)
+    private ISpoObjectSpaceFactory CreateFileFactory(FixedClock clock, ISpoTrace? trace = null, bool hierarchies = false)
     {
         var builder = new SpoModelBuilder()
             .UseTimeProvider(clock)
-            .AddModule<SubjectRestrictionFilesModule>()
             .UseTenantMode()
-            .UseCompanyMode()
             .UseAudit(SpoAuditLevel.Values, a => a.NoSeals())
             .UseFileStorage<RestrFileStores>(files => files.AddDatabase(RestrFileStores.Database).Default(RestrFileStores.Database));
+        if (hierarchies)
+            builder.AddModule<SubjectRestrictionHierarchyModule>();
+        else
+            builder.AddModule<SubjectRestrictionFilesModule>().UseCompanyMode();
         if (trace is not null)
             builder.UseTrace(trace);
         var definition = builder.Define();
@@ -788,6 +896,54 @@ public abstract class SubjectRestrictionTests(ProviderFixture fixture) : Conform
                 o.UseTenantKeys(new FixedRoot(TestRoot()));
                 o.UseAuditAccess(new AllowAllAuditAccess());
             }));
+    }
+
+    [ConformanceTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task UnrelatedRowsCanBeSavedWhenAnotherClassInTheirHierarchyHasASubjectPath(bool derived)
+    {
+        var clock = new FixedClock(new DateTimeOffset(2026, 8, 4, 10, 0, 0, TimeSpan.Zero));
+        using var factory = CreateFileFactory(clock, hierarchies: true);
+        var tenant = Guid.CreateVersion7();
+        var user = new SpoObjectSpaceOptions
+        {
+            Context = SpoExecutionContext.Create(b => { b.TenantId = tenant; b.UserId = "clerk"; }),
+        };
+        Guid heldId, fileId;
+        using (var setup = factory.CreateObjectSpace(user))
+        {
+            heldId = setup.CreateObject<RestrSharedSubject>().Id;
+            using var body = new MemoryStream("photo"u8.ToArray());
+            if (derived)
+            {
+                var other = setup.CreateObject<RestrSharedSubject>();
+                var attachment = await SpoFileBase.CreateFromStreamAsync<RestrLinkedFile>(setup, body, "photo.txt", CancellationToken.None);
+                attachment.Person = other;
+                fileId = attachment.Id;
+            }
+            else
+            {
+                var other = setup.CreateObject<RestrSharedSubject>();
+                other.Photo = await SpoFile.FromStreamAsync(setup, body, "photo.txt");
+                fileId = other.Photo.Id;
+            }
+            await setup.CommitChangesAsync();
+        }
+
+        using (var system = factory.CreateSystemObjectSpace("processing hold", SpoTenantScope.ForTenant(tenant)))
+            Assert.True(await system.PersonalData.RestrictSubjectAsync<RestrSharedSubject>(new SpoKeyValue(heldId), "case open"));
+
+        using (var edit = factory.CreateObjectSpace(user))
+        {
+            var file = derived ? await edit.GetObjectByKeyAsync<RestrLinkedFile>(fileId)
+                : await edit.GetObjectByKeyAsync<SpoFile>(fileId);
+            Assert.NotNull(file);
+            file.FileName = "updated.txt";
+            await edit.CommitChangesAsync();
+        }
+        using var check = factory.CreateObjectSpace(user);
+        Assert.Equal("updated.txt", (await check.GetObjectByKeyAsync<SpoFile>(fileId))!.FileName);
     }
 
     [ConformanceTheory]

@@ -1,7 +1,7 @@
 # Retries and transient errors
 
 <!-- spo-feature: connection_resilience -->
-Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.8`.
+Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.9`.
 
 **Experimental.** The API may still change before the developer preview.
 
@@ -22,8 +22,13 @@ opened may set it (`SPO1111`). A data layer can also opt in to retries outside a
 
 ## What is never retried, and why
 
-- **An uncertain commit** (`SPO1014`): the database failed while the commit was in progress, so nobody can know whether it reached the
-  database. Running it again could write everything twice. The ObjectSpace is discarded; read the rows in a new one and decide.
+- **An uncertain commit** (`SPO1014`): the commit failed after the database may have received it. Read the affected rows to determine the
+  outcome before sending the operation again.
+- **Tracked commits and transaction blocks:** the ObjectSpace is discarded. Read the rows in a new ObjectSpace.
+- **Standalone bulk and raw writes on a replaceable connection:** the next database call opens a fresh connection, and the space keeps its pending tracked changes.
+- **Standalone bulk and raw writes on a caller-owned connection or one an open child or linked space is still using:** the ObjectSpace
+  is discarded, and the caller retains ownership of any connection it supplied.
+- **Remote bulk and raw writes:** the client refuses these calls with `SPO1216` before sending a request.
 - **A cancellation**, and every other error: running it again would fail the same way or do what you asked to stop.
 - **A plain `CommitChanges`, a query or a get**, unless the data layer switched on `RetryOnTransientError` (next section). After a failed
   commit the changes stay pending, so your code can commit again once the cause is gone.

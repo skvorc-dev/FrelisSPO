@@ -1,7 +1,7 @@
 # Middle tier
 
 <!-- spo-feature: middle_tier -->
-Available since `0.1.0-alpha.4.2`. Current pre-release: `0.1.0-alpha.8`.
+Available since `0.1.0-alpha.4.2`. Current pre-release: `0.1.0-alpha.9`.
 
 The middle tier lets a .NET client use the same ObjectSpace API against a server instead of a database.
 It is experimental; the API may still change. What works through it today: reads and commits, LINQ queries with paging and aggregates, saved
@@ -53,15 +53,18 @@ app.Run();
 
 ## Set up the client
 
-The client builds its model from the same module and gets a remote ObjectSpace from a scoped factory:
+The client builds its model from the same module and gets a remote ObjectSpace from a scoped factory. In a console client, import `Frelis.SPO.Core.Model`, `Frelis.SPO.Core.Query`, `Frelis.SPO.MiddleTier.Client` and `Microsoft.Extensions.DependencyInjection`.
 
 ```csharp
+var services = new ServiceCollection();
 services.AddSpoMiddleTierClient(new SpoModelBuilder().AddModule<SampleModule>().Define(), o =>
 {
     o.BaseAddress = new Uri("https://orders.example.com/spo/");
     o.AccessToken = (_, _) => ValueTask.FromResult<string?>(token);   // the bearer token of your own sign-in
 });
 
+await using var clientServices = services.BuildServiceProvider();
+await using var scope = clientServices.CreateAsyncScope();
 var factory = scope.ServiceProvider.GetRequiredService<SpoMiddleTierObjectSpaceFactory>();
 await using var space = await factory.CreateObjectSpaceAsync();
 var order = await space.Query<SalesOrder>().Where(o => o.Status == "Open").FirstOrDefaultAsync();

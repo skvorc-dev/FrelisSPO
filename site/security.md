@@ -1,7 +1,7 @@
 # Security
 
 <!-- spo-feature: security_rules -->
-Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.8`.
+Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.9`.
 
 `Frelis.SPO.Security` adds role-based access control, row-level criteria, protected fields, named operations, and sealed execution contexts to
 a Frelis SPO model. Every rule is enforced inside the ORM before SQL runs and inside every commit transaction; unsealed contexts are refused
@@ -149,11 +149,23 @@ ends no session ([lockout](sign-in.md#lockout-and-continuations)).
 | A company the user does not belong to (`SelectCompany`, `SelectActiveCompanies`) | 403 |
 
 Apply the middleware only to the endpoints that need a user. An anonymous request has no mapped identity, so a global `UseSpoAuthentication()`
-answers 401 before a sign-in or continuation endpoint can run and issue a cookie. Branch the pipeline so the middleware does not see those paths:
+answers 401 before a sign-in or continuation endpoint can run and issue a cookie. Use your built-in security model as `definition` and register the layer settings in [configuration](configuration.md). With HTTPS configured, branch the middleware around the sign-in endpoint as follows. Implement the sign-in handler using the [credential and cookie example](sign-in.md).
 
 ```csharp
+using Frelis.SPO.Hosting;
+using Frelis.SPO.Security;
+using Frelis.SPO.Security.AspNetCore;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Http;
+
 var builder = WebApplication.CreateBuilder();
-// Also register AddSpo, AddSpoSecurity and the authentication scheme of the host here.
+builder.Services.AddSpo(definition, builder.Configuration);
+builder.Services.AddSpoSecurity();
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options =>
+{
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+});
 builder.Services.AddSpoAuthentication(o => o.BuiltInIdentity(SpoBuiltInIdentity.FromPrincipal));
 
 var app = builder.Build();

@@ -1,5 +1,8 @@
+using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.Migrations;
+using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Schema;
+using Frelis.SPO.Core.Audit;
 using Frelis.SPO.Core.Model;
 using Xunit;
 
@@ -23,11 +26,32 @@ public abstract class MigrationRunnerTests(ProviderFixture fixture) : Conformanc
 
     private SpoModel Model(bool withDispatch, SpoSchemaMode mode = SpoSchemaMode.Migrate, params SpoMigrationRegistration[] migrations)
     {
-        var builder = new SpoModelBuilder().AddModule<VisitModule>();
-        if (withDispatch)
-            builder = builder.AddModule<DispatchModule>();
-        return builder.UseMigrations(migrations).UseSchemaMode(mode).Build(NewProvider());
+        return WithVisitAndOptionalDispatch(withDispatch).UseMigrations(migrations).UseSchemaMode(mode).Build(NewProvider());
     }
+
+    private static SpoModelBuilder WithVisitAndOptionalDispatch(bool withDispatch)
+    {
+        var builder = new SpoModelBuilder().AddModule<VisitModule>();
+        return withDispatch ? builder.AddModule<DispatchModule>() : builder;
+    }
+
+    private SpoModel AuditedModel(bool withDispatch, params SpoMigrationRegistration[] migrations) =>
+        WithVisitAndOptionalDispatch(withDispatch).UseMigrations(migrations).UseAudit(SpoAuditLevel.Changes, audit => audit.NoSeals())
+            .UseSchemaMode(SpoSchemaMode.Migrate).Build(NewProvider());
+
+    private sealed class MigrationTestKeys : ISpoTenantKeyProvider
+    {
+        private static readonly byte[] Key = [.. Enumerable.Repeat((byte)0x4a, 32)];
+
+        public byte[]? GetRootKey(Guid tenantId) => Key;
+        public ValueTask<byte[]?> GetRootKeyAsync(Guid tenantId, CancellationToken cancellationToken = default) =>
+            ValueTask.FromResult<byte[]?>(GetRootKey(tenantId));
+    }
+
+    private IReadOnlyList<IReadOnlyList<object?>> MigrationAuditRows() =>
+        Db.Rows($"""
+            SELECT "actor", "reason" FROM "{AuditTables.AuditName}" WHERE "kind" = {(int)SpoAuditKind.Migration}
+            """);
 
     // The migration of the release that adds Dispatch: the same table the model would create, written as an operation.
     private static Action<SpoMigrationBuilder> CreateDispatch(SpoModel model, Func<SpoMigrationColumn, bool>? keep = null) => m =>
@@ -104,6 +128,153 @@ public abstract class MigrationRunnerTests(ProviderFixture fixture) : Conformanc
         // Applying again finds nothing pending.
         Go(Release2());
         Assert.Equal(2, Rows().Count);
+    }
+
+    [ConformanceFact]
+    public void AppliedMigrationWritesOneAuditEntryWithItsHistoryDetails()
+    {
+        Go(AuditedModel(false));
+        Assert.Empty(MigrationAuditRows());
+        var migration = Reg(1, CreateDispatch(AuditedModel(true)));
+
+        Db.ApplyMigrations(AuditedModel(true, migration));
+
+        var entry = Assert.Single(MigrationAuditRows());
+        Assert.Equal("system:migration", entry[0]);
+        var reason = Assert.IsType<string>(entry[1]);
+        var history = Assert.Single(Rows(), row => Equals(row[0], "app") && Equals(row[2], "migration"));
+        Assert.Contains("stream=app", reason, StringComparison.Ordinal);
+        Assert.Contains("version=1", reason, StringComparison.Ordinal);
+        Assert.Contains($"checksum={history[3]}", reason, StringComparison.Ordinal);
+        Assert.Matches(@"duration_ms=\d+", reason);
+
+        Db.ApplyMigrations(AuditedModel(true, migration));
+        Assert.Single(MigrationAuditRows());
+    }
+
+    [ConformanceFact]
+    public void MigrationsInOneUpgradeShareTheirAuditTransaction()
+    {
+        Go(AuditedModel(false));
+        var target = AuditedModel(true);
+        var column = target.Schema.Tables.Single(table => table.Name == "Dispatch").Columns.Single(column => column.Name == "CreatedBy");
+        var upgrade = AuditedModel(true,
+            Reg(1, CreateDispatch(target, c => c.Name != column.Name)),
+            Reg(2, migration => migration.AddColumn("Dispatch", new SpoMigrationColumn(column.Name, column.StorageType, column.IsNullable)
+            {
+                MaxLength = column.MaxLength,
+                Format = FormatOf(column),
+            })));
+
+        Db.ApplyMigrations(upgrade);
+
+        var rows = Db.Rows($"""
+            SELECT "id", "transaction_id" FROM "{AuditTables.AuditName}" WHERE "kind" = {(int)SpoAuditKind.Migration}
+            """);
+        Assert.Equal(2, rows.Count);
+        Assert.NotEqual(rows[0][0], rows[1][0]);
+        Assert.Equal(rows[0][1], rows[1][1]);
+    }
+
+    [ConformanceFact]
+    public void AFailedUpgradeLeavesNoMigrationAuditEntry()
+    {
+        Go(AuditedModel(false));
+        var upgrade = AuditedModel(true,
+            Reg(1, CreateDispatch(AuditedModel(true))),
+            Reg(2, migration => migration.DropTable("never_existed"), allowDataLoss: true));
+
+        Assert.Throws<SpoMigrationRunException>(() => Db.ApplyMigrations(upgrade));
+
+        Assert.DoesNotContain("Dispatch", Db.TableNames());
+        Assert.Empty(MigrationAuditRows());
+    }
+
+    [ConformanceFact]
+    public async Task ConcurrentModuleMigrationsWriteOneModelWideEntryThatSealsAndVerifies()
+    {
+        SpoModelBuilder Builder(bool withDispatch) => WithVisitAndOptionalDispatch(withDispatch)
+            .UseTenantMode().UseCompanyMode().UseAudit(SpoAuditLevel.Changes);
+        using (var baseline = Db.CreateFactory(Builder(false).Define(), options => options.UseTenantKeys(new MigrationTestKeys())))
+            await baseline.MigrateAsync();
+
+        var module = typeof(DispatchModule).FullName!;
+        var plain = Model(true);
+        var step = new SpoMigrationRegistration(module, 1, "AddDispatch", new Ops(CreateDispatch(plain)));
+        ISpoObjectSpaceFactory Upgrade() => Db.CreateFactory(Builder(true).UseMigrations([step]).Define(), options =>
+        {
+            options.AllowSystemObjectSpace = true;
+            options.UseTenantKeys(new MigrationTestKeys());
+            options.SchemaMode = SpoSchemaMode.RequireCurrent;
+        });
+
+        using var first = Upgrade();
+        using var second = Upgrade();
+        await Task.WhenAll(Task.Run(() => first.Migrate()), Task.Run(() => second.Migrate()));
+        Assert.Contains("Dispatch", Db.TableNames());
+
+        using (var tenant = first.CreateSystemObjectSpace("check tenant audit", SpoTenantScope.ForTenant(Guid.CreateVersion7())))
+            Assert.Empty(await tenant.Audit.Query().ByKind(SpoAuditKind.Migration).ToListAsync());
+        using var all = second.CreateSystemObjectSpace("verify model audit", SpoTenantScope.AllTenants);
+        var entry = Assert.Single(await all.Audit.Query().ByKind(SpoAuditKind.Migration).ToListAsync());
+        Assert.Contains($"stream={module}", entry.Reason, StringComparison.Ordinal);
+        Assert.Equal("system:migration", entry.Actor);
+        Assert.Null(entry.CompanyId);
+        Assert.True((await all.Audit.SealAsync(ignoreLag: true)).EntriesSealed > 0);
+        Assert.True((await all.Audit.VerifyAsync()).IsValid);
+        var sealedEntry = Assert.Single(await all.Audit.Query().ByKind(SpoAuditKind.Migration).ToListAsync());
+        Assert.NotNull(sealedEntry.Sequence);
+    }
+
+    [ConformanceFact]
+    public void AdoptingAnAuditedBaselineWritesAnAdoptionEntry()
+    {
+        SpoModelBuilder Builder() => WithVisitAndOptionalDispatch(false).UseAudit(SpoAuditLevel.Changes, audit => audit.NoSeals());
+        var baseline = Builder().UseSchemaMode(SpoSchemaMode.CreateOrCheck).Build(NewProvider());
+        Go(baseline);
+        Assert.DoesNotContain(History, Db.TableNames());
+
+        var adopted = Builder().UseBaseline(new SpoBaselineRegistration("app", 10, "Baseline", baseline.ExportSchemaSnapshot()))
+            .UseSchemaMode(SpoSchemaMode.Migrate).Build(NewProvider());
+        Db.ApplyMigrations(adopted);
+
+        var eventRow = Assert.Single(MigrationAuditRows());
+        Assert.Equal("system:migration", eventRow[0]);
+        Assert.Contains("status=adopted", Assert.IsType<string>(eventRow[1]), StringComparison.Ordinal);
+        Db.ApplyMigrations(adopted);
+        Assert.Single(MigrationAuditRows());
+    }
+
+    [ConformanceFact]
+    public void AStepThatCreatesAuditTablesLeavesOnlyLaterMigrationsInTheTrail()
+    {
+        InstallRelease1();
+        var later = Reg(1, migration => migration.Sql(NewProvider().Name, "SELECT 1"));
+
+        Db.ApplyMigrations(AuditedModel(false, later));
+
+        Assert.Contains(Rows(), row => Equals(row[0], AuditTables.Stream) && Equals(row[2], "migration"));
+        var entry = Assert.Single(MigrationAuditRows());
+        Assert.Contains("stream=app", Assert.IsType<string>(entry[1]), StringComparison.Ordinal);
+    }
+
+    [ConformanceFact]
+    public void RunningAnExportedScriptDoesNotBackfillNativeMigrationAuditEntries()
+    {
+        Go(AuditedModel(false));
+        var step = Reg(1, migration => migration.Sql(NewProvider().Name, "SELECT 1"));
+        var definition = WithVisitAndOptionalDispatch(false).UseMigrations([step])
+            .UseAudit(SpoAuditLevel.Changes, audit => audit.NoSeals()).Define();
+        using var factory = Db.CreateFactory(definition);
+        var script = factory.GenerateMigrationScript();
+        Assert.False(script.IsEmpty);
+
+        Db.Execute(script.Sql);
+        Assert.Contains(Rows(), row => Equals(row[0], "app") && Equals(row[2], "migration"));
+        Assert.Empty(MigrationAuditRows());
+
+        factory.Migrate();
+        Assert.Empty(MigrationAuditRows());
     }
 
     [ConformanceFact]

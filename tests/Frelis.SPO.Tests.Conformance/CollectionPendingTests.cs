@@ -248,6 +248,79 @@ public abstract class CollectionPendingTests(ProviderFixture fixture) : Conforma
         Assert.Equal([1, 3], Numbers(bob.Orders));
     }
 
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AChildReloadRepairsCollectionsBeforeReportingPropertyChanges(bool handlerThrows)
+    {
+        var data = Seed();
+        using var parent = Open();
+        var parentAnn = parent.GetObjectByKey<RqCustomer>(data.Ann)!;
+        var parentBob = parent.GetObjectByKey<RqCustomer>(data.Bob)!;
+        var order = parentAnn.Orders.Single(item => item.Number == 1);
+        using var child = parent.CreateNestedObjectSpace();
+        var childAnn = child.GetObject(parentAnn);
+        var childBob = child.GetObject(parentBob);
+        var copy = childAnn.Orders.Single(item => item.Number == 1);
+        Assert.Equal([3], Numbers(childBob.Orders));
+        int[] annAtNotification = [], bobAtNotification = [];
+        var failure = new InvalidOperationException("Notification failed.");
+        copy.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName != string.Empty)
+                return;
+            annAtNotification = Numbers(childAnn.Orders);
+            bobAtNotification = Numbers(childBob.Orders);
+            if (handlerThrows)
+                throw failure;
+        };
+
+        order.Customer = parentBob;
+        var result = Record.Exception(() => child.ReloadObject(copy));
+
+        if (handlerThrows)
+            Assert.Same(failure, result);
+        else
+            Assert.Null(result);
+        Assert.Equal([2], annAtNotification);
+        Assert.Equal([1, 3], bobAtNotification);
+        Assert.Equal([2], Numbers(childAnn.Orders));
+        Assert.Equal([1, 3], Numbers(childBob.Orders));
+    }
+
+    [ConformanceFact]
+    public void AThrowingRootReloadHandlerSeesRepairedCollections()
+    {
+        var data = Seed();
+        using var root = Open();
+        var ann = root.GetObjectByKey<RqCustomer>(data.Ann)!;
+        var bob = root.GetObjectByKey<RqCustomer>(data.Bob)!;
+        var order = ann.Orders.Single(item => item.Number == 1);
+        Assert.Equal([3], Numbers(bob.Orders));
+        using (var independent = Open())
+        {
+            independent.GetObjectByKey<RqOrder>(order.Id)!.Customer = independent.GetObjectByKey<RqCustomer>(data.Bob)!;
+            independent.CommitChanges();
+        }
+
+        int[] annAtNotification = [], bobAtNotification = [];
+        var failure = new InvalidOperationException("Notification failed.");
+        order.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName != string.Empty)
+                return;
+            annAtNotification = Numbers(ann.Orders);
+            bobAtNotification = Numbers(bob.Orders);
+            throw failure;
+        };
+
+        Assert.Same(failure, Record.Exception(() => root.ReloadObject(order)));
+        Assert.Equal([2], annAtNotification);
+        Assert.Equal([1, 3], bobAtNotification);
+        Assert.Equal([2], Numbers(ann.Orders));
+        Assert.Equal([1, 3], Numbers(bob.Orders));
+    }
+
     [ConformanceFact]
     public void RefreshUnloadsEveryCollection()
     {

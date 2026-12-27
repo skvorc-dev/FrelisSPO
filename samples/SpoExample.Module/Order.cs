@@ -34,7 +34,7 @@ public partial class Order : SPOBaseObject
         set => SetPropertyValue(nameof(Number), ref number, value);
     }
 
-    [SpoField(3)]
+    [SpoField(3), SpoPrecision(12, 2)]
     public decimal Total
     {
         get => total;

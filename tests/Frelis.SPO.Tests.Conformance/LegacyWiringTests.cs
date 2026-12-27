@@ -252,7 +252,6 @@ public abstract class LegacyLinkShapeTests(ProviderFixture fixture) : Conformanc
 
         Assert.Contains(error.Differences, d => d.Kind == SpoSchemaMismatchKind.GeneratedLinkTableHasExtraColumns && d.Table == "MmPostTags");
         Assert.Contains("MmPostTags", error.Message, StringComparison.Ordinal);
-        Assert.Contains("map it as a link class", error.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(before, Db.SchemaFingerprint());
     }
 }

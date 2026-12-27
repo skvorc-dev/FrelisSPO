@@ -16,10 +16,10 @@ gets a data layer.
 | `Frelis.SPO.Generators` | The Roslyn generator and analyzers (`netstandard2.0`, build time only) | Roslyn 5.0.0 | Available (inside `Core`) |
 | `Frelis.SPO.Provider.SQLite` | SQLite provider | `Core`, `Microsoft.Data.Sqlite` | Available |
 | `Frelis.SPO.Provider.PostgreSQL` | PostgreSQL provider | `Core`, Npgsql | Available |
-| `Frelis.SPO.Provider.SqlServer` | SQL Server provider | `Core`, `Microsoft.Data.SqlClient` | In development, not released |
+| `Frelis.SPO.Provider.SqlServer` | SQL Server provider | `Core`, `Microsoft.Data.SqlClient` | Available since `0.1.0-alpha.6`, experimental |
 | `Frelis.SPO.Hosting` | `AddSpo`, configuration, scoped ObjectSpaces, startup check, logger bridge | `Core`, the `Microsoft.Extensions` abstractions it needs | Available, experimental |
 | `Frelis.SPO.Security` | Users, roles, rules, sign-in | `Core`; two security-exception packages later, with sign-in | Experimental; built-in sign-in is planned |
-| `Frelis.SPO.Security.AspNetCore` | Hand-off to the web host | `Security` | In development, not released |
+| `Frelis.SPO.Security.AspNetCore` | Hand-off to the web host | `Security` | Available |
 | `Frelis.SPO.MiddleTier`, `Frelis.SPO.MiddleTier.Client` | The ASP.NET Core server and the remote ObjectSpace | see [middle tier](../../site/middle-tier.md) | Experimental |
 | `Frelis.SPO.CodeFixes` | IDE code fixes for ids and field numbers | build time only | Planned |
 | `Frelis.SPO.Tooling` | Catalog reader and scaffolder | not referenced by `Core` | Planned |

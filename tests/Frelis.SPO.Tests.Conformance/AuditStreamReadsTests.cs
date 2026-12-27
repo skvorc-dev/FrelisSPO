@@ -445,6 +445,123 @@ public abstract class AuditStreamReadsTests(ProviderFixture fixture) : Conforman
         Assert.Equal(104, Count());
     }
 
+    public sealed class CheckedCompanyCode
+    {
+        public CheckedCompanyCode(string code)
+        {
+            if (code == "C2-stop")
+                throw new InvalidOperationException("The view cannot display this code.");
+            Code = code;
+        }
+
+        public string Code { get; }
+    }
+
+    private ISpoObjectSpaceFactory CompanyFactory()
+    {
+        var definition = new SpoModelBuilder().AddModule<CompanyReadAuditModule>().UseCompanyMode()
+            .UseAudit(SpoAuditLevel.Reads, o => o.NoSeals().ReadKeyCap(1)).Define();
+        var provider = NewProvider();
+        return SpoDataLayers.Create(d => d.Default(definition, provider, provider.HasConnectionSource ? null : Db.ConnectionString));
+    }
+
+    private static ISpoObjectSpace OpenCompany(ISpoObjectSpaceFactory factory, Guid current, params Guid[] others) =>
+        factory.CreateObjectSpace(new SpoObjectSpaceOptions
+        {
+            Context = SpoExecutionContext.Create(b =>
+            {
+                b.CurrentCompanyId = current;
+                b.UserId = "stream-reader";
+                foreach (var other in others)
+                    b.ActiveCompanyIds.Add(other);
+            }),
+        });
+
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AProjectionThatThrowsDoesNotCountTheFailedCompanyRow(bool useAsync)
+    {
+        using var factory = CompanyFactory();
+        var first = Guid.CreateVersion7();
+        var second = Guid.CreateVersion7();
+        using (var a = OpenCompany(factory, first))
+        {
+            a.CreateObject<CompanyReadRecord>().Code = "C1-ok";
+            a.CommitChanges();
+        }
+        using (var b = OpenCompany(factory, second))
+        {
+            b.CreateObject<CompanyReadRecord>().Code = "C2-stop";
+            b.CommitChanges();
+        }
+        using var reader = OpenCompany(factory, first, second);
+        var query = reader.Query<CompanyReadRecord>().OrderBy(row => row.Code).Select(row => new CheckedCompanyCode(row.Code));
+        var codes = new List<string>();
+        var error = await Record.ExceptionAsync(async () =>
+        {
+            if (useAsync)
+            {
+                await foreach (var result in query.AsAsyncEnumerable())
+                    codes.Add(result.Code);
+            }
+            else
+            {
+                foreach (var result in query.AsEnumerable())
+                    codes.Add(result.Code);
+            }
+        });
+        Assert.NotNull(error);
+        Assert.Equal(["C1-ok"], codes);
+        Assert.Equal(1, Count($"""
+            "filter_text" LIKE 'stream%' AND "row_count" = 1 AND "company_id" = {Db.GuidLiteral(first)}
+            """));
+        Assert.Equal(0, Count($"""
+            "filter_text" LIKE 'stream%' AND "row_count" > 0 AND "company_id" = {Db.GuidLiteral(second)}
+            """));
+    }
+
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EachCompanyStreamEntryKeepsItsOwnCountAndKeyLimit(bool useAsync)
+    {
+        using var factory = CompanyFactory();
+        var first = Guid.CreateVersion7();
+        var second = Guid.CreateVersion7();
+        using (var a = OpenCompany(factory, first))
+        {
+            a.CreateObject<CompanyReadRecord>().Code = "C1-a";
+            a.CreateObject<CompanyReadRecord>().Code = "C1-b";
+            a.CreateObject<CompanyReadRecord>().Code = "C1-c";
+            a.CommitChanges();
+        }
+        using (var b = OpenCompany(factory, second))
+        {
+            b.CreateObject<CompanyReadRecord>().Code = "C2-a";
+            b.CommitChanges();
+        }
+        using var reader = OpenCompany(factory, first, second);
+        var query = reader.Query<CompanyReadRecord>().ReadOnly().OrderBy(row => row.Code);
+        var seen = 0;
+        if (useAsync)
+        {
+            await foreach (var _ in query.AsAsyncEnumerable())
+                seen++;
+        }
+        else
+            seen = query.AsEnumerable().Count();
+
+        Assert.Equal(4, seen);
+        Assert.Equal(1, Count($"""
+            "filter_text" LIKE 'stream%' AND "row_count" = 3 AND "truncated" = TRUE AND "company_id" = {Db.GuidLiteral(first)}
+            """));
+        Assert.Equal(1, Count($"""
+            "filter_text" LIKE 'stream%' AND "row_count" = 1 AND "truncated" = FALSE AND "company_id" = {Db.GuidLiteral(second)}
+            """));
+        Assert.Equal(2, KeyCount());
+    }
+
     [ConformanceFact]
     public void JoinedStreamRecordsBothAuditedClassesAtBothEnds()
     {
