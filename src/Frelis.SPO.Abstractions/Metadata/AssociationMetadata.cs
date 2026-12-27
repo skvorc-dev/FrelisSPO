@@ -100,12 +100,17 @@ public sealed class AssociationMetadata
     public ProtectionMetadata? ContentProtection { get; init; }
 
     // A reference to a file is owned without [SpoAggregated] (D-90, card P1.F5d.1b).
+    // One copy per end: the classes of a hierarchy list the same object for an inherited end, and walks over the model compare it by reference.
     internal AssociationMetadata AsAggregated()
     {
+        if (Volatile.Read(ref aggregatedCopy) is { } known)
+            return known;
         var copy = (AssociationMetadata)MemberwiseClone();
         copy.aggregated = true;
-        return copy;
+        return Interlocked.CompareExchange(ref aggregatedCopy, copy, null) ?? copy;
     }
+
+    private AssociationMetadata? aggregatedCopy;
 
     /// <summary>Whether a reference keeps its target in a field of the entity class that the ObjectSpace fills when the owner is loaded (D-180, card P1.F5c.12).</summary>
     /// <remarks>True for a hand-written reference that passes a backing field to <c>SetPropertyValue</c>; false for every other end. Not part of the model's fingerprint: it changes how an object is loaded, not what is stored.</remarks>

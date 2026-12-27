@@ -12,6 +12,11 @@ public sealed class SpoObjectSpaceException : Exception
 {
     internal EntityMetadata? NumberAdministrationEntity { get; init; }
 
+    // Set when the refusal is about a row that brings its number. Its company can be unknown, which is not the current company.
+    internal bool NumberAdministrationOfRow { get; init; }
+
+    internal Guid? NumberAdministrationCompany { get; init; }
+
     /// <summary>The entity type is not part of the model (or cannot be created or keyed).</summary>
     public const string EntityNotInModel = "SPO1008";
 
