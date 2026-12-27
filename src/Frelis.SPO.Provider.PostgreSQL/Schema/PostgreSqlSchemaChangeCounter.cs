@@ -129,6 +129,7 @@ internal static class PostgreSqlSchemaChangeCounter
                 command.CommandText = StateAndFingerprintSql;
                 command.Parameters.Add(new NpgsqlParameter("tables", tables));
                 command.Parameters.Add(new NpgsqlParameter("indexes", PostgreSqlSchemaFingerprint.IndexNames(model)));
+                PostgreSqlSchemaFingerprint.AddAuditParameters(command, model);
                 using var reader = command.ExecuteReader();
                 if (!reader.Read())
                     return null;

@@ -17,7 +17,7 @@ var definition = new SpoModelBuilder()
 var path = Path.Combine(Path.GetTempPath(), $"spo-onboarding-{Guid.CreateVersion7():N}.sqlite");
 try
 {
-    var provider = new SqliteProvider(options => options.PoolConnections(false));
+    var provider = new SqliteProvider(options => options.PoolConnections = false);
     using var factory = SpoDataLayers.Create(layers => layers.Default(definition, provider, $"Data Source={path}",
         options => options.AllowSystemObjectSpace = true));
     var security = SpoSecurity.Create(definition, factory);

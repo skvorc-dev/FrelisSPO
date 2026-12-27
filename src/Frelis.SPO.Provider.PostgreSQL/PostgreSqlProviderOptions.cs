@@ -5,9 +5,6 @@ namespace Frelis.SPO.Provider.PostgreSQL;
 /// <summary>The settings of a <see cref="PostgreSqlProvider"/>, chosen once when the provider is created.</summary>
 public sealed class PostgreSqlProviderOptions
 {
-    /// <summary>True when <see cref="UseSchemaChangeCounter"/> was called.</summary>
-    internal bool SchemaChangeCounter { get; private set; }
-
     /// <summary>
     /// How many statements Npgsql keeps prepared per connection on a data source FrankenSPO builds from a connection string (default 50;
     /// 0 turns automatic preparation off).
@@ -49,7 +46,6 @@ public sealed class PostgreSqlProviderOptions
     /// <c>docs/sql/postgresql-schema-change-counter.sql</c>: each open reads the counter and skips the catalog fingerprint while it is
     /// unchanged (D-117, D-122).
     /// </summary>
-    /// <returns>This object, for chaining.</returns>
     /// <remarks>
     /// <para>
     /// Experimental (D-64). Without the option a model checks the database once, at its first open, and later opens run no schema
@@ -64,9 +60,5 @@ public sealed class PostgreSqlProviderOptions
     /// the full check of <c>RequireCurrent</c> and <c>Migrate</c> runs at every open.
     /// </para>
     /// </remarks>
-    public PostgreSqlProviderOptions UseSchemaChangeCounter()
-    {
-        SchemaChangeCounter = true;
-        return this;
-    }
+    public bool UseSchemaChangeCounter { get; set; }
 }

@@ -583,6 +583,7 @@ Schema.SpoSchemaMismatchException.SpoSchemaMismatchException(Schema.SpoSchemaMis
 Schema.SpoSchemaMismatchException.SpoSchemaMismatchException(System.Collections.Generic.IReadOnlyList<Schema.SpoSchemaDifference>! differences) -> void
 Schema.SpoSchemaMismatchException.Table.get -> string!
 Schema.SpoSchemaMismatchKind
+Schema.SpoSchemaMismatchKind.AuditGuardMissing = 15 -> Schema.SpoSchemaMismatchKind
 Schema.SpoSchemaMismatchKind.CollationVersionChanged = 10 -> Schema.SpoSchemaMismatchKind
 Schema.SpoSchemaMismatchKind.ColumnDiffers = 3 -> Schema.SpoSchemaMismatchKind
 Schema.SpoSchemaMismatchKind.ExtraColumn = 2 -> Schema.SpoSchemaMismatchKind

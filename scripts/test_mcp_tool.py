@@ -132,6 +132,8 @@ class McpToolTests(unittest.TestCase):
             {"name": "fetch_doc", "arguments": {"page": "x" * 1000}},
             {"name": "next_field_number", "arguments": {"entity": "Customer", "extra": True}},
             {"name": "list_model", "arguments": {"extra": True}},
+            {"name": "read_only_query", "arguments": {"sql": " "}},
+            {"name": "read_only_query", "arguments": {"sql": "SELECT 1", "parameters": []}},
         ]
         malformed = [
             {"name": "search_docs", "arguments": []},

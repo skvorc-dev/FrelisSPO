@@ -73,6 +73,10 @@ internal static partial class PostgreSqlMigrationRunner
                 // company mode, indexes) before stamping, as after an upgrade. A mismatch throws and the transaction rolls back.
                 if (adoptedBindings is not null)
                     PostgreSqlSchemaInitializer.Verify(connection, transaction, model, adoptedBindings);
+                var missingAuditTable = model.Tables.FirstOrDefault(table => table.AuditKind != AuditTableKind.None && !existing.Contains(table.Name));
+                if (missingAuditTable is not null)
+                    throw new SpoSchemaMismatchException(SpoSchemaMismatchKind.MissingTable, missingAuditTable.Name);
+                PostgreSqlSchemaInitializer.RepairAuditGuardsCore(connection, transaction, model.Tables, async: false, default).GetAwaiter().GetResult();
                 transaction.Commit();
                 return;
             }
@@ -95,6 +99,7 @@ internal static partial class PostgreSqlMigrationRunner
 
             // Verify: the migrations must have produced the model, or nothing commits (migrations.md, Applying an upgrade, step 6).
             PostgreSqlSchemaInitializer.Verify(connection, transaction, model, adoptedBindings);
+            PostgreSqlSchemaInitializer.RepairAuditGuardsCore(connection, transaction, model.Tables, async: false, default).GetAwaiter().GetResult();
             foreach (var (stream, version, hash) in history.Restamps(PostgreSqlSchemaInitializer.ReadHistoryRows(connection, transaction, history.TableName)))
                 Restamp(connection, transaction, history, stream, version, hash);
             history.RequireCurrent(true, true, PostgreSqlSchemaInitializer.ReadHistoryRows(connection, transaction, history.TableName));
@@ -191,6 +196,7 @@ internal static partial class PostgreSqlMigrationRunner
         var differences = PostgreSqlSchemaInitializer.TableDifferences(connection, transaction, model.Tables);
         if (differences.Count > 0)
             throw new SpoSchemaMismatchException(differences);
+        PostgreSqlSchemaInitializer.RepairAuditGuardsCore(connection, transaction, model.Tables, async: false, default).GetAwaiter().GetResult();
         transaction.Commit();
     }
 

@@ -28,10 +28,24 @@ internal static partial class SqliteMigrationRunner
     public static void Migrate(SqliteConnection connection, SchemaModel model, ExistingColumnMap? bindings = null)
     {
         var history = model.History ?? throw new InvalidOperationException("The model has no migration history to apply.");
+        var disableForeignKeys = false;
+        while (true)
+        {
+            using var keys = SqliteMigrationExecutor.ForeignKeysOff(connection, disableForeignKeys);
+            if (TryMigrate(connection, model, bindings, history, disableForeignKeys))
+                return;
+
+            // SQLite changes this setting only outside a transaction. The attempt made no changes, and the next
+            // one re-reads history under a fresh write lock in case another application migrated in between.
+            disableForeignKeys = !disableForeignKeys;
+        }
+    }
+
+    private static bool TryMigrate(SqliteConnection connection, SchemaModel model, ExistingColumnMap? bindings,
+        SchemaHistory history, bool disableForeignKeys)
+    {
         var dialect = SqliteDialect.Instance;
         var interrupt = Interrupt.Value;
-        // D-88: a tenant switch rebuilds tables, which needs foreign-key enforcement off before the transaction begins.
-        using var keys = SqliteMigrationExecutor.ForeignKeysOff(connection, SqliteMigrationExecutor.NeedsForeignKeysOff(history.Migrations.SelectMany(static m => m.Operations)));
         var transaction = Begin(connection);
         List<SchemaHistoryMigration> applied = [];
         try
@@ -39,6 +53,8 @@ internal static partial class SqliteMigrationRunner
             var existing = SqliteSchemaInitializer.TableNames(connection, transaction, dialect);
             if (existing.Count == 0)
             {
+                if (disableForeignKeys)
+                    return false;
                 SqliteSchemaInitializer.CheckExistingViews(connection, transaction, model, dialect);
                 foreach (var (sql, point) in InstallStatements(model))
                 {
@@ -53,28 +69,37 @@ internal static partial class SqliteMigrationRunner
                 interrupt?.Invoke(connection, "commit");
                 Commit(connection, transaction, history, applied);
                 interrupt?.Invoke(connection, "committed");
-                return;
+                return true;
             }
+            IReadOnlyList<SchemaHistoryRecord>? adopted = null;
             if (!existing.Contains(history.TableName))
             {
                 SqliteSchemaInitializer.CheckExistingViews(connection, transaction, model, dialect);
                 // Tables but no history: adopt at the declared baselines, under the lock and in this transaction (migrations.md, Baseline and adoption).
                 if (history.Baselines.Count == 0)
                     throw new SpoMigrationStateException(SpoMigrationStateKind.NotUnderMigrations, history.TableName);
-                var adopted = history.Adopt(existing, new Reader(connection, transaction), table =>
+                adopted = history.Adopt(existing, new Reader(connection, transaction), table =>
                 {
                     if (!existing.Contains(table.Name))
                         throw new SpoSchemaMismatchException(SpoSchemaMismatchKind.MissingTable, table.Name);
                     SqliteSchemaInitializer.Check(connection, transaction, table, SpoSchemaMode.CheckOnly, dialect, new ExistingColumnMap());
                 });
+            }
+
+            var rows = adopted is null
+                ? SqliteSchemaInitializer.ReadHistoryRows(connection, transaction, history.TableName, dialect)
+                : adopted.Select(SchemaScriptPlan.Row).ToList();
+            var pending = history.PlanUpgrade(rows);
+            if (disableForeignKeys != SqliteMigrationExecutor.NeedsForeignKeysOff(pending.SelectMany(static migration => migration.Operations)))
+                return false;
+
+            if (adopted is not null)
+            {
                 SqliteSchemaInitializer.Execute(connection, transaction, dialect.RenderCreateTable(history.Table));
                 foreach (var record in adopted)
                     SqliteSchemaInitializer.InsertHistoryRow(connection, transaction, history, record, dialect);
             }
-
-            var rows = SqliteSchemaInitializer.ReadHistoryRows(connection, transaction, history.TableName, dialect);
             var adoptedBindings = rows.Any(static row => row.Kind == "adopted") ? bindings ?? new ExistingColumnMap() : null;
-            var pending = history.PlanUpgrade(rows);
             if (pending.Count == 0)
             {
                 history.RequireCurrent(true, true, rows);
@@ -84,7 +109,7 @@ internal static partial class SqliteMigrationRunner
                     VerifyModel(connection, transaction, model, dialect, adoptedBindings);
                 CheckCollationVersions(connection, transaction, model);
                 transaction.Commit();
-                return;
+                return true;
             }
 
             foreach (var migration in pending)
@@ -118,6 +143,7 @@ internal static partial class SqliteMigrationRunner
             interrupt?.Invoke(connection, "commit");
             Commit(connection, transaction, history, applied);
             interrupt?.Invoke(connection, "committed");
+            return true;
         }
         finally
         {

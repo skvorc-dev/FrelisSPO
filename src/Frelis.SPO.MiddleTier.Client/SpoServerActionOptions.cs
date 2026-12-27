@@ -8,6 +8,17 @@ public sealed class SpoServerActionOptions
     /// instead of running the action again, for as long as it keeps its request log.</summary>
     public Guid? RequestId { get; init; }
 
-    /// <summary>The companies to work for, the current one first, each from the list the server's identity allows; empty outside company mode.</summary>
-    public IReadOnlyList<Guid> CompanyIds { get; init; } = [];
+    /// <summary>
+    /// The companies to work for, the current one first, each from the list the server's identity allows; empty outside company mode.
+    /// The options take a read-only snapshot in the same order when assigned.
+    /// </summary>
+    public IReadOnlyList<Guid> CompanyIds
+    {
+        get;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            field = value.Count == 0 ? Array.Empty<Guid>() : Array.AsReadOnly(value.ToArray());
+        }
+    } = Array.Empty<Guid>();
 }

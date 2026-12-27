@@ -23,7 +23,7 @@ public static class PostgreSqlDataLayerExtensions
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
         var settings = new PostgreSqlProviderOptions();
         configure?.Invoke(settings);
-        return options.UseOwnedProvider(() => PostgreSqlProvider.Owned(connectionString, settings.SchemaChangeCounter, settings.MaintenanceDatabase, settings.MaxAutoPrepare), null);
+        return options.UseOwnedProvider(() => PostgreSqlProvider.Owned(connectionString, settings.UseSchemaChangeCounter, settings.MaintenanceDatabase, settings.MaxAutoPrepare), null);
     }
 
     /// <summary>Chooses PostgreSQL on the application's data source for this data layer; the application keeps owning it.</summary>

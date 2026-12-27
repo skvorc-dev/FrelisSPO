@@ -8,7 +8,7 @@ namespace Frelis.SPO.Tooling;
 /// <param name="referencedColumns">The referenced columns in key order. A null element is unresolved.</param>
 /// <param name="onUpdate">The rule when a referenced key changes.</param>
 /// <param name="onDelete">The rule when a referenced row is deleted.</param>
-public sealed class CatalogForeignKey(
+public sealed class SpoCatalogForeignKey(
     string? name,
     IReadOnlyList<string> columns,
     string referencedSchema,

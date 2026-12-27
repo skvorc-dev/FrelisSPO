@@ -233,6 +233,8 @@ internal sealed class SecurityService(SecurityRealm realm, bool tenantMode, bool
             return false;
 
         var ownerSpace = obj.SpoOwner as SpoObjectSpace;
+        if ((operation & SpoOperations.Restore) != 0 && ownerSpace?.RestoreWritesOtherFields(obj) == true)
+            operation |= SpoOperations.Write;
         var spoModel = ownerSpace?.Model ?? (evaluationModel ??= definition?.BindRemote());
         if (spoModel?.FindEntity(entityType) is not { } info)
             return false;
@@ -241,7 +243,7 @@ internal sealed class SecurityService(SecurityRealm realm, bool tenantMode, bool
         if (companyMode)
         {
             company = info.Table.CompanyColumn is not null && ownerSpace is not null
-                ? ownerSpace.GetCompanyOf(obj)
+                ? await ownerSpace.GetCompanyOfAsync(obj, cancellationToken).ConfigureAwait(false)
                 : context.CurrentCompanyId;
         }
 

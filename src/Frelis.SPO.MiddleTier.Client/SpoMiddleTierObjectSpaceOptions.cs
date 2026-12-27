@@ -6,8 +6,19 @@ namespace Frelis.SPO.MiddleTier.Client;
 /// <remarks>Experimental (D-64).</remarks>
 public sealed class SpoMiddleTierObjectSpaceOptions
 {
-    /// <summary>The companies to work for, the current one first, each from the list the server's identity allows; empty outside company mode.</summary>
-    public IReadOnlyList<Guid> CompanyIds { get; init; } = [];
+    /// <summary>
+    /// The companies to work for, the current one first, each from the list the server's identity allows; empty outside company mode.
+    /// The options take a read-only snapshot in the same order when assigned.
+    /// </summary>
+    public IReadOnlyList<Guid> CompanyIds
+    {
+        get;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            field = value.Count == 0 ? Array.Empty<Guid>() : Array.AsReadOnly(value.ToArray());
+        }
+    } = Array.Empty<Guid>();
 
     /// <summary>The ObjectSpace options. <see cref="SpoObjectSpaceOptions.Context"/> must be unset: the server decides the context.</summary>
     public SpoObjectSpaceOptions? ObjectSpace { get; init; }

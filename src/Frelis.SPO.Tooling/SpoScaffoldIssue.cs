@@ -1,9 +1,9 @@
 namespace Frelis.SPO.Tooling;
 
 /// <summary>One unsupported or incomplete mapping reported during scaffolding.</summary>
-public sealed class ScaffoldIssue
+public sealed class SpoScaffoldIssue
 {
-    internal ScaffoldIssue(string schema, string table, string? column, string reason)
+    internal SpoScaffoldIssue(string schema, string table, string? column, string reason)
     {
         Schema = schema;
         Table = table;

@@ -24,9 +24,11 @@ internal sealed partial class PostgreSqlSpoConnection : IAuditLockConnection
 
     public async ValueTask EnableAuditPurgeAsync(bool async, ISpoTransaction transaction, CancellationToken cancellationToken)
     {
+        var own = (PostgreSqlSpoTransaction)transaction;
         using var cmd = Connection.CreateCommand();
-        cmd.Transaction = ((PostgreSqlSpoTransaction)transaction).Inner;
+        cmd.Transaction = own.Inner;
         cmd.CommandText = "SET LOCAL spo.audit_purge = 'on'";
+        own.AuditPurgeEnabled = true;
         if (async)
             await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         else

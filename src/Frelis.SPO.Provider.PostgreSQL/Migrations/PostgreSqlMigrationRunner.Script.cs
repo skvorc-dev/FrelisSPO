@@ -39,7 +39,7 @@ internal static partial class PostgreSqlMigrationRunner
         var renderer = new PostgreSqlMigrationRenderer(history.TablePrefix);
         var milliseconds = ((int)PostgreSqlMigrationExecutor.DefaultLockTimeout.TotalMilliseconds).ToString(CultureInfo.InvariantCulture);
         return SchemaScriptBuilder.Build(history, before, ScriptSql, Adopt, Install,
-            dialect.RenderCreateTable(history.Table), Render, Wrap, cancellationToken);
+            dialect.RenderCreateTable(history.Table), Render, Wrap, cancellationToken, RepairAuditGuards);
 
         IReadOnlyList<SchemaHistoryRecord> Adopt()
         {
@@ -66,7 +66,7 @@ internal static partial class PostgreSqlMigrationRunner
             foreach (var table in model.Tables)
             {
                 yield return dialect.RenderCreateTable(table, created, deferred);
-                foreach (var guard in PostgreSqlAuditGuard.CreateStatements(table.Name))
+                foreach (var guard in PostgreSqlAuditGuard.CreateStatements(table.Name, table.AuditKind))
                     yield return guard;
                 created.Add(table.Name);
             }
@@ -111,6 +111,14 @@ internal static partial class PostgreSqlMigrationRunner
                 PostgreSqlTenantSwitch.CheckNoRows(statements.Add, query, "A key or index still uses this column.");
                 return renderer.Render(operation);
             }
+        }
+
+        void RepairAuditGuards(List<string> body)
+        {
+            var present = model.Tables.Where(table => existing.Contains(table.Name)).ToArray();
+            var invalid = PostgreSqlAuditGuard.FindInvalidAsync(connection, transaction, present, async: false, cancellationToken).GetAwaiter().GetResult();
+            foreach (var (table, guard) in invalid)
+                body.AddRange(guard.Install(table));
         }
 
         void Wrap(List<string> statements, List<string> body, IReadOnlyList<SchemaHistoryMigration> _)

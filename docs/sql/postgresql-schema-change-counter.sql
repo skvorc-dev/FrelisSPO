@@ -1,7 +1,7 @@
 -- FrankenSPO: opt-in schema change counter for PostgreSQL
 --
 -- What it is for
---   With PostgreSqlProviderOptions.UseSchemaChangeCounter(), each ObjectSpace open reads one counter row and the state of
+--   With PostgreSqlProviderOptions.UseSchemaChangeCounter set to true, each ObjectSpace open reads one counter row and the state of
 --   the two event triggers below instead of hashing the model's tables in the catalog. When the counter and the triggers
 --   are unchanged since an open whose fingerprint the model had already checked, the fingerprint query is skipped.
 --   Anything unexpected (a missing or disabled trigger, a missing counter table or row, no right to read it) makes
@@ -179,7 +179,7 @@ COMMIT;
 --
 --   UPDATE frankenspo.schema_change_counter SET changes = changes + 1 WHERE id;
 --
--- Removal. First turn UseSchemaChangeCounter() off in the applications, or accept that they fall back to the
+-- Removal. First set UseSchemaChangeCounter to false in the applications, or accept that they fall back to the
 -- fingerprint. Drop the triggers in their own transaction first: an open that no longer sees them never reads the table,
 -- so dropping the table afterwards cannot disturb an open that is running at the same moment.
 --

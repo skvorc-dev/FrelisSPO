@@ -3,9 +3,9 @@ using System.Collections.ObjectModel;
 namespace Frelis.SPO.Tooling;
 
 /// <summary>The generated entity and module source, identifier registry and mapping report.</summary>
-public sealed class ScaffoldResult
+public sealed class SpoEntityScaffoldResult
 {
-    internal ScaffoldResult(IDictionary<string, string> files, string registryJson, ScaffoldReport report)
+    internal SpoEntityScaffoldResult(IDictionary<string, string> files, string registryJson, SpoScaffoldReport report)
     {
         Files = new ReadOnlyDictionary<string, string>(files);
         RegistryJson = registryJson;
@@ -19,5 +19,5 @@ public sealed class ScaffoldResult
     public string RegistryJson { get; }
 
     /// <summary>Reports the catalog items that need attention.</summary>
-    public ScaffoldReport Report { get; }
+    public SpoScaffoldReport Report { get; }
 }

@@ -94,7 +94,7 @@ The file comparison uses WAL on distinct databases for each durability level. Th
 `synchronous=FULL` for every subject. The second table uses `synchronous=NORMAL` and is labeled
 separately. In WAL mode, NORMAL can lose recently committed transactions on power loss. The
 FrankenSPO provider keeps its default FULL for the main table and uses
-`SqliteProviderOptions.SynchronousMode(SqliteSynchronousMode.Normal)` only for the secondary run.
+`SqliteProviderOptions.SynchronousMode = SqliteSynchronousMode.Normal` only for the secondary run.
 See [SQLite PRAGMA synchronous](https://www.sqlite.org/pragma.html#pragma_synchronous).
 
 Durability is connection-scoped. The fixture configures every physical competitor connection before

@@ -9,8 +9,6 @@ public sealed class SqlServerProviderOptions
 {
     internal Action<SqlConnection>? ConnectionOpened { get; private set; }
 
-    internal string Schema { get; private set; } = SqlServerProvider.DefaultSchema;
-
     /// <summary>
     /// Runs application code on every connection the provider opens, after it is open and before any FrankenSPO statement (D-57):
     /// the place for an application role or a session setting the schema needs.
@@ -29,12 +27,11 @@ public sealed class SqlServerProviderOptions
     }
 
     /// <summary>Sets the database schema FrankenSPO's tables live in; the default is <c>dbo</c>.</summary>
-    /// <param name="schema">The schema name: a plain identifier of at most 128 characters. FrankenSPO does not create the schema.</param>
-    /// <returns>These options, for chaining.</returns>
-    /// <exception cref="ArgumentException"><paramref name="schema"/> is not a valid identifier.</exception>
-    public SqlServerProviderOptions UseSchema(string schema)
+    /// <value>A plain identifier of at most 128 characters. The schema must already exist.</value>
+    /// <exception cref="ArgumentException">The value is not a valid identifier.</exception>
+    public string Schema
     {
-        Schema = new SqlIdentifier(schema, SqlServerProvider.IdentifierLimit).Value;
-        return this;
-    }
+        get;
+        set => field = new SqlIdentifier(value, SqlServerProvider.IdentifierLimit).Value;
+    } = SqlServerProvider.DefaultSchema;
 }

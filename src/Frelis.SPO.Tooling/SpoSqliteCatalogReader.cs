@@ -7,15 +7,15 @@ using Microsoft.Data.Sqlite;
 namespace Frelis.SPO.Tooling;
 
 /// <summary>Reads the main schema of a SQLite database.</summary>
-public sealed class SqliteCatalogReader : ISpoCatalogReader
+public sealed class SpoSqliteCatalogReader : ISpoCatalogReader
 {
     /// <inheritdoc />
-    public async Task<CatalogModel> ReadAsync(DbConnection connection, CatalogReadOptions? options = null,
+    public async Task<SpoCatalogModel> ReadAsync(DbConnection connection, SpoCatalogReadOptions? options = null,
         CancellationToken cancellationToken = default)
     {
         var sqlite = CatalogRead.OpenConnection<SqliteConnection>(connection);
         cancellationToken.ThrowIfCancellationRequested();
-        options ??= new CatalogReadOptions();
+        options ??= new SpoCatalogReadOptions();
         await using var transaction = sqlite.BeginTransaction(deferred: true);
 
         const string sql = """
@@ -34,15 +34,15 @@ public sealed class SqliteCatalogReader : ISpoCatalogReader
             CatalogRead.Parameter(command, "exclude", JsonSerializer.Serialize(options.ExcludeTables.ToArray(), CatalogJsonContext.Default.StringArray));
         }, static row => new CatalogObject(row.GetString(0), row.GetString(1), CatalogRead.NullableText(row, 2)), cancellationToken).ConfigureAwait(false);
 
-        var tables = new List<CatalogTable>();
-        var views = new List<CatalogView>();
+        var tables = new List<SpoCatalogTable>();
+        var views = new List<SpoCatalogView>();
         var columnsByTable = new Dictionary<string, List<Column>>(StringComparer.Ordinal);
         foreach (var item in objects)
         {
             var columns = await ColumnsAsync(item.Name).ConfigureAwait(false);
             if (item.Kind == "view")
             {
-                views.Add(new CatalogView("main", item.Name, columns.Select(static column => column.ToCatalog()).ToArray()));
+                views.Add(new SpoCatalogView("main", item.Name, columns.Select(static column => column.ToCatalog()).ToArray()));
                 continue;
             }
 
@@ -50,10 +50,10 @@ public sealed class SqliteCatalogReader : ISpoCatalogReader
             var indexes = await ReadIndexesAsync(sqlite, transaction, item.Name, cancellationToken).ConfigureAwait(false);
             var rowId = primary.Length == 1 && !indexes.HasPrimaryKeyIndex
                 && columns.Any(static column => column.KeyOrder == 1 && column.NativeType.Equals("INTEGER", StringComparison.OrdinalIgnoreCase));
-            var generated = !rowId ? CatalogKeyGeneration.None
+            var generated = !rowId ? SpoCatalogKeyGeneration.None
                 : SqliteDdl.FindKeyword(item.Definition, "AUTOINCREMENT", topLevel: false) >= 0
-                    ? CatalogKeyGeneration.AutoIncrement : CatalogKeyGeneration.RowId;
-            var foreignKeys = new List<CatalogForeignKey>();
+                    ? SpoCatalogKeyGeneration.AutoIncrement : SpoCatalogKeyGeneration.RowId;
+            var foreignKeys = new List<SpoCatalogForeignKey>();
             var references = await CatalogRead.QueryAsync(sqlite, transaction, SqliteDialect.ForeignKeyColumns("@table, 'main'", catalog: true),
                 command => CatalogRead.Parameter(command, "table", item.Name),
                 static row => new Reference(row.GetInt64(0), row.GetString(1), row.GetString(2), CatalogRead.NullableText(row, 3),
@@ -74,16 +74,16 @@ public sealed class SqliteCatalogReader : ISpoCatalogReader
                 var targetColumns = await ColumnsAsync(targetTable).ConfigureAwait(false);
                 targets = targets.Select(target => target is null ? null
                     : targetColumns.FirstOrDefault(column => IdentifierEquals(column.Name, target))?.Name ?? target).ToArray();
-                foreignKeys.Add(new CatalogForeignKey(null, group.Select(static edge => edge.Column).ToArray(),
+                foreignKeys.Add(new SpoCatalogForeignKey(null, group.Select(static edge => edge.Column).ToArray(),
                     "main", targetTable, targets, reference.OnUpdate, reference.OnDelete));
             }
 
-            tables.Add(new CatalogTable("main", item.Name, CatalogRead.WithoutPrefix(item.Name, options.TablePrefix),
-                columns.Select(column => column.ToCatalog(column.KeyOrder == 1 ? generated : CatalogKeyGeneration.None)).ToArray(),
+            tables.Add(new SpoCatalogTable("main", item.Name, CatalogRead.WithoutPrefix(item.Name, options.TablePrefix),
+                columns.Select(column => column.ToCatalog(column.KeyOrder == 1 ? generated : SpoCatalogKeyGeneration.None)).ToArray(),
                 primary, foreignKeys, indexes.Items));
         }
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-        return new CatalogModel(tables, views);
+        return new SpoCatalogModel(tables, views);
 
         async Task<string> CatalogNameAsync(string name)
         {
@@ -126,7 +126,7 @@ public sealed class SqliteCatalogReader : ISpoCatalogReader
     private static IEnumerable<string> PrimaryKey(IEnumerable<Column> columns) =>
         columns.Where(static column => column.KeyOrder > 0).OrderBy(static column => column.KeyOrder).Select(static column => column.Name);
 
-    private static async Task<(IReadOnlyList<CatalogIndex> Items, bool HasPrimaryKeyIndex)> ReadIndexesAsync(SqliteConnection connection,
+    private static async Task<(IReadOnlyList<SpoCatalogIndex> Items, bool HasPrimaryKeyIndex)> ReadIndexesAsync(SqliteConnection connection,
         SqliteTransaction transaction, string table, CancellationToken cancellationToken)
     {
         const string list = """
@@ -138,7 +138,7 @@ public sealed class SqliteCatalogReader : ISpoCatalogReader
         var indexes = await CatalogRead.QueryAsync(connection, transaction, list, command => CatalogRead.Parameter(command, "table", table),
             static row => new Index(row.GetString(0), row.GetInt64(1) != 0, row.GetString(2), row.GetInt64(3) != 0,
                 CatalogRead.NullableText(row, 4)), cancellationToken).ConfigureAwait(false);
-        var result = new List<CatalogIndex>();
+        var result = new List<SpoCatalogIndex>();
         foreach (var index in indexes)
         {
             if (index.Origin == "pk")
@@ -149,10 +149,10 @@ public sealed class SqliteCatalogReader : ISpoCatalogReader
                 """;
             var columns = await CatalogRead.QueryAsync(connection, transaction, entries,
                 command => CatalogRead.Parameter(command, "index", index.Name),
-                static row => new CatalogIndexColumn(CatalogRead.NullableText(row, 0), row.GetInt64(1) != 0, isIncluded: false),
+                static row => new SpoCatalogIndexColumn(CatalogRead.NullableText(row, 0), row.GetInt64(1) != 0, isIncluded: false),
                 cancellationToken).ConfigureAwait(false);
             var predicate = index.Partial ? SqliteDdl.IndexPredicate(index.Definition) : null;
-            result.Add(new CatalogIndex(index.Name, index.Unique, columns, predicate));
+            result.Add(new SpoCatalogIndex(index.Name, index.Unique, columns, predicate));
         }
         return (result, indexes.Any(static index => index.Origin == "pk"));
     }
@@ -163,11 +163,11 @@ public sealed class SqliteCatalogReader : ISpoCatalogReader
 
     private sealed record Column(string Name, string NativeType, bool NotNull, int KeyOrder, bool IsComputed, string? DefaultSql)
     {
-        internal CatalogColumn ToCatalog(CatalogKeyGeneration generation = CatalogKeyGeneration.None)
+        internal SpoCatalogColumn ToCatalog(SpoCatalogKeyGeneration generation = SpoCatalogKeyGeneration.None)
         {
             var type = CatalogType.Sqlite(NativeType);
             // SQLite reports notnull=0 for an INTEGER PRIMARY KEY unless NOT NULL was written explicitly.
-            return new CatalogColumn(Name, NativeType, type.StorageType, !NotNull && generation == CatalogKeyGeneration.None,
+            return new SpoCatalogColumn(Name, NativeType, type.StorageType, !NotNull && generation == SpoCatalogKeyGeneration.None,
                 type.MaxLength, type.Precision, type.Scale, IsComputed ? null : DefaultSql, generation, IsComputed);
         }
     }

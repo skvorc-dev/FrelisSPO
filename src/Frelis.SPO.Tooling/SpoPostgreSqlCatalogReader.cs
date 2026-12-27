@@ -6,15 +6,15 @@ using Npgsql;
 namespace Frelis.SPO.Tooling;
 
 /// <summary>Reads tables and views from PostgreSQL user schemas.</summary>
-public sealed class PostgreSqlCatalogReader : ISpoCatalogReader
+public sealed class SpoPostgreSqlCatalogReader : ISpoCatalogReader
 {
     /// <inheritdoc />
-    public async Task<CatalogModel> ReadAsync(DbConnection connection, CatalogReadOptions? options = null,
+    public async Task<SpoCatalogModel> ReadAsync(DbConnection connection, SpoCatalogReadOptions? options = null,
         CancellationToken cancellationToken = default)
     {
         var postgres = CatalogRead.OpenConnection<NpgsqlConnection>(connection);
         cancellationToken.ThrowIfCancellationRequested();
-        options ??= new CatalogReadOptions();
+        options ??= new SpoCatalogReadOptions();
         await using var transaction = await postgres.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken).ConfigureAwait(false);
         await using (var readOnly = postgres.CreateCommand())
         {
@@ -45,7 +45,7 @@ public sealed class PostgreSqlCatalogReader : ISpoCatalogReader
         if (objects.Count == 0)
         {
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-            return new CatalogModel([], []);
+            return new SpoCatalogModel([], []);
         }
 
         var ids = objects.Select(static item => item.Id).ToArray();
@@ -54,23 +54,23 @@ public sealed class PostgreSqlCatalogReader : ISpoCatalogReader
         var indexes = await ReadIndexesAsync(postgres, transaction, tableIds, cancellationToken).ConfigureAwait(false);
         var keys = await ReadForeignKeysAsync(postgres, transaction, tableIds, cancellationToken).ConfigureAwait(false);
 
-        var tables = new List<CatalogTable>();
-        var views = new List<CatalogView>();
+        var tables = new List<SpoCatalogTable>();
+        var views = new List<SpoCatalogView>();
         foreach (var item in objects)
         {
             var definitions = columns[item.Id].Select(static column => column.Definition).ToArray();
             if (item.IsView)
-                views.Add(new CatalogView(item.Schema, item.Name, definitions));
+                views.Add(new SpoCatalogView(item.Schema, item.Name, definitions));
             else
             {
                 var primary = columns[item.Id].Where(static column => column.KeyOrder > 0).OrderBy(static column => column.KeyOrder)
                     .Select(static column => column.Definition.Name).ToArray();
-                tables.Add(new CatalogTable(item.Schema, item.Name, CatalogRead.WithoutPrefix(item.Name, options.TablePrefix),
+                tables.Add(new SpoCatalogTable(item.Schema, item.Name, CatalogRead.WithoutPrefix(item.Name, options.TablePrefix),
                     definitions, primary, keys[item.Id].ToArray(), indexes[item.Id].ToArray()));
             }
         }
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-        return new CatalogModel(tables, views);
+        return new SpoCatalogModel(tables, views);
     }
 
     private static async Task<ILookup<long, Column>> ReadColumnsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, long[] ids,
@@ -102,13 +102,13 @@ public sealed class PostgreSqlCatalogReader : ISpoCatalogReader
         var computed = row.GetString(7).Length > 0;
         var defaultSql = CatalogRead.NullableText(row, 8);
         var keyOrder = row.GetInt64(9);
-        var generation = identity ? CatalogKeyGeneration.Identity
-            : defaultSql?.StartsWith("nextval(", StringComparison.Ordinal) == true ? CatalogKeyGeneration.Sequence : CatalogKeyGeneration.None;
-        return new Column(row.GetInt64(0), keyOrder, new CatalogColumn(row.GetString(1), native, type.StorageType,
+        var generation = identity ? SpoCatalogKeyGeneration.Identity
+            : defaultSql?.StartsWith("nextval(", StringComparison.Ordinal) == true ? SpoCatalogKeyGeneration.Sequence : SpoCatalogKeyGeneration.None;
+        return new Column(row.GetInt64(0), keyOrder, new SpoCatalogColumn(row.GetString(1), native, type.StorageType,
             !row.GetBoolean(5), type.MaxLength, type.Precision, type.Scale, computed ? null : defaultSql, generation, computed));
     }
 
-    private static async Task<ILookup<long, CatalogIndex>> ReadIndexesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+    private static async Task<ILookup<long, SpoCatalogIndex>> ReadIndexesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         long[] ids, CancellationToken cancellationToken)
     {
         const string sql = """
@@ -124,16 +124,16 @@ public sealed class PostgreSqlCatalogReader : ISpoCatalogReader
             """;
         var entries = await CatalogRead.QueryAsync(connection, transaction, sql, command => CatalogRead.Parameter(command, "oids", ids),
             static row => new IndexEntry(row.GetInt64(0), row.GetInt64(1), row.GetString(2), row.GetBoolean(3), CatalogRead.NullableText(row, 4),
-                new CatalogIndexColumn(CatalogRead.NullableText(row, 5), row.GetBoolean(7), row.GetBoolean(6))),
+                new SpoCatalogIndexColumn(CatalogRead.NullableText(row, 5), row.GetBoolean(7), row.GetBoolean(6))),
             cancellationToken).ConfigureAwait(false);
         return entries.GroupBy(static entry => (entry.TableId, entry.IndexId)).ToLookup(static group => group.Key.TableId, static group =>
         {
             var first = group.First();
-            return new CatalogIndex(first.Name, first.Unique, group.Select(static entry => entry.Column).ToArray(), first.Predicate);
+            return new SpoCatalogIndex(first.Name, first.Unique, group.Select(static entry => entry.Column).ToArray(), first.Predicate);
         });
     }
 
-    private static async Task<ILookup<long, CatalogForeignKey>> ReadForeignKeysAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+    private static async Task<ILookup<long, SpoCatalogForeignKey>> ReadForeignKeysAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         long[] ids, CancellationToken cancellationToken)
     {
         const string sql = """
@@ -155,7 +155,7 @@ public sealed class PostgreSqlCatalogReader : ISpoCatalogReader
         return pairs.GroupBy(static pair => (pair.TableId, pair.ForeignId)).ToLookup(static group => group.Key.TableId, static group =>
         {
             var first = group.First();
-            return new CatalogForeignKey(first.Name, group.Select(static pair => pair.Column).ToArray(), first.TargetSchema, first.TargetTable,
+            return new SpoCatalogForeignKey(first.Name, group.Select(static pair => pair.Column).ToArray(), first.TargetSchema, first.TargetTable,
                 group.Select(static pair => pair.TargetColumn).ToArray(), first.OnUpdate, first.OnDelete);
         });
     }
@@ -171,8 +171,8 @@ public sealed class PostgreSqlCatalogReader : ISpoCatalogReader
     };
 
     private sealed record CatalogObject(long Id, string Schema, string Name, bool IsView);
-    private sealed record Column(long TableId, long KeyOrder, CatalogColumn Definition);
-    private sealed record IndexEntry(long TableId, long IndexId, string Name, bool Unique, string? Predicate, CatalogIndexColumn Column);
+    private sealed record Column(long TableId, long KeyOrder, SpoCatalogColumn Definition);
+    private sealed record IndexEntry(long TableId, long IndexId, string Name, bool Unique, string? Predicate, SpoCatalogIndexColumn Column);
     private sealed record ForeignPair(long TableId, long ForeignId, string Name, string Column, string TargetSchema, string TargetTable,
         string TargetColumn, string OnUpdate, string OnDelete);
 }

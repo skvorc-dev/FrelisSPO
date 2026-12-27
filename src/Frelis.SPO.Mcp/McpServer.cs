@@ -236,7 +236,7 @@ internal sealed class McpServer(DocumentationCatalog catalog, ModelCatalog model
         if (string.IsNullOrWhiteSpace(sql) || sql.Length > DevelopmentRead.MaximumSqlLength
             || parameters.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Object)
             || arguments.EnumerateObject().Count() != (parameters.ValueKind == JsonValueKind.Object ? 2 : 1))
-            return Error(id, -32602, "Supply sql and optional parameters for a read-only query.");
+            return ToolInputError(id, modern, "Supply sql and optional parameters for a read-only query.");
         return ModelResult(id, modern, () => reads.Query(sql, parameters));
     }
 

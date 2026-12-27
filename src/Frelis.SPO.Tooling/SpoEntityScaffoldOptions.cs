@@ -1,7 +1,7 @@
 namespace Frelis.SPO.Tooling;
 
 /// <summary>Controls the code and registry emitted for an inspected database.</summary>
-public sealed class ScaffoldOptions
+public sealed class SpoEntityScaffoldOptions
 {
     /// <summary>The namespace of the generated types.</summary>
     public string Namespace { get; init; } = "Scaffolded";
@@ -19,11 +19,11 @@ public sealed class ScaffoldOptions
     public bool IncludeInverseCollections { get; init; }
 
     /// <summary>Whether an unmappable column omits the entire table or leaves a comment in its class.</summary>
-    public ScaffoldUnmappedColumnBehavior UnmappedColumns { get; init; }
+    public SpoScaffoldUnmappedColumnBehavior UnmappedColumns { get; init; }
 
     /// <summary>The schema name to omit from attributes. The default is SQLite's main schema. Null preserves every schema name.</summary>
     public string? DefaultSchema { get; init; } = "main";
 
     /// <summary>The physical names used to recognize full-object and legacy system columns.</summary>
-    public ScaffoldSystemColumns SystemColumns { get; init; } = new();
+    public SpoScaffoldSystemColumns SystemColumns { get; init; } = new();
 }

@@ -4,10 +4,10 @@ namespace Frelis.SPO.Tooling;
 /// <param name="schema">The exact database schema name.</param>
 /// <param name="name">The exact database view name.</param>
 /// <param name="columns">The view columns in catalog order.</param>
-public sealed class CatalogView(
+public sealed class SpoCatalogView(
     string schema,
     string name,
-    IReadOnlyList<CatalogColumn> columns)
+    IReadOnlyList<SpoCatalogColumn> columns)
 {
     /// <summary>The exact database schema name.</summary>
     public string Schema { get; } = schema;
@@ -16,5 +16,5 @@ public sealed class CatalogView(
     public string Name { get; } = name;
 
     /// <summary>The view columns in catalog order.</summary>
-    public IReadOnlyList<CatalogColumn> Columns { get; } = columns;
+    public IReadOnlyList<SpoCatalogColumn> Columns { get; } = columns;
 }

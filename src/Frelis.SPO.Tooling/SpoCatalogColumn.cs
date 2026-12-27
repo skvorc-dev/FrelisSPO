@@ -14,7 +14,7 @@ namespace Frelis.SPO.Tooling;
 /// <param name="defaultSql">The native default expression, when declared.</param>
 /// <param name="keyGeneration">The key generation mechanism reported by the database.</param>
 /// <param name="isComputed">Whether the value is generated from a computed expression.</param>
-public sealed class CatalogColumn(
+public sealed class SpoCatalogColumn(
     string name,
     string nativeType,
     SpoStorageType? storageType,
@@ -23,7 +23,7 @@ public sealed class CatalogColumn(
     int? precision,
     int? scale,
     string? defaultSql,
-    CatalogKeyGeneration keyGeneration,
+    SpoCatalogKeyGeneration keyGeneration,
     bool isComputed)
 {
     /// <summary>The exact database column name.</summary>
@@ -52,7 +52,7 @@ public sealed class CatalogColumn(
     public string? DefaultSql { get; } = defaultSql;
 
     /// <summary>The key generation mechanism reported by the database.</summary>
-    public CatalogKeyGeneration KeyGeneration { get; } = keyGeneration;
+    public SpoCatalogKeyGeneration KeyGeneration { get; } = keyGeneration;
 
     /// <summary>Whether the value is generated from a computed expression.</summary>
     public bool IsComputed { get; } = isComputed;
