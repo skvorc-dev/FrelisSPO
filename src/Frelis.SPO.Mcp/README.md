@@ -1,5 +1,11 @@
 # Frelis SPO MCP tool
 
+Use the bundled guide via a local standard-stream MCP server. Development pre-release for .NET 10.
+[Read the guide](https://spo.frelis.dev/mcp.html).
+
+Install from your local feed with `dotnet tool install Frelis.SPO.Mcp --version {version} --tool-path ./tools --add-source ./feed`.
+Point your client at `./tools/frelis-spo-mcp` and call `search_docs` with `{"query":"migrations"}`.
+
 The local tool gives an MCP client access to the public Frelis SPO documentation bundled with its installed version.
 The client starts the tool as a subprocess and communicates over standard input and output.
 The tool supports MCP 2026-07-28 discovery and the 2025-11-25 handshake over
@@ -15,7 +21,7 @@ by the pack command.
 
 ```bash
 dotnet pack src/Frelis.SPO.Mcp -c Release -o artifacts/mcp
-dotnet tool install Frelis.SPO.Mcp --version <version> --tool-path artifacts/mcp-tools --add-source artifacts/mcp
+dotnet tool install Frelis.SPO.Mcp --version {version} --tool-path artifacts/mcp-tools --add-source artifacts/mcp
 ```
 
 For documentation alone, configure your MCP client to launch `frelis-spo-mcp` without arguments. Give the client an absolute

@@ -1,6 +1,9 @@
 # Frelis SPO templates
 
-Install the packed templates with `dotnet new install ./Frelis.SPO.Templates.<version>.nupkg`.
+Generate a SQLite console app or model items. Development pre-release for .NET 10.
+[Read the guide](https://spo.frelis.dev/tooling.html#start-with-a-template).
+
+Install the packed templates with `dotnet new install ./Frelis.SPO.Templates.{version}.nupkg`.
 
 | Template | Example |
 |---|---|

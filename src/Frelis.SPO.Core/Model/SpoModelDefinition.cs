@@ -723,6 +723,7 @@ public sealed class SpoModelDefinition : IEquatable<SpoModelDefinition>
         var schema = new SchemaModel(systemTables)
         {
             History = history,
+            MigrationAudit = auditTable is null ? null : (auditTable, auditValueTable!, auditSealTable!, options.TimeProvider),
             TenantColumn = built.TenantColumn,
             CompanyColumn = built.CompanyColumn,
             SoftDeleteOff = built.SoftDeleteOff,

@@ -1,4 +1,5 @@
 using Frelis.SPO.Abstractions.Entities;
+using Frelis.SPO.Abstractions.Metadata;
 
 namespace Frelis.SPO.Core.ObjectSpace;
 
@@ -9,6 +10,8 @@ namespace Frelis.SPO.Core.ObjectSpace;
 /// </remarks>
 public sealed class SpoObjectSpaceException : Exception
 {
+    internal EntityMetadata? NumberAdministrationEntity { get; init; }
+
     /// <summary>The entity type is not part of the model (or cannot be created or keyed).</summary>
     public const string EntityNotInModel = "SPO1008";
 

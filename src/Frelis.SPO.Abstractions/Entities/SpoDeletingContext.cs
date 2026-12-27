@@ -72,7 +72,7 @@ public sealed class SpoDeletingContext
     /// <paramref name="code"/> or <paramref name="message"/> is null, empty or white space, or <paramref name="propertyName"/> is not
     /// a persistent property of the object (a programming error, not a business rejection).
     /// </exception>
-    /// <remarks>Experimental (D-64, D-79).</remarks>
+    /// <remarks>The commit reports this and any other collected rejections as <c>SpoCommitRejectedException</c> (SPO1081).</remarks>
     public void Reject(string code, string message, string? propertyName)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(code);

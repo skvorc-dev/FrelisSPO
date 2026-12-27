@@ -153,7 +153,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
         // Card P1.F14.5: before the connection, so a refused context leaves the ObjectSpace unopened and the next call asks again.
         if (GuardedContext is { } guard)
             RunSynchronously(guard.RefreshAsync(this, model, false, default));
-        Adopt(opener!.Open()); // Safe: opened is null only for an ObjectSpace made with an opener (checked above).
+        Adopt((opener ?? SiblingOpener)!.Open()); // A replaced model-owned connection has the original model source.
         return opened!;
     }
 
@@ -180,7 +180,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
     {
         if (GuardedContext is { } guard)
             await guard.RefreshAsync(this, model, true, ct);
-        Adopt(await opener!.OpenAsync(ct));
+        Adopt(await (opener ?? SiblingOpener)!.OpenAsync(ct));
     }
 
     private void Adopt(ISpoConnection connection)
@@ -188,6 +188,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
         opened = connection;
         openedRows = connection as ISpoRowConnection;
         openedTrace = (connection as ISpoTracedConnection)?.Trace;
+        linkedConnectionBorrowers = 0;
     }
 
     /// <summary>Whether the ObjectSpace has opened its connection; one of a data layer opens it at its first database call.</summary>
@@ -286,7 +287,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
     // D-96, card P1.F6.A10: a new ObjectSpace per call is the web and middle-tier pattern, so the identity map, the retired keys and the list
     // of new objects are created on the first write. The names below read through a shared empty instance and so need no null check; it is
     // never written to (every write goes through the *W property, which creates the real one first), and the members that run on it
-    // (TryGetValue, Remove, Clear, RemoveAll, enumeration) change nothing when it is empty.
+    // (TryGetValue, Remove, RemoveAll, enumeration, Clear of a set or dictionary) change nothing when it is empty. Clear of a List is not
+    // one of them: it counts as a change even then, and an ObjectSpace on another thread that enumerates the shared list fails.
     private static readonly IdentityMap NoTracked = new();
     private static readonly Dictionary<MapKey, Tracked> NoRetired = [];
     private static readonly List<Tracked> NoAdded = [];
@@ -297,6 +299,19 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
 
     /// <summary>True while the shared empty instances are still empty: a direct write to <c>map</c>, <c>added</c> or <c>retiredKeys</c> would corrupt every ObjectSpace in the process.</summary>
     internal static bool SharedEmptiesAreEmpty => NoTracked.Count == 0 && NoRetired.Count == 0 && NoAdded.Count == 0;
+
+    /// <summary>Starts to enumerate the shared empty instances; the returned action goes on and throws when one was changed in between, as another ObjectSpace would.</summary>
+    internal static Action WatchSharedEmpties()
+    {
+        IEnumerator<Tracked> objects = NoTracked.Values.GetEnumerator(), added = NoAdded.GetEnumerator();
+        System.Collections.IEnumerator retired = NoRetired.GetEnumerator();
+        return () =>
+        {
+            objects.MoveNext();
+            added.MoveNext();
+            retired.MoveNext();
+        };
+    }
 
     private IdentityMap map => trackedByKey ?? NoTracked;
     private IdentityMap MapW => trackedByKey ??= new();
@@ -976,7 +991,10 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             var rows = async ? await connection.QueryAsync(scoped, ct) : connection.Query(scoped);
             results = new List<T>(rows.Count);
             foreach (var row in rows)
+            {
                 results.Add((T)projection.Build(companies?.Read(row) ?? row)!);
+                companies?.Count(row);
+            }
         }
         if (results.Count > 0 && model.AuditReadTable is not null)
             await RecordProjectionReadAuditAsync(async, info, projection, query, "projection", results.Count, null, ct, companies);
@@ -1685,8 +1703,10 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                     await RecordSingleRowReadAuditAsync(async, info, "get-by-key", existingKeyText, KnownRowCompany(info, existing.Entity), ct);
                 return existing.Entity as T;
             }
+            // A lookup by handle uses the stored-row path. A normal lookup may be served by an ancestor's identity map.
+            var copied = model.AuditReadTable is not null && handleInfo is null && CanCopyFromAncestor(info, key);
             var read = await ReadByKeyAsync(async, info, key, ct, storedHandleRead: handleInfo is not null);
-            if (read is not null && model.AuditReadTable is not null && Audit.AuditEntryBuilder.KeyTextOf(info, read) is { } readKeyText)
+            if (!copied && read is not null && model.AuditReadTable is not null && Audit.AuditEntryBuilder.KeyTextOf(info, read) is { } readKeyText)
                 await RecordSingleRowReadAuditAsync(async, info, "get-by-key", readKeyText, KnownRowCompany(info, read), ct);
             // D-180: a tracked object was filled when it was loaded; the one read now is filled here.
             if (read is not null && Fills(info))
@@ -1744,7 +1764,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             if (!hasKey || (!obj.SpoIsCommitted && !above))
                 throw new SpoObjectSpaceException(SpoObjectSpaceException.NotSaved, CoreMessages.ObjectSpaceNotSaved(name));
             // Asked before the read, which tracks the copy it makes.
-            var copied = parent is not null && ChainSource(info.Identity, key!, out _, includeNew: true) is { } held && ReferenceEquals(held.Info, info);
+            var copied = CanCopyFromAncestor(info, key!);
             var read = await ReadByKeyAsync(async, info, key!, ct)
                 ?? throw new SpoObjectSpaceException(SpoObjectSpaceException.RowMissing, CoreMessages.ObjectSpaceRowMissing(name), key);
             // A row read from the database is a read by key like GetObjectByKey's; a copy of an ancestor's object, or a non-persistent object,
@@ -2526,19 +2546,16 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                     }
                     catch (Exception ex)
                     {
-                        if (MapViolation(ex, null) is { } violation)
+                        if (KnownCommitFailure(ex, checkBeforeSend: model.TransientRetry is not null) is { } known)
                         {
-                            if (violation.Entity is null && violation.Table is not null)
+                            if (known is SpoConstraintViolationException { Entity: null, Table: not null } violation)
                             {
                                 var match = pending.FirstOrDefault(p => Stores(p.Tracked.Info, violation.Table)).Tracked?.Info.Metadata.ClrName;
                                 if (match is not null)
-                                    violation = violation.With(match);
+                                    known = violation.With(match);
                             }
-                            throw violation;
+                            throw known;
                         }
-                        // Card P1.F23.6: with the retry on, a COMMIT that never left this side certainly committed nothing.
-                        if (CommitNeverSent(ex) is { } notSent)
-                            throw notSent;
 
                         // The commit may or may not have reached the database; nothing in memory can be trusted any more. The ObjectSpace
                         // is discarded behind CommitFailed, which still may read it. The change set is built once, here (D-79).
@@ -2593,6 +2610,11 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                 if (await HeldByDeletedRowAsync(async, probe.Info, probe.Keys!, ct) is { } held)
                     throw new SpoObjectSpaceException(
                         SpoObjectSpaceException.IdHeldByDeletedRow, CoreMessages.ObjectSpaceIdHeldByDeletedRow(probe.Info.Metadata.ClrName), held, violation);
+                throw;
+            }
+            catch (SpoObjectSpaceException denied) when (denied.NumberAdministrationEntity is not null)
+            {
+                await RecordNumberDenialAsync(async, denied).ConfigureAwait(false);
                 throw;
             }
             catch (SpoAccessDeniedException denied) when (model.AuditTable is not null)
@@ -2670,7 +2692,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             var inMemory = AcceptNonPersistent();
             // An excluded new object stays new and pending; so does a generated-key insert a remote server left unchanged (its hooks excluded it).
             if (excluded is null && remote is null)
-                added.Clear();
+                addedObjects?.Clear();
             else
                 added.RemoveAll(static t => !t.IsNew);
             retiredKeys.Clear();

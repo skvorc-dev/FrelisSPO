@@ -313,8 +313,8 @@ public sealed class SpoModelException : Exception
     public const string ViewCycle = "SPO1338";
 
     /// <summary>
-    /// A view reads a class with a tenant, company or global-filter restriction (card P1.F19.2): rules for views arrive with a later card, so the
-    /// view is refused instead of leaving the restriction out. The same code in every language.
+    /// A view reads an entity restricted by a global filter or a query policy without a corresponding view rule or an explicit
+    /// unrestricted-view declaration. The same code in every language.
     /// </summary>
     public const string ViewSourceRestricted = "SPO1339";
 
@@ -374,7 +374,7 @@ public sealed class SpoModelException : Exception
     public const string AuditSealKeysRequired = "SPO1387";
 
     /// <summary>
-    /// A class has a key the database generates (<c>[SpoDatabaseKey]</c>, D-135) and the provider cannot create one: SQL Server does not yet.
+    /// A class uses <c>[SpoDatabaseKey]</c> and its provider does not support database-generated keys.
     /// The message names the class and the provider. Experimental (D-64).
     /// </summary>
     public const string DatabaseKeyNotSupported = "SPO1491";

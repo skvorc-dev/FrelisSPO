@@ -22,7 +22,7 @@ public sealed record SpoExpiredReport(
 /// Result of <see cref="ISpoPersonalData.EraseExpiredAsync"/> (D-94, card P1.F17.5).
 /// </summary>
 /// <remarks>Experimental (D-64).</remarks>
-/// <param name="ErasedCount">Number of rows whose expired fields and search hashes were set to <c>NULL</c>.</param>
+/// <param name="ErasedCount">Number of items whose expired fields and search hashes were set to <c>NULL</c>. A row can contain several items.</param>
 /// <param name="SkippedChangedOrNoLongerExpired">Number of items skipped because the row changed concurrently or no longer qualified under the current policy.</param>
 /// <param name="SkippedRestricted">Number of items skipped because the data subject is restricted and no override is active.</param>
 /// <param name="SkippedItems">The skipped items.</param>

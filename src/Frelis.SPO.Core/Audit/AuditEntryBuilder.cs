@@ -183,6 +183,14 @@ internal static class AuditEntryBuilder
     /// value whose row moved away from an erased person: the value is theirs and stays erased.</summary>
     internal const string OldNotRecorded = "not recorded";
 
+    internal static object?[] BuildAdminRow(in AuditCanonicalWriter.EntryInput entry, bool companyMode)
+    {
+        var hash = AuditHasher.ComputeEntryHash(in entry, null);
+        return BuildRow(entry.TenantMode, companyMode, entry.TenantId, entry.Id, entry.CompanyId,
+            entry.OccurredAtUtc, entry.Actor, entry.Kind, entry.EntityId, entry.EntityName, entry.EntityKey, entry.RowVersion,
+            hash, entry.TransactionId, entry.CorrelationId, entry.Reason, entry.ClientInfo, causationId: entry.CausationId);
+    }
+
     /// <summary>Builds the column-ordered value array matching <see cref="AuditTables.AuditTable"/>.</summary>
     internal static object?[] BuildRow(
         bool tenantMode,

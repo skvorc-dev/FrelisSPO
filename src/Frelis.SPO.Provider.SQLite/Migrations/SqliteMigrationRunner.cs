@@ -1,9 +1,11 @@
+using System.Data.Common;
 using System.Diagnostics;
 using Microsoft.Data.Sqlite;
 using Frelis.SPO.Abstractions.Migrations;
 using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Migrations;
 using Frelis.SPO.Core.Schema;
+using Frelis.SPO.Provider.SQLite.Data;
 using Frelis.SPO.Provider.SQLite.Schema;
 using Frelis.SPO.Provider.SQLite.Sql;
 
@@ -24,6 +26,9 @@ internal static partial class SqliteMigrationRunner
     /// the database files to play a killed process. Null in an application.
     /// </summary>
     internal static readonly AsyncLocal<Action<SqliteConnection, string>?> Interrupt = new();
+
+    private static readonly Func<string, SchemaTable, SchemaColumn, object?, DbParameter> AuditParameter =
+        static (name, table, column, value) => new SqliteParameter(name, SqliteValueConverter.ToStored(column, value, table.Name));
 
     public static void Migrate(SqliteConnection connection, SchemaModel model, ExistingColumnMap? bindings = null)
     {
@@ -71,6 +76,7 @@ internal static partial class SqliteMigrationRunner
                 interrupt?.Invoke(connection, "committed");
                 return true;
             }
+            var migrationAudit = model.MigrationAudit is null ? null : new MigrationAudit(model, existing);
             IReadOnlyList<SchemaHistoryRecord>? adopted = null;
             if (!existing.Contains(history.TableName))
             {
@@ -97,7 +103,10 @@ internal static partial class SqliteMigrationRunner
             {
                 SqliteSchemaInitializer.Execute(connection, transaction, dialect.RenderCreateTable(history.Table));
                 foreach (var record in adopted)
+                {
                     SqliteSchemaInitializer.InsertHistoryRow(connection, transaction, history, record, dialect);
+                    migrationAudit?.Adopted(record);
+                }
             }
             var adoptedBindings = rows.Any(static row => row.Kind == "adopted") ? bindings ?? new ExistingColumnMap() : null;
             if (pending.Count == 0)
@@ -108,6 +117,7 @@ internal static partial class SqliteMigrationRunner
                 if (adoptedBindings is not null)
                     VerifyModel(connection, transaction, model, dialect, adoptedBindings);
                 CheckCollationVersions(connection, transaction, model);
+                migrationAudit?.Write(connection, transaction, dialect, AuditParameter);
                 transaction.Commit();
                 return true;
             }
@@ -126,7 +136,9 @@ internal static partial class SqliteMigrationRunner
                 {
                     throw new SpoMigrationRunException(SpoMigrationRunKind.MigrationFailed, migration.Stream, migration.Version, migration.Name, ex);
                 }
-                SqliteSchemaInitializer.InsertHistoryRow(connection, transaction, history, history.RecordFor(migration, clock.ElapsedMilliseconds), dialect);
+                var record = history.RecordFor(migration, clock.ElapsedMilliseconds);
+                SqliteSchemaInitializer.InsertHistoryRow(connection, transaction, history, record, dialect);
+                migrationAudit?.Applied(record, SqliteSchemaInitializer.TableNames(connection, transaction, dialect));
                 applied.Add(migration);
                 interrupt?.Invoke(connection, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"recorded:{migration.Stream}:{migration.Version}"));
             }
@@ -140,6 +152,7 @@ internal static partial class SqliteMigrationRunner
             }
             history.RequireCurrent(true, true, SqliteSchemaInitializer.ReadHistoryRows(connection, transaction, history.TableName, dialect));
             CheckCollationVersions(connection, transaction, model);
+            migrationAudit?.Write(connection, transaction, dialect, AuditParameter);
             interrupt?.Invoke(connection, "commit");
             Commit(connection, transaction, history, applied);
             interrupt?.Invoke(connection, "committed");

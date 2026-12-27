@@ -8,8 +8,8 @@ namespace Frelis.SPO.Abstractions.ObjectSpace;
 /// and a layer that is not activated yet is activated then, on the same sync or async path as that call.
 /// </para>
 /// <para>
-/// FrankenSPO never migrates by itself: <see cref="MigrateAsync"/> is an explicit call the application makes, at install, at upgrade or
-/// as its own command. A layer resolved at run time (card P1.F10.13) chooses its database per ObjectSpace through its resolver; the
+/// The schema mode controls activation. With <c>Migrate</c>, activation applies pending migrations. An application can also apply
+/// them explicitly with <see cref="MigrateAsync(string, CancellationToken)"/>. A resolved layer chooses its database per ObjectSpace through its resolver. The
 /// forms that take a target key work on one of its databases. Disposing the factory releases what it created (for example the database of an in-memory SQLite layer), never
 /// a provider or connection source the application passed in.
 /// </para>
@@ -59,7 +59,8 @@ public interface ISpoObjectSpaceFactory : IDisposable, IAsyncDisposable
     /// <param name="reason">Why it is needed, for the record: at most 200 characters after it is trimmed and control characters are removed, and not empty.</param>
     /// <param name="dataLayer">The name of a named layer, or null for the default layer.</param>
     /// <returns>A new ObjectSpace marked as a system ObjectSpace that carries <paramref name="reason"/>.</returns>
-    /// <remarks>What a system ObjectSpace may do that another may not comes with security and audit (steps F10 and F15). A layer may forbid it.</remarks>
+    /// <remarks>A system space skips application access policies. Use the scope overload for a tenant or company. An invalid reason
+    /// is refused (SPO1130), and a layer that disables system ObjectSpaces refuses creation (SPO1131).</remarks>
     ISpoObjectSpace CreateSystemObjectSpace(string reason, string? dataLayer = null);
 
     /// <summary>Creates a system ObjectSpace on one target of a data layer resolved at run time (card P1.F10.13).</summary>
@@ -81,16 +82,17 @@ public interface ISpoObjectSpaceFactory : IDisposable, IAsyncDisposable
     /// </remarks>
     ISpoObjectSpace CreateSystemObjectSpace(string reason, SpoTenantScope scope, string? dataLayer = null);
 
-    /// <summary>Activates every data layer: checks (or, in <c>CreateOrCheck</c>, creates) its schema once.</summary>
+    /// <summary>Activates all fixed data layers using their configured schema modes.</summary>
     /// <remarks>
-    /// Optional: a layer that is not activated activates at the first database call of one of its ObjectSpaces. A failed activation is
-    /// not remembered, so a later call tries again. It never migrates.
+    /// The first database call also activates its layer if needed. A failed activation can be tried again.
+    /// Call <see cref="Activate(string, string)"/> to activate a particular target of a resolved layer.
     /// </remarks>
     void Activate();
 
-    /// <summary>The async twin of <see cref="Activate"/>; the way to activate in a browser.</summary>
+    /// <summary>Asynchronously activates all fixed data layers using their configured schema modes.</summary>
+    /// <inheritdoc cref="Activate()" path="/remarks"/>
     /// <param name="cancellationToken">Cancels the activation.</param>
-    /// <returns>A task that completes when every layer is activated.</returns>
+    /// <returns>A task that completes when the fixed layers have activated.</returns>
     Task ActivateAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Activates one target of a data layer resolved at run time: checks (or creates) its database's schema once (card P1.F10.13).</summary>
@@ -165,8 +167,8 @@ public interface ISpoObjectSpaceFactory : IDisposable, IAsyncDisposable
     /// <remarks>Experimental (D-64). A layer resolved at run time has no single database to inspect and is refused (SPO1175).</remarks>
     Migrations.SpoMigrationScript GenerateMigrationScript(string? dataLayer = null) => throw new NotSupportedException();
 
-    /// <summary>The async twin of <see cref="GenerateMigrationScript"/>.</summary>
-    /// <param name="dataLayer">The name of a named layer, or null for the default layer.</param>
+    /// <summary>Asynchronously generates a forward migration script without activating the layer or executing the script.</summary>
+    /// <inheritdoc cref="GenerateMigrationScript(string)" path="/param|/exception|/remarks"/>
     /// <param name="cancellationToken">Cancels opening the connection or planning the script.</param>
     Task<Migrations.SpoMigrationScript> GenerateMigrationScriptAsync(string? dataLayer = null, CancellationToken cancellationToken = default) =>
         Task.FromException<Migrations.SpoMigrationScript>(new NotSupportedException());

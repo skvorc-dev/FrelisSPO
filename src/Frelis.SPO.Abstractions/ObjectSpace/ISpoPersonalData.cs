@@ -175,7 +175,7 @@ public interface ISpoPersonalData
 
     /// <summary>
     /// Explicitly erases expired fields listed in <paramref name="items"/> by setting each field and its search hash to <c>NULL</c>,
-    /// incrementing the row version, stamping modified columns, and writing one <c>PrivacyRetentionErase</c> audit entry per row (D-94, card P1.F17.5).
+    /// incrementing the row version, stamping modified columns, and writing one <c>PrivacyRetentionErase</c> audit entry per erased item (D-94, card P1.F17.5).
     /// Never destroys any key.
     /// </summary>
     /// <param name="items">Items from <see cref="FindExpiredAsync"/> to erase.</param>

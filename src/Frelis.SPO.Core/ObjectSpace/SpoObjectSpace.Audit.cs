@@ -426,13 +426,14 @@ internal sealed partial class SpoObjectSpace
         EntityMetadata metadata,
         string? entityKey,
         string? reasonCode,
-        Guid? companyId = null)
+        Guid? companyId = null,
+        bool allowCompanyFallback = true)
     {
         if (model.AuditTable is null || model.ResolveAuditLevel(metadata) < SpoAuditLevel.Security)
             return ValueTask.CompletedTask;
 
         var effectiveCompany = companyId
-            ?? (model.CompanyMode ? (metadata.CompanyOwned ? (rowScope.SingleActiveCompany ?? context?.CurrentCompanyId) : context?.CurrentCompanyId) : null);
+            ?? (allowCompanyFallback && model.CompanyMode ? (metadata.CompanyOwned ? (rowScope.SingleActiveCompany ?? context?.CurrentCompanyId) : context?.CurrentCompanyId) : null);
 
         var blockCorr = block is not null
             ? (block.AuditCorrelationId ??= SpoGuid.NewVersion7(model.TimeProvider))
@@ -463,21 +464,8 @@ internal sealed partial class SpoObjectSpace
     {
         if (FindAuditEntityByClrName(denied.Entity) is not { } entity)
             return ValueTask.CompletedTask;
-        Guid? rowCompany = null;
-        if (model.CompanyMode && entity.CompanyOwned)
-        {
-            foreach (var tracked in map.Values)
-            {
-                if (tracked.Info.Metadata.Id == entity.Id
-                    && (tracked.IsNew || tracked.PendingDelete || tracked.PendingRestore || tracked.Entity.SpoHasChanges)
-                    && TryGetCompany(tracked.Entity, out var known))
-                {
-                    rowCompany = (Guid)known;
-                    break;
-                }
-            }
-        }
-        return RecordSecurityAuditAsync(async, SpoAuditKind.Denied, entity, null, denied.ReasonCode, rowCompany);
+        return RecordSecurityAuditAsync(async, SpoAuditKind.Denied, entity, null, denied.ReasonCode,
+            denied.RowCompany, allowCompanyFallback: !entity.CompanyOwned);
     }
 
     private EntityMetadata? FindAuditEntityByClrName(string? clrName)
@@ -632,6 +620,41 @@ internal sealed partial class SpoObjectSpace
             explicitCompany: true);
     }
 
+    private sealed class ReadAuditGroups(int keyLimit)
+    {
+        private readonly Dictionary<Guid, int> indexByCompany = [];
+        private int nullIndex = -1;
+
+        public List<(Guid? Company, int Count, List<string> Keys)> Groups { get; } = [];
+
+        public void Add(string? key, Guid? company)
+        {
+            int index;
+            if (company is { } value)
+            {
+                if (!indexByCompany.TryGetValue(value, out index))
+                {
+                    index = Groups.Count;
+                    indexByCompany.Add(value, index);
+                    Groups.Add((value, 0, []));
+                }
+            }
+            else
+            {
+                if (nullIndex < 0)
+                {
+                    nullIndex = Groups.Count;
+                    Groups.Add((null, 0, []));
+                }
+                index = nullIndex;
+            }
+            var group = Groups[index];
+            if (key is not null && group.Keys.Count < keyLimit)
+                group.Keys.Add(key);
+            Groups[index] = (group.Company, group.Count + 1, group.Keys);
+        }
+    }
+
     private ValueTask RecordGroupedKeyReadAuditAsync(
         bool async,
         EntityInfo info,
@@ -642,83 +665,34 @@ internal sealed partial class SpoObjectSpace
     {
         if (rows.Count == 0 || !AuditsReads(info))
             return ValueTask.CompletedTask;
+        var accumulator = new ReadAuditGroups(model.AuditOptions.ReadKeyProbeLimit);
+        foreach (var (key, company) in rows)
+            accumulator.Add(key, company);
+        return RecordGroupedKeyReadAuditAsync(async, info, accessKind, predicate, accumulator, ct);
+    }
 
+    private ValueTask RecordGroupedKeyReadAuditAsync(
+        bool async,
+        EntityInfo info,
+        string accessKind,
+        Frelis.SPO.Abstractions.Query.SpoPredicate? predicate,
+        ReadAuditGroups accumulator,
+        CancellationToken ct)
+    {
         var filterText = FilterTextWriter.Format(accessKind, predicate);
-        var limit = model.AuditOptions.ReadKeyProbeLimit;
-        var firstCompany = rows[0].Company;
-        var singleCompany = true;
-        for (var i = 1; i < rows.Count; i++)
+        var groups = accumulator.Groups;
+        if (groups.Count == 1)
         {
-            if (rows[i].Company != firstCompany)
-            {
-                singleCompany = false;
-                break;
-            }
-        }
-
-        if (singleCompany)
-        {
-            var keys = new List<string>(Math.Min(rows.Count, limit));
-            for (var i = 0; i < rows.Count && keys.Count < limit; i++)
-                if (rows[i].Key is { } k)
-                    keys.Add(k);
-            return ReadAuditRecorder.RecordAsync(
-                async,
-                model,
-                connection,
-                ReadAuditTransaction,
-                model.ReadAuditChannel,
-                context,
-                SystemReason,
-                info.Metadata.Id.Value,
-                info.Metadata.ClrName,
-                filterText,
-                rows.Count,
-                keys,
-                ct,
-                this,
-                firstCompany,
-                explicitCompany: true);
-        }
-
-        var groups = new List<(Guid? Company, int Count, List<string> Keys)>();
-        var indexByCompany = new Dictionary<Guid, int>();
-        var nullIndex = -1;
-        for (var i = 0; i < rows.Count; i++)
-        {
-            var (key, company) = rows[i];
-            int idx;
-            if (company is { } comp)
-            {
-                if (!indexByCompany.TryGetValue(comp, out idx))
-                {
-                    idx = groups.Count;
-                    indexByCompany[comp] = idx;
-                    groups.Add((comp, 0, []));
-                }
-            }
-            else
-            {
-                if (nullIndex < 0)
-                {
-                    nullIndex = groups.Count;
-                    groups.Add((null, 0, []));
-                }
-                idx = nullIndex;
-            }
-            var entry = groups[idx];
-            if (key is not null && entry.Keys.Count < limit)
-                entry.Keys.Add(key);
-            groups[idx] = (entry.Company, entry.Count + 1, entry.Keys);
+            var (company, count, keys) = groups[0];
+            return ReadAuditRecorder.RecordAsync(async, model, connection, ReadAuditTransaction, model.ReadAuditChannel,
+                context, SystemReason, info.Metadata.Id.Value, info.Metadata.ClrName, filterText,
+                count, keys, ct, this, company, explicitCompany: true);
         }
 
         var records = new List<ReadAuditRecord>(groups.Count);
-        for (var i = 0; i < groups.Count; i++)
-        {
-            var (company, count, keys) = groups[i];
+        foreach (var (company, count, keys) in groups)
             records.Add(ReadAuditRecorder.Prepare(model, context, SystemReason, info.Metadata.Id.Value, info.Metadata.ClrName,
                 filterText, count, keys, company, explicitCompany: true));
-        }
         return RecordReadAuditBatchAsync(async, connection, ReadAuditTransaction, model.ReadAuditChannel, records, ct);
     }
 

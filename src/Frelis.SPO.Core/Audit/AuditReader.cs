@@ -266,7 +266,7 @@ internal static class AuditReader
             }
 
             results.Add(ReadAuditEntry(auditTable, model.TenantMode, model.CompanyMode, row, values,
-                redactCompanyRawWrite: model.CompanyMode && !isSystem && !ignoreReadGate));
+                space, entityMeta, checkReadAccess: !isSystem && !ignoreReadGate));
         }
 
         return results;
@@ -645,7 +645,9 @@ internal static class AuditReader
         bool companyMode,
         IReadOnlyList<object?> row,
         IReadOnlyList<SpoAuditValue> values,
-        bool redactCompanyRawWrite)
+        SpoObjectSpace space,
+        EntityMetadata? metadata,
+        bool checkReadAccess)
     {
         var tenantId = tenantMode ? (Guid)row[AuditSealer.ColumnIndexOf(table, AuditTables.TenantId)]! : Guid.Empty;
         var id = (Guid)row[AuditSealer.ColumnIndexOf(table, AuditTables.Id)]!;
@@ -675,10 +677,14 @@ internal static class AuditReader
 
         // The raw statement may have touched other companies. Public company readers see the marker and hash only;
         // the reconstruction barrier and system audit reader still use the full, sealed entry.
-        if (redactCompanyRawWrite && kind == SpoAuditKind.RawWrite)
+        if (companyMode && checkReadAccess && kind == SpoAuditKind.RawWrite)
             return new SpoAuditEntry(tenantId, id, companyId, null, occurredAt, actorId, actor, null, null,
                 kind, entityId, entityName, null, null, null, null, Guid.Empty, null, null,
                 AuditEntryBuilder.RawWritePublicReason(reason), null, []);
+
+        if (checkReadAccess && kind == SpoAuditKind.NumberAdministration
+            && (metadata is null || metadata.Properties.Any(property => IsFieldDeniedByAccess(space, metadata, property.Number))))
+            reason = "[denied]";
 
         return new SpoAuditEntry(
             tenantId, id, companyId, seq, occurredAt, actorId, actor, onBehalfId, onBehalf,

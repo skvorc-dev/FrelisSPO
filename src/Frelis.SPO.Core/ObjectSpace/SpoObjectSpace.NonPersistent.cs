@@ -15,6 +15,8 @@ internal sealed partial class SpoObjectSpace
     // True for a non-persistent ObjectSpace, linked or not. For a linked one `parent` is the link, which the chain reads walk; the public
     // Parent and IsNested say "none", because nothing here is nested in the link.
     private bool inMemorySpace;
+    // Linked non-persistent spaces can outlive their link and are not in its child list.
+    private int linkedConnectionBorrowers;
 
     public bool IsNonPersistent => inMemorySpace;
 
@@ -73,7 +75,10 @@ internal sealed partial class SpoObjectSpace
         {
             if (link.disposed)
                 throw new SpoObjectSpaceException(SpoObjectSpaceException.NonPersistentLinkDisposed, CoreMessages.NonPersistentLinkDisposed);
-            return link.RootSpace.connection;
+            var root = link.RootSpace;
+            var opened = root.connection;
+            root.linkedConnectionBorrowers++;
+            return opened;
         }
 
         public async ValueTask<ISpoConnection> OpenAsync(CancellationToken cancellationToken)
@@ -82,7 +87,9 @@ internal sealed partial class SpoObjectSpace
                 throw new SpoObjectSpaceException(SpoObjectSpaceException.NonPersistentLinkDisposed, CoreMessages.NonPersistentLinkDisposed);
             var root = link.RootSpace;
             await root.EnsureOpenAsync(true, cancellationToken);
-            return root.connection;
+            var opened = root.connection;
+            root.linkedConnectionBorrowers++;
+            return opened;
         }
 
         public void Release()
@@ -148,7 +155,7 @@ internal sealed partial class SpoObjectSpace
             if (linkChanges is not null || left is not null)
                 AfterLinksCommitted(linkChanges?.All().ToList(), left);
             if (excluded is null)
-                added.Clear();
+                addedObjects?.Clear();
             else
                 added.RemoveAll(static t => !t.IsNew);
             retiredKeys.Clear();

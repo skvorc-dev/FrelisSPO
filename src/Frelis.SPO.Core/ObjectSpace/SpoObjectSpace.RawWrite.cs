@@ -84,7 +84,7 @@ internal sealed partial class SpoObjectSpace
                 if (audited.Count > 0)
                     await UnauditedWriteGuard.RecordRawWriteAsync(async, model, connection!, transaction, context, SystemReason, audited, named, rows, hash, options!.Reason, ct);
                 return rows;
-            }, ct);
+            }, ct, uncertainWriteTypes: types);
             if (affected > 0 && model.SecurityChangeSinks.Count > 0)
             {
                 var changed = types.Where(static type => type.SecurityRelevant).DistinctBy(static type => type.Id).ToArray();

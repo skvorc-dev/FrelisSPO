@@ -26,9 +26,10 @@ internal sealed partial class SpoObjectSpace
 
     // Closes the connection this ObjectSpace opened itself and forgets it. One it was handed (it could open no other), one it borrowed
     // from its root or its link, and one the caller keeps are left alone.
-    private async ValueTask GiveBackAsync(bool async, ISpoConnection link)
+    private async ValueTask GiveBackAsync(bool async, ISpoConnection link, bool useModelSource = false)
     {
-        if (opener is null || parent is not null || inMemorySpace || LeaveConnectionOpen || !ReferenceEquals(opened, link))
+        if ((opener is null && (!useModelSource || SiblingOpener is null)) || parent is not null || inMemorySpace
+            || LeaveConnectionOpen || !ReferenceEquals(opened, link))
             return;
         opened = null;
         openedRows = null;

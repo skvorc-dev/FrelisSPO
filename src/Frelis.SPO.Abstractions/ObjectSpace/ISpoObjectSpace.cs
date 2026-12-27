@@ -10,7 +10,9 @@ namespace Frelis.SPO.Abstractions.ObjectSpace;
 /// <remarks>
 /// Not thread-safe: a call made while another call is running (re-entrant or from another thread) throws a
 /// <c>SpoObjectSpaceException</c> with code SPO1010, and any call after disposal throws <see cref="ObjectDisposedException"/>.
-/// Each <c>CommitChanges</c> runs in its own transaction, unless it is called inside a block of <c>ExecuteInTransaction</c>. Sync and async members share one code path.
+/// A persistent root commits in its own transaction, or participates in the transaction of an enclosing block.
+/// A nested ObjectSpace merges into its parent. A non-persistent ObjectSpace accepts changes in memory.
+/// Sync and async members share the same operation semantics.
 /// A save whose rows changed since they were read throws <c>SpoConcurrencyException</c> (SPO1017) and writes nothing.
 /// An entity with soft delete is soft-deleted; an <c>SPOLiteObject&lt;TKey&gt;</c> or an entity with soft delete switched off is really deleted by the next save.
 /// A sync member that touches the database cannot run in a browser: it is marked unsupported there (the build warns, CA1416) and
@@ -35,16 +37,29 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     Task<object?> GetObjectByKeyAsync(Type entityType, SpoKeyValue key, CancellationToken cancellationToken);
 
     /// <summary>Formats the class and canonical key of a registered persistent object as a stable URL-safe handle.</summary>
+    /// <param name="entity">The persistent object whose key is already assigned.</param>
+    /// <returns>A handle including the originating tenant for a tenant-scoped object.</returns>
+    /// <remarks>An unsupported class or key throws <c>SpoObjectSpaceException</c> (SPO1633). Formatting uses no database call.</remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="entity"/> is null.</exception>
+    /// <exception cref="NotSupportedException">This implementation does not support object handles.</exception>
     string GetObjectHandle(object entity) => throw new NotSupportedException();
 
     /// <summary>Formats a registered persistent object's handle, observing cancellation before reading its key.</summary>
+    /// <inheritdoc cref="GetObjectHandle(object)" path="/param|/returns|/remarks|/exception"/>
+    /// <param name="cancellationToken">Cancels formatting before the key is read.</param>
     Task<string> GetObjectHandleAsync(object entity, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-    /// <summary>Gets the visible object identified by a handle, or null when the row is missing or filtered.</summary>
+    /// <summary>Gets the object identified by a handle through the current ObjectSpace.</summary>
+    /// <param name="handle">The handle produced by <see cref="GetObjectHandle"/>.</param>
+    /// <returns>The visible object, or null when the row is missing, filtered or in another tenant.</returns>
+    /// <remarks>An invalid handle throws <c>SpoObjectSpaceException</c> (SPO1633).</remarks>
+    /// <exception cref="NotSupportedException">This implementation does not support object handles.</exception>
     [UnsupportedOSPlatform("browser")]
     object? GetObjectByHandle(string handle) => throw new NotSupportedException();
 
-    /// <summary>Asynchronously gets the visible object identified by a handle, or null when the row is missing or filtered.</summary>
+    /// <summary>Asynchronously gets the object identified by a handle through the current ObjectSpace.</summary>
+    /// <inheritdoc cref="GetObjectByHandle(string)" path="/param|/returns|/remarks|/exception"/>
+    /// <param name="cancellationToken">Cancels resolution and any database read.</param>
     Task<object?> GetObjectByHandleAsync(string handle, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
     /// <summary>Finds the first match for a filter over a registered runtime CLR type.</summary>
@@ -76,7 +91,7 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
         throw new NotSupportedException();
 
     /// <summary>The execution context this ObjectSpace was opened with; <see cref="SpoExecutionContext.Empty"/> (never null) when none was passed (CTX-01).</summary>
-    /// <remarks>Read-only for consumers. Hooks and policies read it; FrankenSPO itself does not interpret it. Experimental (D-64).</remarks>
+    /// <remarks>The context supplies the actor and row scope used by the ObjectSpace. Hooks and policies can read it. Experimental (D-64).</remarks>
     ISpoExecutionContext Context => SpoExecutionContext.Empty;
 
     /// <summary>Audit trail operations (reading history, decrypting, purging, sealing, verifying, reconstructing, and reverting; D-92, card P1.F15.10).</summary>
@@ -289,7 +304,7 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
 
     /// <summary>Marks an object of a class with soft delete to be removed for real by the next commit.</summary>
     /// <param name="obj">A tracked object that is soft-deleted, or one marked for delete in this unit.</param>
-    /// <exception cref="SpoObjectSpaceException">The object is neither deleted nor marked for delete (SPO1094: delete it first), or not tracked (SPO1012).</exception>
+    /// <exception cref="SpoObjectSpaceException">The object is neither deleted nor marked for delete (SPO1094), is not tracked (SPO1012), or belongs to a remote ObjectSpace (SPO1216).</exception>
     /// <remarks>
     /// The commit runs <c>OnDeleting</c> with <c>IsPurge</c> true and <c>IsSoftDelete</c> false, sends one <c>DELETE</c> with the
     /// version check (no soft-delete update before it), then <c>OnDeleted</c>. A row that is no longer there fails the commit: a
@@ -712,8 +727,7 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     /// <typeparam name="T">The entity type.</typeparam>
     /// <param name="obj">An object of this ObjectSpace, a read-only object, or an object of another ObjectSpace.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
-    /// <returns>The tracked object of the same row.</returns>
-    /// <remarks>Experimental (D-64, D-118).</remarks>
+    /// <inheritdoc cref="GetObject{T}(T)" path="/returns|/exception|/remarks"/>
     Task<T> GetObjectAsync<T>(T obj, CancellationToken cancellationToken = default) where T : SPOLiteObject;
 
     /// <summary>Returns the first entity that matches the predicate, in key order, or null when no row matches.</summary>
@@ -873,18 +887,23 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     IQueryable<TChild> Query<TParent, TChild>(TParent parent, Expression<Func<TParent, SpoCollection<TChild>>> collection)
         where TParent : SPOLiteObject where TChild : SPOLiteObject;
 
-    /// <summary>Writes all new, changed and deleted objects in one transaction.</summary>
+    /// <summary>Commits the pending changes of this ObjectSpace.</summary>
+    /// <returns>The changes accepted by the commit. A root commit with nothing to save returns <see cref="SpoCommitResult.Empty"/>.</returns>
     /// <remarks>
-    /// On failure nothing is written, values set by the commit are restored, and the changes stay pending (D-30, D-81). Returns what the
-    /// commit saved; a commit with nothing to save returns <see cref="SpoCommitResult.Empty"/>, and inside a transaction block the result is
-    /// pending. Callers may ignore it. Experimental (D-64, D-80).
+    /// A persistent root saves to the database. Inside a transaction block its result is provisional until the block commits.
+    /// A nested space merges into its parent. A non-persistent space accepts changes in memory.
+    /// On a definite failure before the transaction commits, the database write is undone and changes stay pending.
+    /// A rejected commit throws <c>SpoCommitRejectedException</c> (SPO1081). A nested conflict throws <c>SpoNestedConflictException</c> (SPO1315).
+    /// A commit of uncertain outcome throws <c>SpoCommitUncertainException</c> (SPO1014) and discards the ObjectSpace.
+    /// A failure in a post-commit hook throws <c>SpoAfterCommitException</c> (SPO1087) with the accepted changes.
     /// </remarks>
+    /// <exception cref="OperationCanceledException">The call was cancelled before the database commit started.</exception>
     [UnsupportedOSPlatform("browser")]
     SpoCommitResult CommitChanges();
 
-    /// <summary>Writes all new, changed and deleted objects in one transaction; the async twin of <see cref="CommitChanges"/>.</summary>
-    /// <param name="cancellationToken">Cancels the call; the commit itself is never cancelled once it started (D-29).</param>
-    /// <remarks>Experimental (D-64, D-80).</remarks>
+    /// <summary>Asynchronously commits the pending changes of this ObjectSpace.</summary>
+    /// <inheritdoc cref="CommitChanges()" path="/returns|/remarks|/exception"/>
+    /// <param name="cancellationToken">Cancels work before the database commit starts.</param>
     Task<SpoCommitResult> CommitChangesAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Reads an object by its key and locks its row until the transaction ends (D-86).</summary>
@@ -1044,6 +1063,9 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     /// next commit can fail with the concurrency error. A second statement, a schema statement and anything the guard cannot read with
     /// certainty are refused (<c>SPO1180</c>), as is a model that enforces tenant or company mode, query filters, global filters, field
     /// access or a write gate unless the call accepts an unfiltered write. Soft-deleted rows are reached.
+    /// An uncertain standalone commit throws <c>SpoCommitUncertainException</c> (SPO1014). Verify the stored data before sending
+    /// the statement again. The space stays usable when it can replace its connection and no open child or linked space is borrowing it.
+    /// A remote ObjectSpace refuses this operation (SPO1216).
     /// </remarks>
     int ExecuteSql(ref SpoSqlInterpolatedStringHandler sql, SpoSqlWriteOptions? options = null);
 
@@ -1052,6 +1074,7 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     /// <param name="parameters">The values by name; every name the text uses has one and every value is used.</param>
     /// <param name="options">What the call accepts and the classes it changes.</param>
     /// <returns>The number of rows affected.</returns>
+    /// <inheritdoc cref="ExecuteSql(ref SpoSqlInterpolatedStringHandler, SpoSqlWriteOptions)" path="/remarks"/>
     int ExecuteSql(string sql, SpoSqlParameters parameters, SpoSqlWriteOptions? options = null);
 
     /// <summary>The async twin of <see cref="ExecuteSql(ref SpoSqlInterpolatedStringHandler, SpoSqlWriteOptions?)"/>.</summary>
@@ -1059,6 +1082,7 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     /// <param name="options">What the call accepts and the classes it changes.</param>
     /// <param name="cancellationToken">Cancels before the statement is sent.</param>
     /// <returns>The number of rows affected.</returns>
+    /// <inheritdoc cref="ExecuteSql(ref SpoSqlInterpolatedStringHandler, SpoSqlWriteOptions)" path="/remarks"/>
     Task<int> ExecuteSqlAsync(SpoSqlInterpolatedStringHandler sql, SpoSqlWriteOptions? options = null, CancellationToken cancellationToken = default);
 
     /// <summary>The async twin of <see cref="ExecuteSql(string, SpoSqlParameters, SpoSqlWriteOptions?)"/>.</summary>
@@ -1067,6 +1091,7 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     /// <param name="options">What the call accepts and the classes it changes.</param>
     /// <param name="cancellationToken">Cancels before the statement is sent.</param>
     /// <returns>The number of rows affected.</returns>
+    /// <inheritdoc cref="ExecuteSql(string, SpoSqlParameters, SpoSqlWriteOptions)" path="/remarks"/>
     Task<int> ExecuteSqlAsync(string sql, SpoSqlParameters parameters, SpoSqlWriteOptions? options = null, CancellationToken cancellationToken = default);
 
     /// <summary>Runs a block of work in one database transaction: all of it is committed, or none of it (D-86).</summary>

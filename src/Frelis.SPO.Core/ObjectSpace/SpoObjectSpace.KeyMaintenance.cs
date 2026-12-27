@@ -21,9 +21,6 @@ internal sealed partial class SpoObjectSpace
     private const int DefaultRotationBatch = 200;
     private const int MaxContentionRounds = 5;
 
-    // The audit step (F15) fills this in: one entry per batch that moved values, naming the table and counts only. A partial method, so nothing runs until then.
-    partial void KeyRotationBatchWritten(string table, int moved, int erased);
-
     /// <summary>Replaces the tenant's root key (see <see cref="ISpoKeyMaintenance.RotateTenantRootAsync"/>).</summary>
     internal async Task RotateRootAsync(ReadOnlyMemory<byte> newRoot, CancellationToken ct)
     {
@@ -39,8 +36,15 @@ internal sealed partial class SpoObjectSpace
             {
                 await RunWriteAsync(true, async transaction =>
                 {
-                    await chain.RotateRootAsync(true, connection, transaction, () => new SpoSavepoint(RunSavepointDepth, ++runSavepoints), KeyTenant, newRoot, ct);
-                    return 0;
+                    var audit = AuditsKeyMaintenance;
+                    if (audit)
+                        await LockKeyAuditAsync(transaction, ct).ConfigureAwait(false);
+                    var rewrapped = await chain.RotateRootAsync(true, connection, transaction,
+                        () => new SpoSavepoint(RunSavepointDepth, ++runSavepoints), KeyTenant, newRoot, ct);
+                    if (audit)
+                        await WriteRotationAuditAsync(transaction, "key-rotation:root",
+                            FormattableString.Invariant($"operation=root keys_rewrapped={rewrapped}"), null, ct).ConfigureAwait(false);
+                    return rewrapped;
                 }, ct);
             }
             finally
@@ -68,6 +72,8 @@ internal sealed partial class SpoObjectSpace
         {
             ct = await BeginCommitCallAsync(nested, ct, true, "RotateDataKeysAsync").ConfigureAwait(false);
             await EnsureOpenAsync(true, ct);
+            var audit = AuditsKeyMaintenance;
+            var rotations = audit && options.ResumeOnly ? await OpenDataRotationsAsync(kind, ct).ConfigureAwait(false) : [];
             var replaced = 0;
             if (!options.ResumeOnly)
             {
@@ -77,8 +83,21 @@ internal sealed partial class SpoObjectSpace
                 {
                     await RunWriteAsync(true, async transaction =>
                     {
-                        replaced = await chain.ReplaceActiveKeysAsync(true, connection, transaction, () => new SpoSavepoint(RunSavepointDepth, ++runSavepoints),
-                            KeyTenant, kind, ct);
+                        if (audit)
+                        {
+                            await LockKeyAuditAsync(transaction, ct).ConfigureAwait(false);
+                            rotations = await OpenDataRotationsAsync(kind, ct).ConfigureAwait(false);
+                        }
+                        replaced = await chain.ReplaceActiveKeysAsync(true, connection, transaction,
+                            () => new SpoSavepoint(RunSavepointDepth, ++runSavepoints), KeyTenant, kind, ct);
+                        if (audit)
+                        {
+                            var correlation = SpoGuid.NewVersion7(model.TimeProvider).ToString("D");
+                            await WriteRotationAuditAsync(transaction, RotationMarker(kind, "started"),
+                                FormattableString.Invariant($"operation=data kind={kind} phase=started replaced={replaced}"),
+                                correlation, ct).ConfigureAwait(false);
+                            rotations.Add(correlation);
+                        }
                         return replaced;
                     }, ct);
                 }
@@ -111,8 +130,11 @@ internal sealed partial class SpoObjectSpace
                     }, ct) == ScanEnd.Finished;
                 if (model.HasProtectedContent && (state.Retired.Count > 0 || state.Destroyed.Count > 0))
                     finished &= await RotateFileContentsAsync(chain, state, options, batches, ct);
-                return new SpoKeyRotationResult(replaced, state.Moved, state.Erased, state.Contended, state.NotMoved,
+                var result = new SpoKeyRotationResult(replaced, state.Moved, state.Erased, state.Contended, state.NotMoved,
                     finished && state.NotMoved == 0);
+                if (result.IsComplete && rotations.Count > 0)
+                    await CompleteDataRotationAuditAsync(kind, rotations, result, ct).ConfigureAwait(false);
+                return result;
             }
             finally
             {
@@ -394,7 +416,6 @@ internal sealed partial class SpoObjectSpace
         var moves = Collect(info, rows, state);
         if (moves.Count == 0)
             return;
-        long movedHere = 0;
         for (var round = 0; round < MaxContentionRounds && moves.Count > 0; round++)
         {
             var conflicts = new List<Move>();
@@ -415,7 +436,6 @@ internal sealed partial class SpoObjectSpace
                 }
                 return applied;
             }, ct);
-            movedHere += applied;
             state.Moved += applied;
             if (conflicts.Count == 0)
             {
@@ -428,7 +448,6 @@ internal sealed partial class SpoObjectSpace
             moves = await ReReadAsync(info, conflicts, state, ct);
         }
         state.NotMoved += moves.Count;
-        KeyRotationBatchWritten(info.Table.Name, (int)movedHere, 0);
     }
 
     // The values of the batch that sit on a retired key; a value on a destroyed key is counted as erased.

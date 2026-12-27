@@ -1713,7 +1713,6 @@ Frelis.SPO.Abstractions.Audit.SpoAuditKind.NumberAdministration = 16 -> Frelis.S
 Frelis.SPO.Abstractions.Audit.SpoAuditKind.Purge = 5 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
 Frelis.SPO.Abstractions.Audit.SpoAuditKind.Restore = 4 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
 Frelis.SPO.Abstractions.Audit.SpoAuditKind.Revert = 6 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
-Frelis.SPO.Abstractions.Audit.SpoAuditKind.SystemWork = 13 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
 Frelis.SPO.Abstractions.Audit.SpoAuditKind.Update = 2 -> Frelis.SPO.Abstractions.Audit.SpoAuditKind
 ~override Frelis.SPO.Abstractions.Updates.SpoUpdateUnit.Equals(object obj) -> bool
 ~override Frelis.SPO.Abstractions.Updates.SpoUpdateUnit.ToString() -> string

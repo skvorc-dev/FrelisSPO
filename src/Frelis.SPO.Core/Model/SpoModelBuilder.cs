@@ -92,8 +92,8 @@ public sealed class SpoModelBuilder
     /// <param name="registrations">The migrations; each belongs to the application's stream <c>app</c> or a registered module's stream.</param>
     /// <returns>This builder, for chaining.</returns>
     /// <remarks>
-    /// Experimental (D-64). The migrations are checked when the model is built (<see cref="Build"/>); nothing applies them yet, and
-    /// <see cref="SpoSchemaMode.CreateOrCheck"/> and <see cref="SpoSchemaMode.CheckOnly"/> never read them.
+    /// Experimental (D-64). Model binding validates the registered migrations. <see cref="SpoSchemaMode.Migrate"/> applies pending
+    /// migrations at activation. <see cref="SpoSchemaMode.CreateOrCheck"/> and <see cref="SpoSchemaMode.CheckOnly"/> ignore migration history.
     /// </remarks>
     public SpoModelBuilder UseMigrations(IEnumerable<SpoMigrationRegistration> registrations)
     {
@@ -257,9 +257,9 @@ public sealed class SpoModelBuilder
     /// </para>
     /// <para>
     /// With this option every open asks the provider whether the checked schema is unchanged, as cheaply as the database allows
-    /// (SQLite: its schema version and the model tables' definitions; PostgreSQL: one catalog fingerprint, or the administrator's schema
-    /// change counter), and runs the full check again after a change. <c>RequireCurrent</c> and <c>Migrate</c> then run the full check at
-    /// every open. The option costs one extra statement per open.
+    /// and runs the configured check after a change. File-backed SQLite uses the schema version and relevant catalog entries.
+    /// PostgreSQL uses a catalog fingerprint or a configured schema change counter. SQL Server uses a catalog fingerprint.
+    /// <see cref="SpoSchemaMode.RequireCurrent"/> still uses migration history as its contract.
     /// </para>
     /// </remarks>
     public SpoModelBuilder CheckSchemaOnEveryOpen()
@@ -461,10 +461,9 @@ public sealed class SpoModelBuilder
     /// shared class (SPO1157), and <c>[SpoCompanyOwned]</c> without this mode is refused (SPO1158). Migrations of the application
     /// create and drop company-owned tables (in the company shape, with the counter table's company column), mark and
     /// unmark classes that have rows (<c>MarkCompanyOwned</c>, <c>UnmarkCompanyOwned</c>) and switch the counter table's company column
-    /// (<c>EnableCompanyMode</c>, <c>DisableCompanyMode</c>). The application's baseline adopts a database in the company shape, as a
-    /// snapshot exported from this model describes it. Not yet, and refused with the temporary SPO1159: this mode with a module's baseline
-    /// or migrations. A saved row keeps its company (SPO1162). A company-owned class is read and written without
-    /// the generated typed row code.</para>
+    /// (<c>EnableCompanyMode</c>, <c>DisableCompanyMode</c>) on providers that support those switches. The application's baseline
+    /// describes the company shape. Module migrations can create or drop company-owned tables. A module stream baseline or a module
+    /// migration that switches company ownership is refused (SPO1159). A saved row keeps its company (SPO1162).</para>
     /// </remarks>
     public SpoModelBuilder UseCompanyMode()
     {
@@ -491,7 +490,11 @@ public sealed class SpoModelBuilder
     /// <param name="level">The default audit level for persistent entities without a class-level <c>[SpoAudit]</c> attribute.</param>
     /// <param name="configure">Optional configuration of failure mode, read key cap, seal lag, and client info capture.</param>
     /// <returns>This builder, for chaining.</returns>
-    /// <remarks>Experimental (D-64). Without a call, every class resolves to <see cref="Frelis.SPO.Abstractions.Audit.SpoAuditLevel.Basic"/> and no audit tables exist.</remarks>
+    /// <remarks>
+    /// The model-wide default is <see cref="Frelis.SPO.Abstractions.Audit.SpoAuditLevel.Basic"/>. A class can override it with
+    /// <c>[SpoAudit]</c>. When the model has audit tables it needs tenant keys or an explicit <c>NoSeals()</c> decision (SPO1387).
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="level"/> is not a defined audit level.</exception>
     public SpoModelBuilder UseAudit(Frelis.SPO.Abstractions.Audit.SpoAuditLevel level, Action<Frelis.SPO.Abstractions.Audit.SpoAuditOptions>? configure = null)
     {
         if (!Enum.IsDefined(level))
@@ -771,12 +774,13 @@ public sealed class SpoModelBuilder
         },
         storageFormats, baseObjectOptions, includesApplicationStream: true);
 
-    /// <summary>Activates the model against <paramref name="provider"/>.</summary>
+    /// <summary>Binds the model definition to <paramref name="provider"/> without opening a database.</summary>
     /// <param name="provider">The provider that must enforce the required capabilities.</param>
     /// <returns>The activated model.</returns>
     /// <remarks><see cref="Define"/> bound to one data layer on <paramref name="provider"/>.</remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="provider"/> is null.</exception>
     /// <exception cref="SpoCapabilityMissingException">The provider lacks a required capability (SPO1001).</exception>
-    /// <exception cref="SpoModelException">Two entities share an ID (SPO1002) or a name is not a valid identifier (SPO1003).</exception>
+    /// <exception cref="SpoModelException">Definition or binding failed, for example because two entities share an ID (SPO1002) or a name is an invalid identifier (SPO1003).</exception>
     public SpoModel Build(ISpoProvider provider)
     {
         ArgumentNullException.ThrowIfNull(provider);

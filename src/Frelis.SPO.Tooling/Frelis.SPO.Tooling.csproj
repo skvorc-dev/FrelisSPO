@@ -14,6 +14,5 @@
   <ItemGroup>
     <ProjectReference Include="../Frelis.SPO.Provider.SQLite/Frelis.SPO.Provider.SQLite.csproj" />
     <ProjectReference Include="../Frelis.SPO.Provider.PostgreSQL/Frelis.SPO.Provider.PostgreSQL.csproj" />
-    <None Include="$(MSBuildThisFileDirectory)../../README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 </Project>

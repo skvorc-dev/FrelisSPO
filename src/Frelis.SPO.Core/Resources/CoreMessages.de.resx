@@ -409,7 +409,7 @@
     <comment>Error codes: SPO1110</comment>
   </data>
   <data name="ObjectSpaceReferencedNewObject" xml:space="preserve">
-    <value>Das Objekt '{0}' wurde gelöscht, bevor es je gespeichert wurde, und wird daher nie gespeichert, aber Objekte dieser Klassen verweisen noch darauf: {1} (SPO1110). Nichts wurde gespeichert. Richten Sie ihre Referenzen auf andere Objekte oder entfernen Sie die verweisenden Objekte vor dem Commit. Löschen Sie gespeicherte verweisende Objekte, die Soft Delete verwenden, endgültig. Die Ausnahme nennt bis zu fünf Schlüssel je Klasse.</value>
+    <value>Das Objekt '{0}' wurde gelöscht, bevor es je gespeichert wurde, und wird daher nie gespeichert, aber Objekte dieser Klassen verweisen noch darauf: {1} (SPO1110). Nichts wurde gespeichert. Richten Sie ihre Referenzen auf andere Objekte oder entfernen Sie die verweisenden Objekte vor dem Commit. Wenn Sie ein gespeichertes verweisendes Objekt mit Soft Delete entfernen möchten, löschen Sie es endgültig: eine per Soft Delete gelöschte Zeile behält ihre Referenz. Die Ausnahme nennt bis zu fünf Schlüssel je Klasse.</value>
     <comment>Error codes: SPO1110</comment>
   </data>
   <data name="ModelIndexPropertyWithoutColumn" xml:space="preserve">

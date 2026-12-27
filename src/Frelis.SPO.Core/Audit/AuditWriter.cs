@@ -6,6 +6,7 @@ using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.ObjectSpace;
 using Frelis.SPO.Core.Resources;
 using Frelis.SPO.Abstractions.Entities;
+using Frelis.SPO.Abstractions.Metadata;
 
 namespace Frelis.SPO.Core.Audit;
 
@@ -498,8 +499,16 @@ internal static class AuditWriter
             throw new SpoObjectSpaceException(SpoObjectSpaceException.UnscopedStatement, CoreMessages.UnscopedStatement(info.Table.Name));
     }
 
+    internal static ValueTask<Guid?> WriteSubjectKeyDestroyedAsync(SpoModel model, ISpoConnection connection, ISpoTransaction transaction,
+        ISpoExecutionContext? context, string? systemReason, EntityMetadata subject, string subjectKey, Guid? company,
+        int destroyed, string reason, CancellationToken ct) =>
+        WriteAdminEntryAsync(true, model, connection, transaction, context, systemReason, SpoAuditKind.KeyDestroyed,
+            subject.Id.Value, subject.ClrName, subjectKey,
+            FormattableString.Invariant($"keys_destroyed={destroyed} reason={reason}"), ct,
+            companyIndependent: company is null, subjectCompany: company);
+
     /// <summary>
-    /// Writes one administrative/system audit entry (<c>LevelChanged</c>, <c>SystemWork</c>, <c>NumberAdministration</c>, etc.)
+    /// Writes one administrative/system audit entry (<c>LevelChanged</c>, <c>NumberAdministration</c>, etc.)
     /// with <c>entry_hash</c> computed (D-92, card P1.F15.7). Uses <paramref name="transaction"/> if supplied, else opens a short transaction.
     /// </summary>
     internal static async ValueTask<Guid?> WriteAdminEntryAsync(
@@ -516,7 +525,8 @@ internal static class AuditWriter
         string? reasonText,
         CancellationToken cancellationToken,
         bool companyIndependent = false,
-        Guid? subjectCompany = null)
+        Guid? subjectCompany = null,
+        string? explicitCorrelation = null)
     {
         if (model.AuditTable is not { } table)
             return null;
@@ -532,7 +542,8 @@ internal static class AuditWriter
         var actor = AuditEntryBuilder.ActorOf(context, systemReason);
         var entryId = SpoGuid.NewVersion7(model.TimeProvider, now);
         var transactionId = SpoGuid.NewVersion7(model.TimeProvider, now);
-        var correlationId = AuditEntryBuilder.CorrelationOf(context, null);
+        var correlationId = AuditEntryBuilder.Sanitize(explicitCorrelation, AuditTables.CorrelationLength)
+            ?? AuditEntryBuilder.CorrelationOf(context, null);
         var causationId = AuditEntryBuilder.CausationOf(context);
         var reason = AuditEntryBuilder.Sanitize(reasonText, AuditTables.ReasonLength);
         var clientInfo = AuditEntryBuilder.ClientInfoOf(context, model.AuditOptions.CapturesClientInfo);
@@ -559,27 +570,7 @@ internal static class AuditWriter
             causationId,
             reason,
             clientInfo);
-        var entryHash = AuditHasher.ComputeEntryHash(in canonicalInput, null);
-
-        var row = AuditEntryBuilder.BuildRow(
-            model.TenantMode,
-            model.CompanyMode,
-            tenantId,
-            entryId,
-            companyId,
-            occurredAtUtc,
-            actor,
-            kind,
-            entityId,
-            entityName,
-            entityKey,
-            null,
-            entryHash,
-            transactionId,
-            correlationId,
-            reason,
-            clientInfo,
-            causationId: causationId);
+        var row = AuditEntryBuilder.BuildAdminRow(in canonicalInput, model.CompanyMode);
 
         if (transaction is not null)
         {

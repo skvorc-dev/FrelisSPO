@@ -396,8 +396,8 @@ public sealed class SpoMigrationBuilder
     /// <remarks>
     /// The shape of each table is read from the database when the migration runs: foreign keys are found by their columns and the table
     /// they refer to, never by name, and an index named by the convention gets the convention's new name. Before any change a stored key
-    /// that would be longer than the tenant-mode limit is refused (SPO1150). SQLite rebuilds each table; PostgreSQL and SQL Server refuse
-    /// tenant mode with migrations until a later card (SPO1148). Experimental (D-64).
+    /// that exceeds the tenant-mode limit is refused (SPO1150). SQLite rebuilds the affected tables. PostgreSQL and SQL Server alter
+    /// them in place. Experimental (D-64).
     /// </remarks>
     public SpoMigrationBuilder EnableTenantMode(Guid existingRows, string column, IEnumerable<string> tables)
     {

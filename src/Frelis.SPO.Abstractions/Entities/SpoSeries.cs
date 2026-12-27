@@ -7,7 +7,7 @@ namespace Frelis.SPO.Abstractions.Entities;
 /// <remarks>
 /// Get one from the helper the generator adds to the entity class, for example <c>Invoice.NumberSeries("DEV1", 2026)</c>: its
 /// parameters follow <see cref="SpoSequentialAttribute.SeriesBy"/> in order and type, so a series cannot be named with the wrong
-/// values. It identifies a series; it reads and changes nothing. The calls that take it come with a later card of step F8.
+/// values. Pass the series to a number-administration operation such as <c>ISpoObjectSpace.SetNextNumber</c>.
 /// Immutable. Experimental (D-64).
 /// </remarks>
 public sealed class SpoSeries
@@ -17,6 +17,8 @@ public sealed class SpoSeries
     /// <param name="fieldNumber">The field number of the sequential property.</param>
     /// <param name="values">The values of the series fields, in declared order; none of them null. Empty for the one series of a class.</param>
     /// <exception cref="ArgumentException">A value is null, or there are more than four.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="values"/> is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="fieldNumber"/> is zero or negative.</exception>
     public SpoSeries(EntityId entityId, int fieldNumber, IEnumerable<object> values)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(fieldNumber);

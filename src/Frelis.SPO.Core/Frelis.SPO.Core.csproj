@@ -33,7 +33,6 @@
     <ProjectReference Include="../Frelis.SPO.CodeFixes/Frelis.SPO.CodeFixes.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="$(MSBuildThisFileDirectory)../../README.md" Pack="true" PackagePath="\" />
     <None Include="$(MSBuildThisFileDirectory)../Frelis.SPO.Generators/bin/$(Configuration)/netstandard2.0/Frelis.SPO.Generators.dll"
           Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
     <!-- The generator's satellite resources (diagnostic messages in de, hr, es) sit next to it. Explicit paths, not a glob, because the

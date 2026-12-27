@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Linq.Expressions;
+using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Providers;
@@ -80,6 +81,11 @@ internal sealed partial class SpoObjectSpace
                 throw new SpoObjectSpaceException(
                     SpoObjectSpaceException.SequentialSeriesPast, CoreMessages.ObjectSpaceSequentialSeriesPast(info.Metadata.ClrName, sequential.Property.ClrName));
         }
+        catch (SpoObjectSpaceException denied) when (denied.NumberAdministrationEntity is not null)
+        {
+            await RecordNumberDenialAsync(async, denied).ConfigureAwait(false);
+            throw;
+        }
         catch (Exception failure) when (LockError(failure) is { } locked)
         {
             throw locked; // D-86: the provider's lock error as the typed one
@@ -101,8 +107,15 @@ internal sealed partial class SpoObjectSpace
         for (var i = 0; allowed && i < gates.Count; i++)
             allowed = gates[i].CheckAdministration(info.Metadata, SpoOperation.AdministerNumbers, Context).IsAllowed;
         if (!allowed)
-            throw new SpoObjectSpaceException(SpoObjectSpaceException.NumberAdministrationDenied, CoreMessages.ObjectSpaceNumberAdministrationDenied(info.Metadata.ClrName));
+            throw new SpoObjectSpaceException(SpoObjectSpaceException.NumberAdministrationDenied, CoreMessages.ObjectSpaceNumberAdministrationDenied(info.Metadata.ClrName))
+            {
+                NumberAdministrationEntity = info.Metadata,
+            };
     }
+
+    private ValueTask RecordNumberDenialAsync(bool async, SpoObjectSpaceException denied) =>
+        RecordSecurityAuditAsync(async, SpoAuditKind.Denied, denied.NumberAdministrationEntity!, null,
+            SpoObjectSpaceException.NumberAdministrationDenied);
 
     // In company mode the administrative calls work on the series of the current company (D-157, card P1.F10.5a-3): a class that is not
     // company-owned has the empty company; without a current company a company-owned class has no series to work on (SPO1153).
@@ -133,6 +146,20 @@ internal sealed partial class SpoObjectSpace
     private async ValueTask<long[]> RunNumberRequestsAsync(bool async, EntityInfo info, IReadOnlyList<SpoNumberRequest> requests, CancellationToken ct)
     {
         var results = new long[requests.Count];
+        if (AuditsNumberAdministration(info))
+        {
+            await RunWriteAsync(async, async transaction =>
+            {
+                for (var index = 0; index < requests.Count; index++)
+                {
+                    var request = requests[index];
+                    results[index] = await ChangeAuditedNumberAsync(async, info, transaction, request, request.Exact ? "set-next" : "repair", ct);
+                }
+                return results.Length;
+            }, ct).ConfigureAwait(false);
+            return results;
+        }
+
         if (block is { } running)
         {
             for (var i = 0; i < requests.Count; i++)
@@ -244,6 +271,11 @@ internal sealed partial class SpoObjectSpace
                     entries[entry] = new SpoNumberCheckEntry(entries[entry].SeriesValues, entries[entry].HighestNumber, entries[entry].NextNumber, SpoNumberCheckState.Repaired);
             }
             return new SpoNumberCheck(entries, stored.Count);
+        }
+        catch (SpoObjectSpaceException denied) when (denied.NumberAdministrationEntity is not null)
+        {
+            await RecordNumberDenialAsync(async, denied).ConfigureAwait(false);
+            throw;
         }
         catch (Exception failure) when (LockError(failure) is { } locked)
         {

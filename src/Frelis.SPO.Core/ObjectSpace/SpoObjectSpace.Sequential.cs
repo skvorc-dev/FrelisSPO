@@ -84,9 +84,9 @@ internal sealed partial class SpoObjectSpace
                 Floor = group.HighestSupplied > 0 ? checked(group.HighestSupplied + 1) : 0,
             }, group.Company);
 
-            Checkpoint(ct); // a statement boundary (D-81)
-            TraceAs(SpoTraceOperation.Update, info);
-            var number = async ? await connection.TakeNumbersAsync(transaction, request, ct) : connection.TakeNumbers(transaction, request);
+            var number = group.HighestSupplied > 0 && AuditsNumberAdministration(info)
+                ? await ChangeAuditedNumberAsync(async, info, transaction, request, "import", ct)
+                : await RunNumberRequestAsync(async, info, transaction, request, ct);
             foreach (var numbered in group.Objects)
             {
                 // Through the property's own setter: the change is tracked, so the update of a loaded object carries the column.

@@ -60,7 +60,8 @@ internal sealed partial class SpoObjectSpace
                     throw new SpoObjectSpaceException(SpoObjectSpaceException.ReloadRowGone, CoreMessages.ObjectSpaceReloadRowGone(info.Metadata.ClrName), copy.Key);
                 }
                 var unmarking = WatchesHiddenReferences && (copy.PendingDelete || cascaded is not null) ? MarkedForDelete() : null;
-                CopyAgain(copy, from, unmarking);
+                var restored = CopyAgain(copy, from, unmarking);
+                RaiseReloadPropertyChanges(copy.Entity, restored);
                 TellReloaded(copy.Entity);
                 return;
             }
@@ -112,13 +113,13 @@ internal sealed partial class SpoObjectSpace
         }
     }
 
-    private void ResolveReferencesAfterReload(List<Tracked>? marked)
+    private List<(SPOLiteObject Entity, List<string> Names)>? RepairReferencesAfterReload(List<Tracked>? marked)
     {
         if (marked is null)
-            return;
+            return null;
         List<(SPOLiteObject Entity, List<string> Names)>? restored = null;
         ResolveReferencesToUnmarked(marked, ref restored);
-        RaisePropertiesChanged(restored);
+        return restored;
     }
 
     // The row of a tracked object is gone, or hidden: the object leaves the ObjectSpace, and the state events say so.
@@ -138,7 +139,7 @@ internal sealed partial class SpoObjectSpace
         // whose key the row changed moves the object between the loaded collections of the old and the new target.
         var targets = ReferenceTargets(tracked);
         var undeleted = tracked.PendingDelete;
-        ApplyRow(tracked, row, marked);
+        var restored = ApplyRow(tracked, row, marked);
         UnloadCollections(tracked);
         Ungroup(tracked); // loaded on its own now: its next lazy load is for it alone (D-83)
         FollowReloadedReferences(tracked, targets);
@@ -147,7 +148,14 @@ internal sealed partial class SpoObjectSpace
         // A row a nested ObjectSpace read itself again: what it saw of its ancestors before means nothing now.
         if (tracked is NestedTracked copy)
             (copy.Source, copy.Stamp, copy.Seen) = (null, 0, null);
+        RaiseReloadPropertyChanges(tracked.Entity, restored);
         TellReloaded(tracked.Entity);
+    }
+
+    private static void RaiseReloadPropertyChanges(SPOLiteObject entity, List<(SPOLiteObject Entity, List<string> Names)>? restored)
+    {
+        RaisePropertiesChanged(restored);
+        entity.SpoRaisePropertyChanged(string.Empty);
     }
 
     private void TellReloaded(SPOLiteObject entity)
@@ -245,6 +253,7 @@ internal sealed partial class SpoObjectSpace
             linkChanges = null; // every pending change is discarded, and every collection is unloaded below
             loadedWithout = null;
             List<(SPOLiteObject Entity, List<string>? Names)>? gone = null;
+            List<(SPOLiteObject Entity, List<(SPOLiteObject Entity, List<string> Names)>? Restored)>? reloaded = null;
             foreach (var tracked in map.Values.ToArray())
             {
                 if (tracked.IsNew)
@@ -255,13 +264,14 @@ internal sealed partial class SpoObjectSpace
                 else if (tracked.Info.IsNonPersistent && !(above is not null && above.TryGetValue(tracked, out var heldAbove) && heldAbove is not null))
                     continue;
                 else if (above is not null && above.TryGetValue(tracked, out var from) && from is not null)
-                    CopyAgain((NestedTracked)tracked, from); // Safe: only copies were put there.
+                    (reloaded ??= []).Add((tracked.Entity, CopyAgain((NestedTracked)tracked, from))); // Safe: only copies were put there.
                 else if (rows.TryGetValue(tracked, out var row) && IsVisible(tracked, row))
                 {
-                    ApplyRow(tracked, row);
+                    var restored = ApplyRow(tracked, row);
                     UnloadCollections(tracked); // every collection is what the database says again (D-83)
                     if (tracked is NestedTracked copy)
                         (copy.Source, copy.Stamp, copy.Seen) = (null, 0, null);
+                    (reloaded ??= []).Add((tracked.Entity, restored));
                 }
                 else
                 {
@@ -274,6 +284,9 @@ internal sealed partial class SpoObjectSpace
             cascaded = null;
             ReleasedFiles = null;
 
+            if (reloaded is not null)
+                foreach (var (entity, restored) in reloaded)
+                    RaiseReloadPropertyChanges(entity, restored);
             if (gone is not null)
                 foreach (var (entity, names) in gone)
                     Raise(entity, names);
@@ -311,7 +324,7 @@ internal sealed partial class SpoObjectSpace
     /// Applies a freshly read row to a tracked object: its changes and its delete mark are dropped, the row is written while loading
     /// (the setters only store), and the loading hooks run again. The loaded values are the new baseline.
     /// </summary>
-    private void ApplyRow(Tracked tracked, IReadOnlyList<object?> row, List<Tracked>? marked = null)
+    private List<(SPOLiteObject Entity, List<string> Names)>? ApplyRow(Tracked tracked, IReadOnlyList<object?> row, List<Tracked>? marked = null)
     {
         var (info, entity) = (tracked.Info, tracked.Entity);
         var hooks = HooksOf(info) & (SpoHookMask.OnLoading | SpoHookMask.OnLoaded);
@@ -336,11 +349,10 @@ internal sealed partial class SpoObjectSpace
         ForgetCascadesOf(tracked);
         if (tracked is NestedTracked copy)
             copy.PendingCompany = null;
-        ResolveReferencesAfterReload(marked);
+        var restored = RepairReferencesAfterReload(marked);
         if (hooks != 0)
             RunLoadHook(entity, hooks & SpoHookMask.OnLoaded, detachOnFailure: false);
-        // Every property may have a new value: the empty name is .NET's "all properties changed", so a bound view reads them again.
-        entity.SpoRaisePropertyChanged(string.Empty);
+        return restored;
     }
 
     // A reload writes every column of the row past the setters, so each slot takes a new change version (D-82, card P1.F5b.2a).

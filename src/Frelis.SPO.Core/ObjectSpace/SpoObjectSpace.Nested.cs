@@ -96,6 +96,9 @@ internal sealed partial class SpoObjectSpace
             return children is null ? [] : [.. children];
     }
 
+    private bool HasBorrowingChild(ISpoConnection link) =>
+        ChildrenNow().Any(child => ReferenceEquals(child.opened, link) || child.HasBorrowingChild(link));
+
     // The end of this ObjectSpace, behind the guard of Dispose or of its parent's: the children go with it, and it leaves its parent's list.
     private void Close()
     {
@@ -103,6 +106,8 @@ internal sealed partial class SpoObjectSpace
             child.Close();
         ReleaseAllStaged(); // staged file content goes with the ObjectSpace (card P1.F5d.3)
         disposed = true;
+        if (inMemorySpace && parent is not null && opened is not null && ReferenceEquals(opened, RootSpace.opened))
+            RootSpace.linkedConnectionBorrowers--;
         if (parent is null)
             DiscardReadAuditDebt();
         DropLoadGroups();
@@ -171,6 +176,9 @@ internal sealed partial class SpoObjectSpace
         ChainSource(identity, key, out var hidden);
         return hidden;
     }
+
+    private bool CanCopyFromAncestor(EntityInfo info, IdKey key) =>
+        parent is not null && ChainSource(info.Identity, key, out _, includeNew: true) is { } source && ReferenceEquals(source.Info, info);
 
     private SPOLiteObject? CopyFromChain(EntityInfo info, IdKey key) => CopyFromChain(info, key, includeNew: false, out _);
 
@@ -309,7 +317,7 @@ internal sealed partial class SpoObjectSpace
 
     // The copy takes the ancestor's current values again, as when it was first made: its changes and marks are dropped, no load hook
     // runs, and it starts from the versions of this moment.
-    private void CopyAgain(NestedTracked held, Tracked from, List<Tracked>? marked = null)
+    private List<(SPOLiteObject Entity, List<string> Names)>? CopyAgain(NestedTracked held, Tracked from, List<Tracked>? marked = null)
     {
         var (info, entity) = (held.Info, held.Entity);
         var targets = ReferenceTargets(held);
@@ -328,13 +336,13 @@ internal sealed partial class SpoObjectSpace
         (held.PendingDelete, held.Purge, held.PendingRestore) = (false, false, false);
         ForgetCascadesOf(held);
         (held.Source, held.Stamp, held.Seen) = (from, ChangeVersionOf(from), null);
-        ResolveReferencesAfterReload(marked);
-        entity.SpoRaisePropertyChanged(string.Empty);
+        var restored = RepairReferencesAfterReload(marked);
         UnloadCollections(held);
         Ungroup(held);
         FollowReloadedReferences(held, targets);
         if (undeleted)
             RejoinUndeleted(held);
+        return restored;
     }
 
     // This ObjectSpace's tracked instance for a key, or a copy of what the chain holds, made as a first touch makes it; null when the object is

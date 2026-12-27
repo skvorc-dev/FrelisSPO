@@ -303,7 +303,12 @@ internal sealed partial class SpoObjectSpace
             if (request.RowBudget is { } budget && found.Count > budget)
                 throw new SpoServerRowLimitException();
             if (companies is not null)
-                found = [.. found.Select(companies.Read)];
+                found = [.. found.Select(row =>
+                {
+                    var values = companies.Read(row);
+                    companies.Count(row);
+                    return values;
+                })];
             if (found.Count > 0)
                 await RecordProjectionReadAuditAsync(async, info, null, query, "projection", found.Count, null, token, companies);
             rows.Values = [.. found.Select(row => (IReadOnlyList<SpoWireValue>)[.. row.Select(static cell => SpoWireValue.From(cell))])];

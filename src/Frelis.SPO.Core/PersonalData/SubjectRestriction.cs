@@ -131,7 +131,9 @@ internal static class SubjectRestriction
                 var entryRootId = (entry.Holder.Metadata.Hierarchy?.RootId ?? entry.Holder.Metadata.Id).Value;
                 if (entryRootId != holderRootId)
                     continue;
-                var pathPred = PathInCondition(model, rowScope, holder, entry.Path, 0, restrictedKeys);
+                var pathPred = ReferenceEquals(holder, entry.Holder)
+                    ? PathInCondition(model, rowScope, holder, entry.Path, 0, restrictedKeys)
+                    : HolderKeysInRestrictedPath(model, rowScope, keyCol, entry.Holder, entry.Path, restrictedKeys);
                 subjectPred = subjectPred is null ? pathPred : new SpoOrPredicate(subjectPred, pathPred);
                 if (firstSubjectRoot == Guid.Empty)
                     firstSubjectRoot = subjectRootId;
@@ -226,11 +228,8 @@ internal static class SubjectRestriction
                 var holder = entry.Holder;
                 if ((holder.Metadata.Hierarchy?.RootId ?? holder.Metadata.Id).Value != endRootId)
                     continue;
-                var rows = PathInCondition(model, rowScope, holder, entry.Path, 0, restrictedKeys);
-                if (holder.Table.TypeFilter is { } typeFilter)
-                    rows = new SpoAndPredicate(typeFilter, rows);
-                Add(new SpoSubqueryPredicate(column, RowScope.StoredOf(holder.Table), holder.Table.Columns[holder.KeyColumns[0]].Name,
-                    rowScope.Where(holder.Table, rows, filtered: false)), subjectRootId, restrictedKeys.Count);
+                Add(HolderKeysInRestrictedPath(model, rowScope, column, holder, entry.Path, restrictedKeys),
+                    subjectRootId, restrictedKeys.Count);
             }
         }
         return condition is null ? null : (condition, firstSubjectRoot, keyCount);
@@ -265,6 +264,16 @@ internal static class SubjectRestriction
         for (var i = 0; i < values.Count; i++)
             rows[i] = [values[i]];
         return new SpoKeyInPredicate([column], rows);
+    }
+
+    private static SpoPredicate HolderKeysInRestrictedPath(SpoModel model, RowScope rowScope, string outerColumn,
+        EntityInfo holder, IReadOnlyList<int> path, IReadOnlyList<object> restrictedKeys)
+    {
+        var rows = PathInCondition(model, rowScope, holder, path, 0, restrictedKeys);
+        if (holder.Table.TypeFilter is { } typeFilter)
+            rows = new SpoAndPredicate(typeFilter, rows);
+        var key = holder.Table.Columns[holder.KeyColumns[0]].Name;
+        return new SpoSubqueryPredicate(outerColumn, RowScope.StoredOf(holder.Table), key, rowScope.Where(holder.Table, rows, filtered: false));
     }
 
     private static SpoPredicate PathInCondition(

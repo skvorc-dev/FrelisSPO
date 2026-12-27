@@ -585,7 +585,7 @@ internal sealed partial class SpoObjectSpace
             if (audit is not null)
                 await WriteBulkAuditAsync(async, transaction, info, audit, auditColumns!.Value, outcome, ct); // Safe: set together with audit
             return affected;
-        }, ct);
+        }, ct, uncertainWriteTypes: [info.Metadata]);
 
     // The security re-check alone, in a transaction (or savepoint) that writes nothing.
     private async Task<bool> RightsChangedAsync(bool async, int decidedOn, CancellationToken ct)
@@ -599,9 +599,11 @@ internal sealed partial class SpoObjectSpace
 
     // Runs one write at once: in its own transaction, or behind a savepoint of the open block so a failure undoes it alone and the block
     // stays usable (D-86).
-    private async Task<int> RunWriteAsync(bool async, Func<ISpoTransaction, Task<int>> work, CancellationToken ct)
+    private async Task<int> RunWriteAsync(bool async, Func<ISpoTransaction, Task<int>> work, CancellationToken ct,
+        IReadOnlyList<EntityMetadata>? uncertainWriteTypes = null)
     {
         var running = block;
+        var uncertain = false;
         ISpoTransaction transaction;
         var savepoint = default(SpoSavepoint);
         if (running is null)
@@ -624,10 +626,23 @@ internal sealed partial class SpoObjectSpace
                 await ReleaseSavepointAsync(async, running, savepoint);
                 kept = true;
             }
-            else if (async)
-                await transaction.CommitAsync(CancellationToken.None);
             else
-                transaction.Commit();
+            {
+                try
+                {
+                    if (async)
+                        await transaction.CommitAsync(CancellationToken.None);
+                    else
+                        transaction.Commit();
+                }
+                catch (Exception failure) when (uncertainWriteTypes is not null
+                    && opened is not IApplicationTransactionConnection { InApplicationTransaction: true }
+                    && KnownCommitFailure(failure, checkBeforeSend: true) is null)
+                {
+                    uncertain = true;
+                    throw new SpoCommitUncertainException([], SpoCommitResult.Empty, failure);
+                }
+            }
             return affected;
         }
         catch (Exception failure) when (running is not null && !kept)
@@ -639,8 +654,30 @@ internal sealed partial class SpoObjectSpace
         {
             if (running is null)
             {
-                if (async) await transaction.DisposeAsync();
-                else transaction.Dispose();
+                try
+                {
+                    if (async) await transaction.DisposeAsync();
+                    else transaction.Dispose();
+                }
+                catch when (uncertain)
+                {
+                    // Cleanup must not hide the COMMIT error or keep the failed connection alive.
+                }
+                if (uncertain && opened is { } failed)
+                {
+                    if (linkedConnectionBorrowers == 0 && !HasBorrowingChild(failed))
+                        await GiveBackAsync(async, failed, useModelSource: true);
+                    discarded = opened is not null;
+                    if (model.SecurityChangeSinks.Count > 0 && uncertainWriteTypes is not null)
+                    {
+                        var changed = uncertainWriteTypes.Where(static type => type.SecurityRelevant).DistinctBy(static type => type.Id).ToArray();
+                        if (changed.Length > 0)
+                        {
+                            List<Exception>? ignored = null;
+                            TellSecurityChanged(changed, ref ignored);
+                        }
+                    }
+                }
             }
         }
     }
