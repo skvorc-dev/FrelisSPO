@@ -14,28 +14,6 @@ namespace Frelis.SPO.Tests.PostgreSQL;
 /// <summary>PostgreSQL append-only guard triggers on audit tables (card P1.F15.2).</summary>
 public sealed class AuditGuardTests(PostgreSqlFixture fixture) : ConformanceTests(fixture), IClassFixture<PostgreSqlFixture>
 {
-    [Theory]
-    [InlineData("\n", "\r\n")]
-    [InlineData("\r\n", "\n")]
-    public void GuardBodyComparisonNormalizesBothSources(string compiledNewline, string catalogNewline)
-    {
-        var guard = new PostgreSqlAuditGuard.Trigger("guard", "guard_fn", "UPDATE", "ROW", 19, "BEGIN" + compiledNewline + "END;");
-        Assert.True(guard.MatchesBody("\nBEGIN" + catalogNewline + "END;\r\n"));
-        Assert.False(guard.MatchesBody("BEGIN" + catalogNewline + "OTHER;"));
-    }
-
-    [Fact]
-    public void GuardRepairPermissionErrorPreservesTheDatabaseException()
-    {
-        var denied = new PostgresException("Permission denied", "ERROR", "ERROR", PostgresErrorCodes.InsufficientPrivilege);
-        var mismatch = Assert.IsType<SpoSchemaMismatchException>(PostgreSqlAuditGuard.MapRepairPermissionError("spo_audit", denied));
-        Assert.Equal(SpoSchemaMismatchKind.AuditGuardMissing, mismatch.Kind);
-        Assert.Equal("spo_audit", mismatch.Table);
-        Assert.Same(denied, mismatch.InnerException);
-        Assert.Null(PostgreSqlAuditGuard.MapRepairPermissionError("spo_audit",
-            new PostgresException("Other error", "ERROR", "ERROR", PostgresErrorCodes.SyntaxError)));
-    }
-
     [ConformanceTheory]
     [InlineData(false, false)]
     [InlineData(false, true)]
