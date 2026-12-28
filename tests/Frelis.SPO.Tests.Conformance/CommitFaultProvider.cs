@@ -56,6 +56,9 @@ public class CommitFaultProvider(ISpoProvider inner, Action? beforeCommit = null
     /// </summary>
     public Action? OnRead { get; set; }
 
+    /// <summary>Reports a query and whether it uses the asynchronous provider method.</summary>
+    public Action<SpoQuery, bool>? OnQueryMode { get; set; }
+
     public string Name => inner.Name;
 
     public IReadOnlySet<SpoCapability> Capabilities => inner.Capabilities;
@@ -74,14 +77,14 @@ public class CommitFaultProvider(ISpoProvider inner, Action? beforeCommit = null
     private ISpoConnection Wrap(ISpoConnection opened)
     {
         if (!ForwardsRowLocks)
-            return new Connection(opened, beforeCommit, afterCommit, onQuery, onBegin, onDispose, onWrite, onSavepoint, onLock);
+            return new Connection(opened, beforeCommit, afterCommit, onQuery, onBegin, onDispose, onWrite, onSavepoint, onLock) { OnQueryMode = OnQueryMode };
         if (ForwardsUpdates && opened is IUpdateTableConnection tables && opened is IMigrationStateConnection state)
-            return new UpdateConnection(opened, tables, state, beforeCommit, afterCommit, onQuery, onBegin, onDispose, onWrite, onSavepoint, onLock) { SeesRequestLog = SeesRequestLog };
+            return new UpdateConnection(opened, tables, state, beforeCommit, afterCommit, onQuery, onBegin, onDispose, onWrite, onSavepoint, onLock) { OnQueryMode = OnQueryMode, SeesRequestLog = SeesRequestLog };
         if (onRows is not null && opened is ISpoRowConnection)
-            return new RowConnection(opened, beforeCommit, afterCommit, onQuery, onBegin, onDispose, onWrite, onSavepoint, onLock, onRows) { SeesRequestLog = SeesRequestLog, RefuseOverlappingReads = RefuseOverlappingReads, OnStreamRow = OnStreamRow, OnRead = OnRead };
+            return new RowConnection(opened, beforeCommit, afterCommit, onQuery, onBegin, onDispose, onWrite, onSavepoint, onLock, onRows) { OnQueryMode = OnQueryMode, SeesRequestLog = SeesRequestLog, RefuseOverlappingReads = RefuseOverlappingReads, OnStreamRow = OnStreamRow, OnRead = OnRead };
         if (opened is IRawReadConnection raw)
-            return new RawReadConnection(opened, raw, beforeCommit, afterCommit, onQuery, onBegin, onDispose, onWrite, onSavepoint, onLock) { SeesRequestLog = SeesRequestLog, RefuseOverlappingReads = RefuseOverlappingReads, OnStreamRow = OnStreamRow };
-        return new LockedConnection(opened, beforeCommit, afterCommit, onQuery, onBegin, onDispose, onWrite, onSavepoint, onLock) { SeesRequestLog = SeesRequestLog, RefuseOverlappingReads = RefuseOverlappingReads, OnStreamRow = OnStreamRow };
+            return new RawReadConnection(opened, raw, beforeCommit, afterCommit, onQuery, onBegin, onDispose, onWrite, onSavepoint, onLock) { OnQueryMode = OnQueryMode, SeesRequestLog = SeesRequestLog, RefuseOverlappingReads = RefuseOverlappingReads, OnStreamRow = OnStreamRow };
+        return new LockedConnection(opened, beforeCommit, afterCommit, onQuery, onBegin, onDispose, onWrite, onSavepoint, onLock) { OnQueryMode = OnQueryMode, SeesRequestLog = SeesRequestLog, RefuseOverlappingReads = RefuseOverlappingReads, OnStreamRow = OnStreamRow };
     }
 
     private class Connection(ISpoConnection inner, Action? beforeCommit, Action? afterCommit, Action<SpoQuery>? onQuery, Action? onBegin, Action<bool>? onDispose, Action<string>? onWrite, Action<string>? onSavepoint, Action<SpoKeyValue>? onLock) : ISpoConnection
@@ -95,6 +98,8 @@ public class CommitFaultProvider(ISpoProvider inner, Action? beforeCommit = null
         public Action? OnStreamRow { get; init; }
 
         public Action? OnRead { get; init; }
+
+        public Action<SpoQuery, bool>? OnQueryMode { get; init; }
 
         private int openStreams;
 
@@ -277,6 +282,7 @@ public class CommitFaultProvider(ISpoProvider inner, Action? beforeCommit = null
             CheckNoOpenStream();
             if (!IsServerTable(query.Table))
                 onQuery?.Invoke(query);
+            OnQueryMode?.Invoke(query, false);
             return inner.Query(query);
         }
 
@@ -285,6 +291,7 @@ public class CommitFaultProvider(ISpoProvider inner, Action? beforeCommit = null
             CheckNoOpenStream();
             if (!IsServerTable(query.Table))
                 onQuery?.Invoke(query);
+            OnQueryMode?.Invoke(query, true);
             return inner.QueryAsync(query, cancellationToken);
         }
 

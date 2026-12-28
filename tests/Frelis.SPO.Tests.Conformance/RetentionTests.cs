@@ -5,6 +5,7 @@ using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Modules;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Providers;
+using Frelis.SPO.Core.Diagnostics;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.ObjectSpace;
 using Frelis.SPO.Core.Query;
@@ -145,15 +146,17 @@ public abstract class RetentionTests(ProviderFixture fixture) : ConformanceTests
     private static SpoObjectSpaceOptions UserOptions(Guid tenant, Guid company) =>
         new() { Context = SpoExecutionContext.Create(c => { c.UserId = "clerk"; c.TenantId = tenant; c.CurrentCompanyId = company; }) };
 
-    private ISpoObjectSpaceFactory CreateFactory(FixedClock clock, Action? onBegin = null)
+    private ISpoObjectSpaceFactory CreateFactory(FixedClock clock, Action? onBegin = null, ISpoTrace? trace = null)
     {
-        var definition = new SpoModelBuilder()
+        var builder = new SpoModelBuilder()
             .UseTimeProvider(clock)
             .AddModule<RetentionModule>()
             .UseTenantMode()
             .UseCompanyMode()
-            .UseAudit(SpoAuditLevel.Values, a => a.NoSeals())
-            .Define();
+            .UseAudit(SpoAuditLevel.Values, a => a.NoSeals());
+        if (trace is not null)
+            builder.UseTrace(trace);
+        var definition = builder.Define();
         var provider = NewProvider();
         if (onBegin is not null)
             provider = provider is IMicrosecondTimestamps
@@ -409,6 +412,67 @@ public abstract class RetentionTests(ProviderFixture fixture) : ConformanceTests
         Assert.Equal(1, result.SkippedRestricted);
         using var check = factory.CreateObjectSpace(UserOptions(tenant, company));
         Assert.NotNull((await check.GetObjectByKeyAsync<RetCustomer>(new SpoKeyValue(held)))!.Email);
+    }
+
+    [ConformanceTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RetentionOrdersEachBatchWithAConcurrentRestriction(bool beforeGuard)
+    {
+        var clock = new FixedClock(new DateTimeOffset(2026, 6, 15, 10, 0, 0, TimeSpan.Zero));
+        var sqlite = NewProvider().Name == "SQLite";
+        var tenant = Guid.CreateVersion7();
+        var company = Guid.CreateVersion7();
+        using var starting = new ManualResetEventSlim();
+        using var other = CreateFactory(clock, starting.Set);
+        await using var restricting = other.CreateSystemObjectSpace("hold", SpoTenantScope.ForTenant(tenant));
+        var personId = Guid.Empty;
+        Task<bool>? restriction = null;
+        var trace = new AfterRestrictionSnapshot(beforeGuard, hasGuard =>
+        {
+            bool Restrict() => restricting.PersonalData.RestrictSubject<RetCustomer>(new SpoKeyValue(personId), "hold");
+            var waitsForWriter = sqlite || hasGuard;
+            restriction = waitsForWriter ? Task.Run(Restrict) : Task.FromResult(Restrict());
+            if (waitsForWriter && !starting.Wait(TimeSpan.FromSeconds(30)))
+                throw new TimeoutException("The restricting connection did not reach its transaction.");
+        });
+        using var factory = CreateFactory(clock, trace: trace);
+        var options = UserOptions(tenant, company);
+        await using (var seed = factory.CreateObjectSpace(options))
+        {
+            var person = seed.CreateObject<RetCustomer>();
+            person.Email = "expired@example.test";
+            person.ClosedOn = new DateOnly(2023, 1, 1);
+            await seed.CommitChangesAsync();
+            personId = person.Id;
+        }
+        Assert.NotNull(await restricting.GetObjectByKeyAsync<RetCustomer>(personId));
+        await using var system = factory.CreateSystemObjectSpace("erase", SpoTenantScope.ForTenant(tenant));
+        var items = (await system.PersonalData.FindExpiredAsync()).Items.Where(item => item.Purpose == "ret.contact").ToList();
+        Assert.Single(items);
+        starting.Reset();
+        trace.IsActive = true;
+
+        SpoRetentionEraseResult result;
+        try
+        {
+            result = await system.PersonalData.EraseExpiredAsync(items, "retention sweep");
+        }
+        finally
+        {
+            if (restriction is not null)
+                await restriction.WaitAsync(TimeSpan.FromSeconds(30));
+        }
+
+        Assert.True(trace.Observed);
+        Assert.Null(trace.Failure);
+        Assert.True(await Assert.IsAssignableFrom<Task<bool>>(restriction));
+        Assert.Equal(!sqlite, trace.GuardObserved);
+        var restrictionWins = !sqlite && beforeGuard;
+        Assert.Equal(restrictionWins ? 0 : 1, result.ErasedCount);
+        Assert.Equal(restrictionWins ? 1 : 0, result.SkippedRestricted);
+        await using var inspect = factory.CreateObjectSpace(options);
+        Assert.Equal(restrictionWins ? "expired@example.test" : null, (await inspect.GetObjectByKeyAsync<RetCustomer>(personId))!.Email);
     }
 
     [ConformanceTheory]

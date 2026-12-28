@@ -28,12 +28,12 @@ var result = await security.ConfirmTotpEnrollmentAsync(
     tenantId, enrollment.Pending, authenticatorCode, cancellationToken);
 if (result.Context is { } confirmed)
 {
-    var recoveryCodes = await security.RegenerateRecoveryCodesAsync(confirmed, cancellationToken);
-    // Present recoveryCodes privately to the user.
+    var recovery = await security.RegenerateRecoveryCodesAsync(confirmed, cancellationToken);
+    // Present recovery.Codes privately. Continue with recovery.Context when it is available.
 }
 ```
 
-Show the recovery codes once through the same private UI. Regenerating recovery codes rotates the security stamp, so the existing context expires. Since `0.1.0-alpha.7`, `RegenerateRecoveryCodesWithContextAsync` can return the new codes with a fresh context. Later sign-ins with this
+Show the recovery codes once through the same private UI. Regeneration rotates the security stamp. If the result has no fresh context, ask the user to sign in again. Later sign-ins with this
 authenticator require `CompleteWithTotpAsync` or `CompleteWithRecoveryCodeAsync`.
 
 For a browser-hosted sign-in after onboarding, see the [passkey guide](../../site/passkeys.md) for relying-party configuration and enrollment.

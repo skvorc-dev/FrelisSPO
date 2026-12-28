@@ -245,6 +245,39 @@ public abstract class PermissionRefreshTests(ProviderFixture fixture) : Conforma
     }
 
     [ConformanceFact]
+    public async Task AUserObservationIsRefreshedAfterEvictionAndAnAccessChange()
+    {
+        using var env = Make(SecurityCase.BuiltIn, new Clock(), cache: 2);
+        await env.Security.SeedRolesAsync(TenantA);
+        var first = await ActorAsync(env, "Test.Clerk");
+        var second = await ActorAsync(env, "Test.Clerk");
+        var third = await ActorAsync(env, "Test.Clerk");
+        await ReadAsync(first);
+        await ReadAsync(second);
+        await ReadAsync(third);
+
+        var before = env.Runtime.VersionReads;
+        await ReadAsync(first);
+        Assert.Equal(before + 1, env.Runtime.VersionReads);
+
+        await using (var setup = SystemSpace(env))
+        {
+            var user = Assert.IsType<SpoUser>(await setup.GetObjectByKeyAsync<SpoUser>(first.UserKey!.Value));
+            user.IsActive = false;
+            await setup.CommitChangesAsync();
+        }
+        await ReadAsync(second);
+        await ReadAsync(third);
+        await Assert.ThrowsAsync<SpoSecurityContextExpiredException>(() => ReadAsync(first));
+
+        async Task ReadAsync(SpoSecurityContext actor)
+        {
+            await using var space = Open(env, actor);
+            Assert.Equal(0, await space.Query<RuleEmployee>().CountAsync());
+        }
+    }
+
+    [ConformanceFact]
     public async Task ContextsWithManyRandomRoleSetsKeepTheCacheWithinItsBound()
     {
         using var env = Make(SecurityCase.External, new Clock(), cache: 8);

@@ -17,7 +17,7 @@ namespace Frelis.SPO.Tests.Security;
 
 /// <summary>
 /// Hosting registration (<see cref="SecurityServiceCollectionExtensions.AddSpoSecurity"/>), audit and privacy named operations
-/// (<see cref="SecurityAuditAccess"/>, <see cref="SpoSecurityOperations"/>), and the ASP.NET Core external-identity hand-off
+/// (<see cref="SpoSecurity.CreateAuditAccess"/>, <see cref="SpoSecurityOperations"/>), and the ASP.NET Core external-identity hand-off
 /// (<see cref="SpoAspNetCoreServiceCollectionExtensions.AddSpoAuthentication"/>) (card P1.F14.13, points 2, 3 and 4).
 /// </summary>
 public abstract class AspNetCoreHandOffTests(ProviderFixture fixture) : ConformanceTests(fixture)
@@ -203,7 +203,7 @@ public abstract class AspNetCoreHandOffTests(ProviderFixture fixture) : Conforma
                 var raw = http.Request.Headers["X-Company"].FirstOrDefault();
                 return Guid.TryParse(raw, out var g) ? g : CompanyA;
             });
-        }, extraSecurity: o => o.UseContextItems((context, items) => items.SetItem("handoff.company", context.CurrentCompanyId!.Value)));
+        }, extraSecurity: o => o.ContextItems((context, items) => items.SetItem("handoff.company", context.CurrentCompanyId!.Value)));
 
         var security = sp.GetRequiredService<ISpoSecurity>();
         var factory = sp.GetRequiredService<ISpoObjectSpaceFactory>();
@@ -399,7 +399,7 @@ public abstract class AspNetCoreHandOffTests(ProviderFixture fixture) : Conforma
     public async Task BuiltInContextItemsSeeTheSelectedCompany()
     {
         await using var env = Wrap(BuildBuiltIn(extraSecurity: o =>
-            o.UseContextItems((context, items) => items.SetItem("handoff.company", context.CurrentCompanyId ?? Guid.Empty))));
+            o.ContextItems((context, items) => items.SetItem("handoff.company", context.CurrentCompanyId ?? Guid.Empty))));
         await env.Value.Services.GetRequiredService<ISpoSecurity>().SeedRolesAsync(TenantA);
         var identity = await NewBuiltInUserAsync(env.Value);
 

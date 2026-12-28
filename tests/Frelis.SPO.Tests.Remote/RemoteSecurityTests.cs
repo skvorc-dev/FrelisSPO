@@ -578,7 +578,7 @@ public abstract partial class RemoteSecurityTests(ProviderFixture fixture) : Con
                     context.TryGetItem<Guid>("spo.user_key", out var key) ? key.ToString("D") : null,
                     narrowed is not null && (narrowed.TryGetItem<object>("rs.permissions", out _) || narrowed.TryGetItem<object>("rs.server", out _))));
             }, RsActionJsonContext.Default, "AnyAuth");
-        }, localSecurity: o => o.UseContextItems((context, items) =>
+        }, localSecurity: o => o.ContextItems((context, items) =>
         {
             localCalls++;
             Assert.Equal(CompanyA, context.CurrentCompanyId);

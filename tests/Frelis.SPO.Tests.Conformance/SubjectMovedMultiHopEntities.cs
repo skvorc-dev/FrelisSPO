@@ -1,4 +1,5 @@
 using Frelis.SPO.Abstractions.Entities;
+using Frelis.SPO.Abstractions.Files;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Modules;
 
@@ -25,6 +26,9 @@ public partial class MhShipment : SPOBaseObject
     [SpoField(2), SpoGdpr(Purpose = "mh.shipping", Retention = "P2Y", LegalBasis = SpoLegalBasis.Contract)] public string? DeliveryAddress { get => field; set => SetPropertyValue(nameof(DeliveryAddress), ref field, value); }
     [SpoField(3), SpoGdpr(Purpose = "mh.billing", Retention = "P10Y", LegalBasis = SpoLegalBasis.LegalObligation, Retain = true)] public string? RetainedRef { get => field; set => SetPropertyValue(nameof(RetainedRef), ref field, value); }
     [SpoField(4), SpoGdpr(ExportExclude = true)] public string? HiddenSecret { get => field; set => SetPropertyValue(nameof(HiddenSecret), ref field, value); }
+    [SpoField(5)] public string? TrackingNote { get => field; set => SetPropertyValue(nameof(TrackingNote), ref field, value); }
+    [SpoField(6), SpoAssociation("MhShipment-Label"), SpoGdpr(SubjectVia = nameof(Order))]
+    public partial SpoFile? Label { get; set; }
 }
 
 [SpoEntity("019ab5e2-7c00-7d1e-9f00-000000001904")]
@@ -47,6 +51,8 @@ public partial class MhCycleB : SPOBaseObject
     [SpoField(1), SpoAssociation("MhCycleA-Bs")] public partial MhCycleA? Back { get; set; }
     [SpoField(2), SpoAssociation("MhCustomer-CycleBs")] public partial MhCustomer? Customer { get; set; }
 }
+
+public enum MhFileStore { Database }
 
 public sealed class MhModule : ISpoModule
 {

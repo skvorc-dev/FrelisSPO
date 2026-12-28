@@ -169,6 +169,78 @@ public abstract class SchemaIndexTests(ProviderFixture fixture) : ConformanceTes
     }
 
     [ConformanceFact]
+    public void AModelIndexReportsADifferentKeyCollationWithoutChangingTheDatabase()
+    {
+        const string name = "ux_IxWord_Code";
+        var table = new SchemaTable("IxWord",
+            [new("Id", SpoStorageType.Int32, false), new("Code", SpoStorageType.String, false) { MaxLength = 40 }], ["Id"])
+        {
+            Indexes = [new(name, ["Code"], isUnique: true)],
+        };
+        Create(table);
+        Assert.Empty(Check(table));
+
+        var provider = NewProvider().Name;
+        if (provider == "SQL Server")
+            return; // A SQL Server index key takes the column's collation.
+
+        var (matching, alternate, alternateName) = provider == "SQLite"
+            ? ("BINARY", "NOCASE", "NOCASE")
+            : ("\"C\"", "\"ix_case_fold\"", "ix_case_fold");
+        if (provider == "PostgreSQL")
+            Db.Execute("""
+                CREATE COLLATION "ix_case_fold" (provider = icu, locale = 'und-u-ks-level2', deterministic = false)
+                """);
+
+        Db.Execute($"""CREATE INDEX "ix_IxWord_extra" ON "IxWord" ("Code" COLLATE {alternate})""");
+        Assert.Empty(Check(table));
+
+        Apply(m => m.DropIndex("IxWord", name));
+        Db.Execute($"""CREATE UNIQUE INDEX "{name}" ON "IxWord" ("Code" COLLATE {matching})""");
+        Assert.Empty(Check(table));
+
+        Apply(m => m.DropIndex("IxWord", name));
+        Db.Execute($"""CREATE UNIQUE INDEX "{name}" ON "IxWord" ("Code" COLLATE {alternate})""");
+        var before = Db.SchemaFingerprint();
+        using var connection = OpenConnection();
+        var error = Assert.Throws<SpoSchemaMismatchException>(() => connection.EnsureSchema(new SchemaModel([table]), SpoSchemaMode.CheckOnly));
+        var difference = Assert.Single(error.Differences);
+        Assert.Equal((SpoSchemaMismatchKind.IndexDiffers, "IxWord", name, "Code"), (difference.Kind, difference.Table, difference.Index, difference.Column));
+        Assert.Contains(alternateName, error.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(before, Db.SchemaFingerprint());
+
+        Db.Execute("""INSERT INTO "IxWord" ("Id", "Code") VALUES (1, 'Ada')""");
+        Assert.ThrowsAny<Exception>(() => Db.Execute("""INSERT INTO "IxWord" ("Id", "Code") VALUES (2, 'ada')"""));
+    }
+
+    [ConformanceFact]
+    public void AnIndexCanInheritTheCollationOfAnExternallyManagedColumn()
+    {
+        const string name = "ix_IxExistingWord_Code";
+        var provider = NewProvider().Name;
+        if (provider == "SQL Server")
+            return; // A SQL Server index key takes the column's collation.
+
+        var sqlite = provider == "SQLite";
+        var type = sqlite ? "TEXT COLLATE NOCASE" : "varchar(40)";
+        var alternate = sqlite ? "BINARY" : "\"C\"";
+        var table = new SchemaTable("IxExistingWord",
+            [new("Id", SpoStorageType.Int32, false), new("Code", SpoStorageType.String, false) { MaxLength = 40 }], ["Id"])
+        {
+            Indexes = [new(name, ["Code"])],
+        };
+        Db.Execute($"""CREATE TABLE "IxExistingWord" ("Id" INTEGER NOT NULL PRIMARY KEY, "Code" {type} NOT NULL)""");
+        Db.Execute($"""CREATE INDEX "{name}" ON "IxExistingWord" ("Code")""");
+        Assert.Empty(Check(table));
+
+        Apply(m => m.DropIndex("IxExistingWord", name));
+        Db.Execute($"""CREATE INDEX "{name}" ON "IxExistingWord" ("Code" COLLATE {alternate})""");
+        var difference = Assert.Single(Check(table));
+        Assert.Equal((SpoSchemaMismatchKind.IndexDiffers, "IxExistingWord", name, "Code"),
+            (difference.Kind, difference.Table, difference.Index, difference.Column));
+    }
+
+    [ConformanceFact]
     public void TheConditionDecidesWhichRowsAUniqueIndexCovers()
     {
         var table = Parcel(new SchemaIndex("ux_IxParcel_Depot_Number", ["Depot", "Number"], isUnique: true, Live));

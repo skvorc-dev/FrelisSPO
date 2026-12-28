@@ -1,8 +1,17 @@
 using System.Text;
+using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.Entities;
+using Frelis.SPO.Abstractions.Exceptions;
+using Frelis.SPO.Abstractions.Files;
+using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Abstractions.Providers;
+using Frelis.SPO.Abstractions.Query;
+using Frelis.SPO.Core.Diagnostics;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.ObjectSpace;
+using Frelis.SPO.Core.Query;
+using Frelis.SPO.Core.Sql;
 using Xunit;
 
 namespace Frelis.SPO.Tests.Conformance;
@@ -22,14 +31,22 @@ public abstract class SubjectMovedMultiHopTests(ProviderFixture fixture) : Confo
             ValueTask.FromResult<byte[]?>((byte[])RootKey.Clone());
     }
 
-    private ISpoObjectSpaceFactory BuildFactory(bool subjectRequired = true)
+    private ISpoObjectSpaceFactory BuildFactory(bool subjectRequired = true, ISpoProvider? provider = null, ISpoQueryFilter? filter = null,
+        ISpoTrace? trace = null, bool audit = false)
     {
         var builder = new SpoModelBuilder()
             .AddModule<MhModule>()
-            .UsePersonalData(o => o.SubjectRequired(subjectRequired));
+            .UsePersonalData(o => o.SubjectRequired(subjectRequired))
+            .UseFileStorage<MhFileStore>(files => files.AddDatabase(MhFileStore.Database).Default(MhFileStore.Database));
+        if (audit)
+            builder.UseAudit(SpoAuditLevel.Values);
+        if (filter is not null)
+            builder.UseQueryFilter(filter);
+        if (trace is not null)
+            builder.UseTrace(trace);
         var definition = builder.Define();
 
-        var provider = NewProvider();
+        provider ??= NewProvider();
         var cs = provider.HasConnectionSource ? null : Db.ConnectionString;
         return SpoDataLayers.Create(layers => layers.Default(definition, provider, cs, o =>
         {
@@ -359,7 +376,472 @@ public abstract class SubjectMovedMultiHopTests(ProviderFixture fixture) : Confo
     }
 
     [ConformanceFact]
-    public async Task AlreadyErasedDownstreamValueIsNotOverwrittenOnMiddleMove()
+    public async Task MovingADownstreamValueToAnErasedSubjectRollsBackWithoutCreatingAKey()
+    {
+        using var factory = BuildFactory();
+        Guid sourceId, erasedId, orderId, shipmentId;
+        await using (var seed = factory.CreateSystemObjectSpace("seed"))
+        {
+            var source = seed.CreateObject<MhCustomer>();
+            source.Name = "Original subject";
+            var erased = seed.CreateObject<MhCustomer>();
+            erased.Name = "Erased subject";
+            var order = seed.CreateObject<MhOrder>();
+            order.Customer = source;
+            var shipment = seed.CreateObject<MhShipment>();
+            shipment.Order = order;
+            shipment.DeliveryAddress = "Original address";
+            await seed.CommitChangesAsync();
+            (sourceId, erasedId, orderId, shipmentId) = (source.Id, erased.Id, order.Id, shipment.Id);
+        }
+
+        await using (var erase = factory.CreateSystemObjectSpace("erase"))
+            await erase.PersonalData.EraseSubjectAsync<MhCustomer>(new SpoKeyValue(erasedId), "erasure request");
+        var keyCount = Db.Rows("SELECT key_id FROM \"spo_keys\"").Count;
+
+        await using (var move = factory.CreateSystemObjectSpace("move"))
+        {
+            var order = Assert.IsType<MhOrder>(await move.GetObjectByKeyAsync<MhOrder>(orderId));
+            order.Customer = Assert.IsType<MhCustomer>(await move.GetObjectByKeyAsync<MhCustomer>(erasedId));
+            await Assert.ThrowsAsync<SpoSubjectErasedException>(() => move.CommitChangesAsync());
+        }
+
+        Assert.Equal(keyCount, Db.Rows("SELECT key_id FROM \"spo_keys\"").Count);
+        await using var verify = factory.CreateSystemObjectSpace("verify");
+        var savedOrder = Assert.IsType<MhOrder>(await verify.GetObjectByKeyAsync<MhOrder>(orderId));
+        var savedShipment = Assert.IsType<MhShipment>(await verify.GetObjectByKeyAsync<MhShipment>(shipmentId));
+        Assert.Equal(sourceId, savedOrder.Customer?.Id);
+        Assert.Equal("Original address", savedShipment.DeliveryAddress);
+    }
+
+    [ConformanceFact]
+    public async Task DownstreamReassignmentConflictsWhenAHolderValueChangesAfterItWasRead()
+    {
+        var native = NewProvider();
+        var provider = new CommitRetryTests.MicrosecondWriteFaultProvider(native, static () => { });
+        using var factory = BuildFactory(provider: provider);
+        Guid sourceId, destinationId, orderId, shipmentId;
+        await using (var seed = factory.CreateSystemObjectSpace("seed"))
+        {
+            var source = seed.CreateObject<MhCustomer>();
+            source.Email = "source@example.test";
+            var destination = seed.CreateObject<MhCustomer>();
+            destination.Email = "destination@example.test";
+            var order = seed.CreateObject<MhOrder>();
+            order.Customer = source;
+            var shipment = seed.CreateObject<MhShipment>();
+            shipment.Order = order;
+            shipment.DeliveryAddress = "Original address";
+            await seed.CommitChangesAsync();
+            (sourceId, destinationId, orderId, shipmentId) = (source.Id, destination.Id, order.Id, shipment.Id);
+        }
+
+        var serializesWriters = native.Name == "SQLite";
+        var intervened = false;
+        await using var edit = factory.CreateSystemObjectSpace("holder edit");
+        var editedShipment = Assert.IsType<MhShipment>(await edit.GetObjectByKeyAsync<MhShipment>(shipmentId));
+        Assert.IsType<MhOrder>(await edit.GetObjectByKeyAsync<MhOrder>(orderId));
+        provider.BeforeBulkAsync = async (bulk, transaction, command, ct) =>
+        {
+            if (intervened || command.Sets is not { Count: 1 } sets || sets[0].Column != nameof(MhShipment.DeliveryAddress))
+                return;
+            intervened = true;
+            if (serializesWriters)
+            {
+                // SQLite admits only one writer. Change the value within the running transaction to exercise its stale-write predicate.
+                var change = command with { Sets = [new(sets[0].Column, new BulkConstant(null))] };
+                Assert.Equal(1, await bulk.ExecuteBulkAsync(transaction, change, ct));
+            }
+            else
+            {
+                // Clearing the address changes its stored bytes without sealing another personal value.
+                editedShipment.DeliveryAddress = null;
+                await edit.CommitChangesAsync(ct);
+            }
+        };
+
+        await using (var move = factory.CreateSystemObjectSpace("reassign"))
+        {
+            var order = Assert.IsType<MhOrder>(await move.GetObjectByKeyAsync<MhOrder>(orderId));
+            order.Customer = Assert.IsType<MhCustomer>(await move.GetObjectByKeyAsync<MhCustomer>(destinationId));
+            var conflict = await Assert.ThrowsAsync<SpoConcurrencyException>(() => move.CommitChangesAsync());
+            Assert.Equal(new SpoKeyValue(shipmentId), conflict.Key);
+        }
+
+        Assert.True(intervened);
+        await using var verify = factory.CreateSystemObjectSpace("verify");
+        var savedOrder = Assert.IsType<MhOrder>(await verify.GetObjectByKeyAsync<MhOrder>(orderId));
+        var savedShipment = Assert.IsType<MhShipment>(await verify.GetObjectByKeyAsync<MhShipment>(shipmentId));
+        Assert.Equal(sourceId, savedOrder.Customer?.Id);
+        Assert.Equal(serializesWriters ? "Original address" : null, savedShipment.DeliveryAddress);
+    }
+
+    private sealed class AfterMiddleKeyRead(Action<bool> moved) : ISpoTrace
+    {
+        public bool IsActive { get; set; }
+        internal bool Ran { get; private set; }
+        internal Exception? Failure { get; private set; }
+
+        public void CommandFinish(SpoTraceCommand command)
+        {
+            if (!IsActive || Ran || command.Entity != typeof(MhOrder).FullName)
+                return;
+            var from = command.Sql.IndexOf(" FROM ", StringComparison.OrdinalIgnoreCase);
+            if (from < 0)
+                return;
+            var projection = command.Sql.AsSpan(0, from);
+            if (!projection.Contains(nameof(MhOrder.Customer), StringComparison.OrdinalIgnoreCase))
+                return;
+            Ran = true;
+            try
+            {
+                var holdsLock = command.Sql.Contains("FOR SHARE", StringComparison.OrdinalIgnoreCase)
+                    || command.Sql.Contains("REPEATABLEREAD", StringComparison.OrdinalIgnoreCase);
+                moved(holdsLock);
+            }
+            catch (Exception failure)
+            {
+                Failure = failure;
+            }
+        }
+
+        public void CommandStart(SpoTraceCommand command) { }
+        public void FirstRow(SpoTraceCommand command) { }
+        public void Error(SpoTraceEvent id, SpoTraceCommand? command, Type exception) { }
+        public void Message(SpoTraceEvent id, string message) { }
+    }
+
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task APreviouslyLoadedMiddleRowCannotAttributeANewValueToItsFormerSubject(bool insert)
+    {
+        using var holderFactory = BuildFactory();
+        using var moveFactory = BuildFactory();
+        var (source, destination, order, existing) = await SeedEmptyHolderAsync(holderFactory);
+        await using var writer = holderFactory.CreateSystemObjectSpace("holder write");
+        var oldMiddle = Assert.IsType<MhOrder>(await writer.GetObjectByKeyAsync<MhOrder>(order));
+        Assert.Equal(source, oldMiddle.Customer?.Id);
+        var holder = insert
+            ? writer.CreateObject<MhShipment>()
+            : Assert.IsType<MhShipment>(await writer.GetObjectByKeyAsync<MhShipment>(existing));
+        holder.Order = oldMiddle;
+        holder.DeliveryAddress = "New address";
+
+        await using (var mover = moveFactory.CreateSystemObjectSpace("move subject"))
+        {
+            var middle = Assert.IsType<MhOrder>(await mover.GetObjectByKeyAsync<MhOrder>(order));
+            middle.Customer = Assert.IsType<MhCustomer>(await mover.GetObjectByKeyAsync<MhCustomer>(destination));
+            await mover.CommitChangesAsync();
+        }
+
+        await writer.CommitChangesAsync();
+        await AssertHolderUsesDestinationAsync(moveFactory, source, destination, order, holder.Id);
+    }
+
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AConcurrentMiddleCommitCannotLeaveANewValueWithTheFormerSubject(bool insert)
+    {
+        var provider = NewProvider();
+        var sqlite = provider.Name == "SQLite";
+        using var starting = new ManualResetEventSlim();
+        ISpoProvider moveProvider = provider is IMicrosecondTimestamps
+            ? new CommitRetryTests.MicrosecondWriteFaultProvider(provider, starting.Set)
+            : new CommitRetryTests.WriteFaultProvider(provider, starting.Set);
+        using var moveFactory = BuildFactory(provider: moveProvider);
+        var (source, destination, order, existing) = await SeedEmptyHolderAsync(moveFactory);
+        await using var mover = moveFactory.CreateSystemObjectSpace("move subject");
+        var middle = Assert.IsType<MhOrder>(await mover.GetObjectByKeyAsync<MhOrder>(order));
+        middle.Customer = Assert.IsType<MhCustomer>(await mover.GetObjectByKeyAsync<MhCustomer>(destination));
+        starting.Reset();
+        Task? moved = null;
+        var trace = new AfterMiddleKeyRead(holdsLock =>
+        {
+            if (sqlite || holdsLock)
+            {
+                moved = Task.Run(() => mover.CommitChanges());
+                if (!starting.Wait(TimeSpan.FromSeconds(30)))
+                    throw new TimeoutException("The moving connection did not reach its transaction.");
+            }
+            else
+            {
+                mover.CommitChanges();
+                moved = Task.CompletedTask;
+            }
+        });
+        using var holderFactory = BuildFactory(trace: trace);
+        await using var writer = holderFactory.CreateSystemObjectSpace("holder write");
+        var holder = insert
+            ? writer.CreateObject<MhShipment>()
+            : Assert.IsType<MhShipment>(await writer.GetObjectByKeyAsync<MhShipment>(existing));
+        if (insert)
+            writer.SetReference(holder, shipment => shipment.Order, order);
+        holder.DeliveryAddress = "New address";
+        trace.IsActive = true;
+
+        try
+        {
+            await writer.CommitChangesAsync();
+        }
+        finally
+        {
+            if (moved is not null)
+                await moved.WaitAsync(TimeSpan.FromSeconds(30));
+        }
+
+        Assert.True(trace.Ran);
+        Assert.Null(trace.Failure);
+        Assert.NotNull(moved);
+        await AssertHolderUsesDestinationAsync(moveFactory, source, destination, order, holder.Id);
+    }
+
+    [ConformanceFact]
+    public async Task PersistsAFileForTheCurrentSubjectThroughAnAlreadyLoadedMiddleRow()
+    {
+        using var holderFactory = BuildFactory();
+        using var moveFactory = BuildFactory();
+        var (source, destination, order, existing) = await SeedEmptyHolderAsync(holderFactory);
+        await using var writer = holderFactory.CreateSystemObjectSpace("attach label");
+        var holder = Assert.IsType<MhShipment>(await writer.GetObjectByKeyAsync<MhShipment>(existing));
+        Assert.Equal(source, holder.Order?.Customer?.Id);
+
+        await using (var mover = moveFactory.CreateSystemObjectSpace("move subject"))
+        {
+            var middle = Assert.IsType<MhOrder>(await mover.GetObjectByKeyAsync<MhOrder>(order));
+            middle.Customer = Assert.IsType<MhCustomer>(await mover.GetObjectByKeyAsync<MhCustomer>(destination));
+            await mover.CommitChangesAsync();
+        }
+
+        using var bytes = new MemoryStream(Encoding.UTF8.GetBytes("New label"));
+        holder.Label = await SpoFile.FromStreamAsync(writer, bytes, "label.txt");
+        await writer.CommitChangesAsync();
+        await using (var erase = moveFactory.CreateSystemObjectSpace("erase former subject"))
+        {
+            var former = Assert.IsType<MhCustomer>(await erase.GetObjectByKeyAsync<MhCustomer>(source));
+            await erase.PersonalData.DestroySubjectKeyAsync(former, "fixture erasure");
+        }
+        await using var verify = moveFactory.CreateSystemObjectSpace("read label");
+        var saved = Assert.IsType<MhShipment>(await verify.GetObjectByKeyAsync<MhShipment>(existing));
+        var file = Assert.IsType<SpoFile>(saved.Label);
+        Assert.Equal("label.txt", file.FileName);
+        await using var content = await file.OpenReadAsync();
+        using var reader = new StreamReader(content);
+        Assert.Equal("New label", await reader.ReadToEndAsync());
+    }
+
+    [ConformanceFact]
+    public async Task OnlySealingValuesReadsTheSharedMiddleRowOnce()
+    {
+        var trace = new RecordingTrace();
+        using var factory = BuildFactory(trace: trace);
+        var (_, _, order, existing) = await SeedEmptyHolderAsync(factory);
+        await using var writer = factory.CreateSystemObjectSpace("write two shipments");
+        var holder = Assert.IsType<MhShipment>(await writer.GetObjectByKeyAsync<MhShipment>(existing));
+        var middle = Assert.IsType<MhOrder>(await writer.GetObjectByKeyAsync<MhOrder>(order));
+        holder.TrackingNote = "Carrier booked";
+        trace.Clear();
+
+        await writer.CommitChangesAsync();
+
+        Assert.Empty(MiddleReads());
+        var another = writer.CreateObject<MhShipment>();
+        another.Order = middle;
+        another.DeliveryAddress = "Other address";
+        holder.DeliveryAddress = "Current address";
+        trace.Clear();
+
+        await writer.CommitChangesAsync();
+
+        Assert.Single(MiddleReads());
+
+        IEnumerable<TraceEntry> MiddleReads() => trace.Entries.Where(entry => entry.Id == SpoTraceEvent.CommandFinish
+            && entry.Command is { Entity: { } entity, Sql: { } sql } && entity == typeof(MhOrder).FullName
+            && sql.StartsWith("SELECT ", StringComparison.OrdinalIgnoreCase)
+            && sql.Contains(nameof(MhOrder.Customer), StringComparison.OrdinalIgnoreCase));
+    }
+
+    [ConformanceFact]
+    public async Task ConcurrentMovesWithNewHoldersReportTheNormalOrderVersionConflict()
+    {
+        using var firstFactory = BuildFactory();
+        using var secondFactory = BuildFactory();
+        var (_, destination, order, _) = await SeedEmptyHolderAsync(firstFactory);
+        await using var first = firstFactory.CreateSystemObjectSpace("first move and shipment");
+        await using var second = secondFactory.CreateSystemObjectSpace("second move and shipment");
+        var firstOrder = Assert.IsType<MhOrder>(await first.GetObjectByKeyAsync<MhOrder>(order));
+        var secondOrder = Assert.IsType<MhOrder>(await second.GetObjectByKeyAsync<MhOrder>(order));
+        firstOrder.Customer = Assert.IsType<MhCustomer>(await first.GetObjectByKeyAsync<MhCustomer>(destination));
+        secondOrder.Customer = Assert.IsType<MhCustomer>(await second.GetObjectByKeyAsync<MhCustomer>(destination));
+        var firstShipment = first.CreateObject<MhShipment>();
+        firstShipment.Order = firstOrder;
+        firstShipment.DeliveryAddress = "First address";
+        var secondShipment = second.CreateObject<MhShipment>();
+        secondShipment.Order = secondOrder;
+        secondShipment.DeliveryAddress = "Second address";
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var firstSave = Save(first);
+        var secondSave = Save(second);
+
+        ready.SetResult();
+        var results = await Task.WhenAll(firstSave, secondSave).WaitAsync(TimeSpan.FromSeconds(30));
+
+        Assert.Single(results, failure => failure is null);
+        var conflict = Assert.IsType<SpoConcurrencyException>(Assert.Single(results, failure => failure is not null));
+        Assert.Equal(new SpoKeyValue(order), conflict.Key);
+        await using var read = firstFactory.CreateSystemObjectSpace("verify winning commit");
+        var saved = (await read.Query<MhShipment>().ToListAsync()).Where(item => item.DeliveryAddress is not null);
+        Assert.Equal(results[0] is null ? firstShipment.Id : secondShipment.Id, Assert.Single(saved).Id);
+
+        async Task<Exception?> Save(ISpoObjectSpace space)
+        {
+            await ready.Task;
+            return await Record.ExceptionAsync(() => space.CommitChangesAsync());
+        }
+    }
+
+    [ConformanceTheory]
+    [InlineData("clear")]
+    [InlineData("soft delete")]
+    [InlineData("purge")]
+    [InlineData("purge after another space moved the order")]
+    public async Task AuditedClearsAndDeletesKeepTheOldValueWithItsStoredSubject(string operation)
+    {
+        using var holderFactory = BuildFactory(audit: true);
+        using var moveFactory = BuildFactory(audit: true);
+        var (source, destination, order, existing) = await SeedEmptyHolderAsync(holderFactory);
+        await using (var seed = holderFactory.CreateSystemObjectSpace("set address"))
+        {
+            var shipment = Assert.IsType<MhShipment>(await seed.GetObjectByKeyAsync<MhShipment>(existing));
+            shipment.DeliveryAddress = "Old address";
+            await seed.CommitChangesAsync();
+        }
+        await using var writer = holderFactory.CreateSystemObjectSpace("save address history");
+        var holder = Assert.IsType<MhShipment>(await writer.GetObjectByKeyAsync<MhShipment>(existing));
+        Assert.Equal(source, holder.Order?.Customer?.Id);
+        var movedElsewhere = operation == "purge after another space moved the order";
+        if (movedElsewhere)
+        {
+            await using var mover = moveFactory.CreateSystemObjectSpace("move the order");
+            var middle = Assert.IsType<MhOrder>(await mover.GetObjectByKeyAsync<MhOrder>(order));
+            middle.Customer = Assert.IsType<MhCustomer>(await mover.GetObjectByKeyAsync<MhCustomer>(destination));
+            await mover.CommitChangesAsync();
+        }
+
+        SpoAuditKind kind;
+        if (operation is "clear" or "soft delete")
+        {
+            holder.DeliveryAddress = null;
+            if (operation == "soft delete")
+                writer.Delete(holder);
+            kind = operation == "clear" ? SpoAuditKind.Update : SpoAuditKind.Delete;
+            writer.AuditReason = "clear historic address";
+        }
+        else
+        {
+            writer.Delete(holder);
+            writer.Purge(holder);
+            kind = SpoAuditKind.Purge;
+        }
+        await writer.CommitChangesAsync();
+        if (movedElsewhere)
+        {
+            await using var erase = moveFactory.CreateSystemObjectSpace("erase former subject");
+            var former = Assert.IsType<MhCustomer>(await erase.GetObjectByKeyAsync<MhCustomer>(source));
+            await erase.PersonalData.DestroySubjectKeyAsync(former, "fixture erasure");
+        }
+
+        await using var audit = moveFactory.CreateSystemObjectSpace("read address history");
+        var entries = await audit.Audit.Query().ByEntity<MhShipment>().ByEntityKey(existing.ToString("D")).ByKind(kind).ToListAsync();
+        var entry = Assert.Single(entries, item => item.Values.Any(value => value.FieldName == nameof(MhShipment.DeliveryAddress)
+            && value.OldValue is not null));
+        var history = Assert.Single(await audit.Audit.DecryptAsync([entry]));
+        var value = Assert.Single(history.Values, item => item.FieldName == nameof(MhShipment.DeliveryAddress));
+        Assert.Equal("Old address", value.OldValue);
+        Assert.Null(value.NewValue);
+        Assert.False(value.IsErased);
+    }
+
+    private static async Task<(Guid Source, Guid Destination, Guid Order, Guid Holder)> SeedEmptyHolderAsync(ISpoObjectSpaceFactory factory)
+    {
+        await using var seed = factory.CreateSystemObjectSpace("seed");
+        var source = seed.CreateObject<MhCustomer>();
+        source.Email = "original@example.test";
+        var destination = seed.CreateObject<MhCustomer>();
+        destination.Email = "new@example.test";
+        var order = seed.CreateObject<MhOrder>();
+        order.Customer = source;
+        var empty = seed.CreateObject<MhShipment>();
+        empty.Order = order;
+        await seed.CommitChangesAsync();
+        return (source.Id, destination.Id, order.Id, empty.Id);
+    }
+
+    private static async Task AssertHolderUsesDestinationAsync(ISpoObjectSpaceFactory factory, Guid source, Guid destination, Guid order, Guid holder)
+    {
+        await using (var erase = factory.CreateSystemObjectSpace("erase former subject"))
+        {
+            var moved = Assert.IsType<MhOrder>(await erase.GetObjectByKeyAsync<MhOrder>(order));
+            Assert.Equal(destination, moved.Customer?.Id);
+            var original = Assert.IsType<MhCustomer>(await erase.GetObjectByKeyAsync<MhCustomer>(source));
+            await erase.PersonalData.DestroySubjectKeyAsync(original, "fixture erasure");
+        }
+        await using var verify = factory.CreateSystemObjectSpace("verify holder");
+        var found = Assert.IsType<MhShipment>(await verify.GetObjectByKeyAsync<MhShipment>(holder));
+        Assert.Equal("New address", found.DeliveryAddress);
+        Assert.False(verify.IsErased(found, nameof(MhShipment.DeliveryAddress)));
+    }
+
+    private sealed class HidesOrders : ISpoQueryFilter
+    {
+        public SpoFilter? FilterFor(EntityMetadata type, SpoOperation operation, ISpoExecutionContext context) =>
+            operation == SpoOperation.Read && type.Id == MhOrder.SpoMetadata.Id
+                ? SpoFilter.FromLambda<MhOrder>(order => order.Id == Guid.Empty)
+                : null;
+    }
+
+    [ConformanceFact]
+    public async Task AnExistingHiddenMiddleRowPreservesTheSubjectOfAChangedValue()
+    {
+        using var factory = BuildFactory(subjectRequired: false, filter: new HidesOrders());
+        Guid subjectId, orderId, shipmentId, unassignedId;
+        await using (var seed = factory.CreateSystemObjectSpace("seed"))
+        {
+            var subject = seed.CreateObject<MhCustomer>();
+            subject.Email = "subject@example.test";
+            var order = seed.CreateObject<MhOrder>();
+            order.Customer = subject;
+            var shipment = seed.CreateObject<MhShipment>();
+            shipment.Order = order;
+            var unassigned = seed.CreateObject<MhShipment>();
+            unassigned.Order = seed.CreateObject<MhOrder>();
+            await seed.CommitChangesAsync();
+            (subjectId, orderId, shipmentId, unassignedId) = (subject.Id, order.Id, shipment.Id, unassigned.Id);
+        }
+
+        await using (var edit = factory.CreateObjectSpace())
+        {
+            Assert.Null(await edit.GetObjectByKeyAsync<MhOrder>(orderId));
+            var shipment = Assert.IsType<MhShipment>(await edit.GetObjectByKeyAsync<MhShipment>(shipmentId));
+            var unassigned = Assert.IsType<MhShipment>(await edit.GetObjectByKeyAsync<MhShipment>(unassignedId));
+            shipment.DeliveryAddress = "Address for this subject";
+            unassigned.DeliveryAddress = "Address without a subject";
+            await edit.CommitChangesAsync();
+            Assert.Null(await edit.GetObjectByKeyAsync<MhOrder>(orderId));
+        }
+
+        await using var verify = factory.CreateSystemObjectSpace("verify");
+        var export = await verify.PersonalData.ExportSubjectAsync<MhCustomer>(new SpoKeyValue(subjectId));
+        var json = await ExportJsonAsync(export);
+        Assert.Contains("Address for this subject", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("Address without a subject", json, StringComparison.Ordinal);
+    }
+
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AlreadyErasedDownstreamValueIsNotOverwrittenOnMiddleMove(bool erasedDestination)
     {
         using var factory = BuildFactory();
         Guid aliceId, bobId, orderId, shipmentId;
@@ -394,7 +876,13 @@ public abstract class SubjectMovedMultiHopTests(ProviderFixture fixture) : Confo
             await destroyAlice.PersonalData.DestroySubjectKeyAsync(alice!, "erase-alice");
         }
 
-        // Move Order.Customer = Bob after Alice's key is already destroyed.
+        if (erasedDestination)
+        {
+            await using var erase = factory.CreateSystemObjectSpace("erase destination");
+            await erase.PersonalData.EraseSubjectAsync<MhCustomer>(new SpoKeyValue(bobId), "erasure request");
+        }
+        var keyCount = Db.Rows("SELECT key_id FROM \"spo_keys\"").Count;
+
         await using (var moveSpace = factory.CreateSystemObjectSpace("move-after-erase"))
         {
             var order = await moveSpace.GetObjectByKeyAsync<MhOrder>(orderId);
@@ -407,7 +895,10 @@ public abstract class SubjectMovedMultiHopTests(ProviderFixture fixture) : Confo
         {
             var shipment = await verifySpace.GetObjectByKeyAsync<MhShipment>(shipmentId);
             Assert.True(verifySpace.IsErased(shipment!, nameof(MhShipment.DeliveryAddress)));
+            var order = Assert.IsType<MhOrder>(await verifySpace.GetObjectByKeyAsync<MhOrder>(orderId));
+            Assert.Equal(bobId, order.Customer?.Id);
         }
+        Assert.Equal(keyCount, Db.Rows("SELECT key_id FROM \"spo_keys\"").Count);
     }
 
     [ConformanceFact]
