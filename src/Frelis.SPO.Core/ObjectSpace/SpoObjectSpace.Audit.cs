@@ -160,6 +160,55 @@ internal sealed partial class SpoObjectSpace
         return (null, null);
     }
 
+    // Use the same values the audit writer will record. Clearing a value or physically removing the row can still write its old value.
+    private IEnumerable<(Tracked Holder, ProtectedColumn Column, bool Original)> AuditedSubjectPaths()
+    {
+        var writes = PendingSnapshot().Where(static row => !row.IsNew && !row.SkipsDatabase && !row.Forgotten
+            && (row.PendingDelete || row.PendingRestore || row.Entity.SpoHasChanges)).ToArray();
+        var middleMoved = model.HasProtectedFields && model.SubjectPaths.HasDownstream && writes.Any(MovesMiddleReference);
+        foreach (var holder in added.Concat(writes))
+        {
+            if (holder.SkipsDatabase || holder.Forgotten || model.ResolveAuditLevel(holder.Info.Metadata) < SpoAuditLevel.Values)
+                continue;
+            var slots = holder.Info.Slots(holder.Entity);
+            foreach (var column in holder.Info.Protected)
+            {
+                if (column.Protection is not { IsPersonalData: true, Retain: false } || column.SubjectPath is not { Count: > 1 }
+                    || AuditResolution.ResolveTreatment(column.Property) != SpoAuditTreatment.Personal
+                    || !ReadAuditValues(holder, column.Property, slots[column.Column], holder.IsNew, RowGoes(holder), out var oldValue, out var newValue))
+                    continue;
+                var moved = !holder.IsNew && (middleMoved || SubjectMoved(holder, column));
+                if (moved && oldValue is not null)
+                    yield return (holder, column, true);
+                if (!moved || newValue is not null)
+                    yield return (holder, column, false);
+            }
+        }
+    }
+
+    private static bool ReadAuditValues(Tracked tracked, PropertyMetadata property, int slot, bool isCreate, bool isFullOld,
+        out object? oldValue, out object? newValue)
+    {
+        var entity = tracked.Entity;
+        oldValue = newValue = null;
+        if (isCreate)
+        {
+            newValue = property.GetValue!(entity);
+            return !AuditValueFormatter.IsDefaultValue(newValue, property);
+        }
+        if (isFullOld)
+        {
+            oldValue = slot >= 0 && entity.SpoIsChanged(slot)
+                ? UnwrapOldValue(entity.SpoOldValue(slot)) : property.GetValue!(entity);
+            return true;
+        }
+        if (slot < 0 || !entity.SpoIsChanged(slot))
+            return false;
+        oldValue = UnwrapOldValue(entity.SpoOldValue(slot));
+        newValue = property.GetValue!(entity);
+        return true;
+    }
+
     private async ValueTask<IReadOnlyList<AuditValueRecord>?> BuildAuditValuesAsync(
         bool async,
         ISpoTransaction transaction,
@@ -188,31 +237,8 @@ internal sealed partial class SpoObjectSpace
             if (IsAuditSkippedSystemColumn(info, c))
                 continue;
 
-            var slot = slots[c];
-            object? oldVal;
-            object? newVal;
-
-            if (isCreate)
-            {
-                newVal = property.GetValue(entity);
-                if (AuditValueFormatter.IsDefaultValue(newVal, property))
-                    continue;
-                oldVal = null;
-            }
-            else if (isFullOld)
-            {
-                oldVal = slot >= 0 && entity.SpoIsChanged(slot)
-                    ? UnwrapOldValue(entity.SpoOldValue(slot))
-                    : property.GetValue(entity);
-                newVal = null;
-            }
-            else
-            {
-                if (slot < 0 || !entity.SpoIsChanged(slot))
-                    continue;
-                oldVal = UnwrapOldValue(entity.SpoOldValue(slot));
-                newVal = property.GetValue(entity);
-            }
+            if (!ReadAuditValues(tracked, property, slots[c], isCreate, isFullOld, out var oldVal, out var newVal))
+                continue;
 
             var treatment = c == info.ProtectedFileNameColumn && NeedsSealedFileName(entity, out _)
                 ? SpoAuditTreatment.Exclude

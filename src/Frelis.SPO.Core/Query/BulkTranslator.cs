@@ -135,10 +135,10 @@ internal static class BulkTranslator
             var (table, name) = info.StoredName(index);
             throw new SpoNotNullViolationException(table: table, columns: [name], entity: info.Metadata.ClrName);
         }
-        // A DateTimeOffset is assigned as a commit writes it, not as a condition compares it: the provider keeps the offset or refuses it.
+        // Assignments use the commit's date and time rules. The provider keeps the offset or refuses it, and DateTime must already be UTC.
         var stored = column.StorageType == SpoStorageType.DateTimeOffset
             ? info.ToStored(index, raw)
-            : QueryTranslator.ComparisonValue(column, isEnum: false, info.ToStored(index, raw));
+            : QueryTranslator.CheckedColumnValue(column, isEnum: false, info.ToStored(index, raw));
         if (stored is string value && Data.UnicodeText.HasLoneSurrogate(value))
         {
             var (table, name) = info.StoredName(index);

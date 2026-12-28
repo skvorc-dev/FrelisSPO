@@ -1,5 +1,6 @@
 using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Core.Audit;
 
 namespace Frelis.SPO.Security;
 
@@ -11,13 +12,13 @@ namespace Frelis.SPO.Security;
 /// A system execution context is always allowed. Any non-system context that was not sealed by <see cref="ISpoSecurity"/>,
 /// or any unknown <see cref="SpoAuditPermission"/> value, fails closed and returns <see langword="false"/>. Experimental (D-64).
 /// </remarks>
-public sealed class SecurityAuditAccess : ISpoAuditAccess
+internal sealed class SecurityAuditAccess : ISpoAuditAccess, ISpoSynchronousAuditAccess
 {
     private readonly ISpoSecurity security;
 
     /// <summary>Creates the audit access adapter backed by <paramref name="security"/>.</summary>
     /// <param name="security">The security service that evaluates named operations.</param>
-    public SecurityAuditAccess(ISpoSecurity security)
+    internal SecurityAuditAccess(ISpoSecurity security)
     {
         ArgumentNullException.ThrowIfNull(security);
         this.security = security;
@@ -35,6 +36,15 @@ public sealed class SecurityAuditAccess : ISpoAuditAccess
         if (operation is null)
             return Task.FromResult(false);
         return security.HasPermissionAsync(sealedContext, operation, cancellationToken);
+    }
+
+    bool ISpoSynchronousAuditAccess.IsAllowed(ISpoExecutionContext context, SpoAuditPermission permission, CancellationToken cancellationToken)
+    {
+        if (security is not SecurityService service)
+            return IsAllowedAsync(context, permission, cancellationToken).GetAwaiter().GetResult();
+        ArgumentNullException.ThrowIfNull(context);
+        return context.IsSystem || (context is SpoSecurityContext sealedContext && OperationOf(permission) is { } operation
+            && service.HasPermission(sealedContext, operation, cancellationToken));
     }
 
     private static string? OperationOf(SpoAuditPermission permission) => permission switch

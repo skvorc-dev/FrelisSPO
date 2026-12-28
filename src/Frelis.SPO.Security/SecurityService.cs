@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using System.Security.Cryptography;
 using Frelis.SPO.Abstractions.Entities;
+using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Core.Diagnostics;
@@ -23,7 +24,7 @@ internal sealed class SecurityService(SecurityRealm realm, bool tenantMode, bool
     // The "by" columns hold the user as text of at most this many characters (D-88).
     private const int MaxUserIdLength = 250;
 
-    private SpoModel? evaluationModel;
+    private readonly Lazy<SpoModel>? evaluationModel = definition is { } modelDefinition ? new(() => modelDefinition.BindRemote()) : null;
 
     /// <inheritdoc />
     public SpoSecurityContext CreateContext(SpoExternalIdentity identity) => CreateContext(identity, null);
@@ -64,20 +65,29 @@ internal sealed class SecurityService(SecurityRealm realm, bool tenantMode, bool
         if (userKey == Guid.Empty || securityStamp == Guid.Empty)
             throw SpoSecurityException.ContextDenied();
         var scope = tenant is { } t ? SpoTenantScope.ForTenant(t) : default;
-        Guid[] allowed;
+        FrozenSet<Guid> allowed;
         // factory is not null: SpoSecurity.Create refuses a built-in model without one.
         await using (var space = factory!.CreateSystemObjectSpace("security context", scope))
         {
-            var user = await space.Query<SpoUser>().FirstOrDefaultAsync(u => u.Id == userKey, cancellationToken).ConfigureAwait(false);
+            var user = await SecurityRuntime.ReadLiveUserAsync(space, userKey, async: true, cancellationToken).ConfigureAwait(false);
             // Unknown, inactive and stale all end in one answer, and the stamp is compared in fixed time.
             // A temporary password lock is not asked here: anyone who knows the name can cause it, so it blocks new password sign-ins only.
-            if (user is null || !user.IsActive || user.IsLocked == true || !StampMatches(user.SecurityStamp, securityStamp))
+            if (user is null || !user.Active || user.Locked == true || !StampMatches(user.Stamp, securityStamp))
                 throw SpoSecurityException.ContextDenied();
-            allowed = [.. await space.Query<SpoUserCompany>().Where(c => c.User.Id == userKey).Select(c => c.Company).ToListAsync(cancellationToken).ConfigureAwait(false)];
+            allowed = await ReadAllowedCompaniesAsync(space, userKey, cancellationToken).ConfigureAwait(false);
         }
-        var handle = new SecurityContextHandle(realm, userKey.ToString("D"), userKey, securityStamp, tenant, CheckCompanies(allowed, fromStore: true), FrozenSet<string>.Empty);
+        var handle = new SecurityContextHandle(realm, userKey.ToString("D"), userKey, securityStamp, tenant, allowed, FrozenSet<string>.Empty);
         var context = new SpoSecurityContext(handle, null, FrozenSet<Guid>.Empty);
         return AddLocalItems(context.WithInitialCompanies(companyId, activeCompanyIds));
+    }
+
+    private async ValueTask<FrozenSet<Guid>> ReadAllowedCompaniesAsync(ISpoObjectSpace space, Guid user, CancellationToken cancellationToken)
+    {
+        if (!companyMode)
+            return FrozenSet<Guid>.Empty;
+        var companies = await space.Query<SpoUserCompany>().Where(c => c.User.Id == user).Select(c => c.Company)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return CheckCompanies(companies, fromStore: true);
     }
 
     private SpoSecurityContext AddLocalItems(SpoSecurityContext context)
@@ -127,11 +137,8 @@ internal sealed class SecurityService(SecurityRealm realm, bool tenantMode, bool
         CancellationToken cancellationToken = default) =>
         CreateSignIn().CompleteSecondFactorAsync(CheckTenant(tenantId), pending, code, SignInService.FactorMethod.Recovery, cancellationToken);
 
-    public Task<IReadOnlyList<string>> RegenerateRecoveryCodesAsync(SpoSecurityContext context, CancellationToken cancellationToken = default) =>
+    public Task<SpoRecoveryCodesResult> RegenerateRecoveryCodesAsync(SpoSecurityContext context, CancellationToken cancellationToken = default) =>
         CreateSignIn().RegenerateRecoveryAsync(context, cancellationToken);
-
-    public Task<SpoRecoveryCodesResult> RegenerateRecoveryCodesWithContextAsync(SpoSecurityContext context, CancellationToken cancellationToken = default) =>
-        CreateSignIn().RegenerateRecoveryWithContextAsync(context, cancellationToken);
 
     public Task<SpoPasskeyRequest> BeginPasskeyRegistrationAsync(SpoSecurityContext context, CancellationToken cancellationToken = default) =>
         CreateSignIn().BeginPasskeyRegistrationAsync(context, cancellationToken);
@@ -174,7 +181,7 @@ internal sealed class SecurityService(SecurityRealm realm, bool tenantMode, bool
         var tenant = CheckTenant(tenantId);
         var scope = tenant is { } t ? SpoTenantScope.ForTenant(t) : default;
         RuleData data;
-        using (var space = factory.CreateSystemObjectSpace("security rules", scope))
+        await using (var space = factory.CreateSystemObjectSpace("security rules", scope))
             data = await RuleData.LoadAsync(space, cancellationToken).ConfigureAwait(false);
         var problems = new RuleChecker(model).Problems(data);
         foreach (var problem in problems)
@@ -183,7 +190,13 @@ internal sealed class SecurityService(SecurityRealm realm, bool tenantMode, bool
     }
 
     /// <inheritdoc />
-    public async Task<bool> HasPermissionAsync(SpoSecurityContext context, string operation, CancellationToken cancellationToken = default)
+    public Task<bool> HasPermissionAsync(SpoSecurityContext context, string operation, CancellationToken cancellationToken = default) =>
+        HasPermissionCoreAsync(context, operation, async: true, cancellationToken).AsTask();
+
+    internal bool HasPermission(SpoSecurityContext context, string operation, CancellationToken cancellationToken) =>
+        HasPermissionCoreAsync(context, operation, async: false, cancellationToken).GetAwaiter().GetResult();
+
+    private async ValueTask<bool> HasPermissionCoreAsync(SpoSecurityContext context, string operation, bool async, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(operation);
@@ -194,7 +207,7 @@ internal sealed class SecurityService(SecurityRealm realm, bool tenantMode, bool
         if (runtime is null)
             throw SpoSecurityException.SeedNeedsFactory();
         // From the compiled set (card P1.F14.5); a built-in user whose stamp or active flag changed is refused as an ObjectSpace's first call is.
-        var knowledge = await runtime.KnowAsync(context, true, cancellationToken).ConfigureAwait(false);
+        var knowledge = await runtime.KnowAsync(context, async, cancellationToken).ConfigureAwait(false);
         return knowledge.For(context.CurrentCompanyId)?.HasOperation(operation) ?? false;
     }
 
@@ -214,7 +227,7 @@ internal sealed class SecurityService(SecurityRealm realm, bool tenantMode, bool
             return false;
         var knowledge = await runtime.KnowAsync(context, true, cancellationToken).ConfigureAwait(false);
         var company = companyMode ? context.CurrentCompanyId : null;
-        return knowledge.For(company)?.Allows(entityId, operation) ?? false;
+        return knowledge.For(company) is { } set && Allows(set, entityId, operation);
     }
 
     /// <inheritdoc />
@@ -235,7 +248,7 @@ internal sealed class SecurityService(SecurityRealm realm, bool tenantMode, bool
         var ownerSpace = obj.SpoOwner as SpoObjectSpace;
         if ((operation & SpoOperations.Restore) != 0 && ownerSpace?.RestoreWritesOtherFields(obj) == true)
             operation |= SpoOperations.Write;
-        var spoModel = ownerSpace?.Model ?? (evaluationModel ??= definition?.BindRemote());
+        var spoModel = ownerSpace?.Model ?? evaluationModel?.Value;
         if (spoModel?.FindEntity(entityType) is not { } info)
             return false;
 
@@ -248,15 +261,18 @@ internal sealed class SecurityService(SecurityRealm realm, bool tenantMode, bool
         }
 
         var knowledge = await runtime.KnowAsync(context, true, cancellationToken).ConfigureAwait(false);
-        if (knowledge.For(company) is not { } set || !set.Allows(entityId, operation))
+        if (knowledge.For(company) is not { } set || !Allows(set, entityId, operation))
             return false;
         if (set.Administrative)
             return true;
 
+        if ((operation & SpoOperations.Read) != 0 && !MatchesRead(set, entityId, obj, context, company, info, spoModel))
+            return false;
+
         var isNew = ownerSpace is null || ownerSpace.IsNewObject(obj);
         foreach (var single in SingleOperations)
         {
-            if ((operation & single) != single)
+            if (single == SpoOperations.Read || (operation & single) != single)
                 continue;
             var filter = set.FilterFor(entityId, single);
             if (SpoFilter.False.Equals(filter))
@@ -307,6 +323,42 @@ internal sealed class SecurityService(SecurityRealm realm, bool tenantMode, bool
         return true;
     }
 
+    private bool Allows(EffectivePermissions set, Guid entityId, SpoOperations operation)
+    {
+        if ((operation & SpoOperations.Read) == 0 || model.ViewOf(entityId) is not null)
+            return set.Allows(entityId, operation);
+
+        var other = operation & ~SpoOperations.Read;
+        if (other != SpoOperations.None && !set.Allows(entityId, other))
+            return false;
+        foreach (var ancestor in model.AncestorsOrSelf(entityId))
+            if (model.MetadataOf(ancestor) is not { } type || !SecurityQueryFilter.AllowsRead(type, set, AllowsManagementRead(type)))
+                return false;
+        return true;
+    }
+
+    private bool MatchesRead(EffectivePermissions set, Guid entityId, SPOLiteObject obj, SpoSecurityContext context, Guid? company,
+        EntityInfo info, SpoModel spoModel)
+    {
+        foreach (var ancestor in model.AncestorsOrSelf(entityId))
+        {
+            var filter = model.MetadataOf(ancestor) is { } type
+                ? SecurityQueryFilter.ReadFilter(type, set, AllowsManagementRead(type))
+                : set.FilterFor(ancestor, SpoOperations.Read);
+            if (SpoFilter.False.Equals(filter))
+                return false;
+            if (filter is null)
+                continue;
+            if (FilterEvaluator.CollectionOf(filter) is { } collection)
+                throw SpoQueryNotSupportedException.ForOperator(collection);
+            if (!FilterEvaluator.Create(filter, info, spoModel.FindEntity).Matches(obj, context, company: company))
+                return false;
+        }
+        return true;
+    }
+
+    private bool AllowsManagementRead(EntityMetadata type) => !companyMode || !type.CompanyOwned;
+
     private static bool MatchesNew(SpoObjectSpace? ownerSpace, FilterEvaluator evaluator, SpoFilter filter, SPOLiteObject obj, ISpoExecutionContext context,
         bool insert, Guid? company) =>
         ownerSpace is not null
@@ -320,7 +372,7 @@ internal sealed class SecurityService(SecurityRealm realm, bool tenantMode, bool
         var scope = context.TenantId is { } tenant ? SpoTenantScope.ForTenant(tenant) : default;
         RuleData data;
         // factory is not null: ResolveRolesAsync refused a service without one.
-        using (var space = factory!.CreateSystemObjectSpace("security rules", scope))
+        await using (var space = factory!.CreateSystemObjectSpace("security rules", scope))
             data = await RuleData.LoadAsync(space, cancellationToken).ConfigureAwait(false);
         return RuleSet.Create(data, model, held);
     }
@@ -495,20 +547,19 @@ internal sealed class SecurityService(SecurityRealm realm, bool tenantMode, bool
 
         var scope = tenant is { } t ? SpoTenantScope.ForTenant(t) : default;
         Guid stamp;
-        List<Guid> storedCompanies;
+        FrozenSet<Guid> storeAllowed;
         await using (var space = factory.CreateSystemObjectSpace("security remote", scope))
         {
-            var user = await space.Query<SpoUser>().FirstOrDefaultAsync(u => u.Id == userKey, cancellationToken).ConfigureAwait(false);
-            if (user is null || !user.IsActive || user.IsLocked == true)
+            var user = await SecurityRuntime.ReadLiveUserAsync(space, userKey, async: true, cancellationToken).ConfigureAwait(false);
+            if (user is null || !user.Active || user.Locked == true)
                 return default;
             // Fail closed: a token issued before a stamp rotation is no longer a session (same check as CreateContextAsync).
-            if (!StampMatches(user.SecurityStamp, securityStamp.Value))
+            if (!StampMatches(user.Stamp, securityStamp.Value))
                 return default;
-            stamp = user.SecurityStamp;
-            storedCompanies = await space.Query<SpoUserCompany>().Where(c => c.User.Id == userKey).Select(c => c.Company).ToListAsync(cancellationToken).ConfigureAwait(false);
+            stamp = user.Stamp;
+            storeAllowed = await ReadAllowedCompaniesAsync(space, userKey, cancellationToken).ConfigureAwait(false);
         }
 
-        var storeAllowed = CheckCompanies(storedCompanies, fromStore: true);
         FrozenSet<Guid> effectiveAllowed;
         if (!companyMode)
         {

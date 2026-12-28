@@ -38,11 +38,13 @@ internal sealed partial class SecurityRuntime
 
     private sealed record Observed(long Value, long ReadAt);
 
-    private sealed record UserObserved(Guid Stamp, bool Active, long ReadAt);
+    private sealed record UserObserved(Guid Stamp, bool Active, long ReadAt, long Version);
 
     private readonly ConcurrentDictionary<Guid, Observed> tenants = new();
-    private readonly ConcurrentDictionary<(Guid Tenant, Guid User), UserObserved> users = new();
-    private readonly ConcurrentDictionary<Guid, bool> seeded = new();
+    private readonly TenantClockCache<(Guid Tenant, Guid User), UserObserved> users;
+    private readonly ConcurrentDictionary<Guid, Lazy<Task>> seeded = new();
+    private readonly Lock observationGate = new();
+    private long observationEpoch;
     private readonly ConditionalWeakTable<ISpoObjectSpace, SpaceKnowledge> spaces = new();
 
     internal SecurityRuntime(SecurityRealm realm, ISpoObjectSpaceFactory factory, RuleModel model, ISpoTrace? trace, TimeProvider time, bool tenantMode, bool companyMode)
@@ -55,6 +57,7 @@ internal sealed partial class SecurityRuntime
         TenantMode = tenantMode;
         CompanyMode = companyMode;
         Cache = new PermissionCache(realm.CacheSize);
+        users = new(realm.CacheSize, static key => key.Tenant);
     }
 
     internal SecurityRealm Realm { get; }
@@ -107,10 +110,12 @@ internal sealed partial class SecurityRuntime
     internal void Changed(Guid? tenantId, IReadOnlyList<EntityMetadata> types)
     {
         var tenant = tenantId ?? Guid.Empty;
-        tenants.TryRemove(tenant, out _);
-        foreach (var user in users.Keys)
-            if (user.Tenant == tenant)
-                users.TryRemove(user, out _);
+        lock (observationGate)
+        {
+            Interlocked.Increment(ref observationEpoch);
+            tenants.TryRemove(tenant, out _);
+            users.EvictTenant(tenant);
+        }
         Cache.EvictTenant(tenant);
     }
 
@@ -130,10 +135,11 @@ internal sealed partial class SecurityRuntime
         var tenantKey = tenant ?? Guid.Empty;
         // The roles defined in code are seeded into a tenant once per process, at its first use; an up-to-date tenant costs two reads (card P1.F14.3 (c)).
         // A synchronous call cannot await the seeding: it works with what the tenant has, and the application seeds at onboarding.
-        if (async && !seeded.ContainsKey(tenantKey))
+        if (async)
         {
-            await new RoleSeeder(Realm, Factory, Model).SeedAsync(tenant, cancellationToken).ConfigureAwait(false);
-            seeded[tenantKey] = true;
+            cancellationToken.ThrowIfCancellationRequested();
+            var seed = seeded.GetOrAdd(tenantKey, static (key, runtime) => new(() => runtime.SeedTenantAsync(key)), this);
+            await seed.Value.WaitAsync(cancellationToken).ConfigureAwait(false);
         }
 
         ISpoObjectSpace? reader = null;
@@ -144,14 +150,17 @@ internal sealed partial class SecurityRuntime
             var user = builtIn ? context.UserKey!.Value : Guid.Empty;
             UserObserved? userSeen = null;
             if (builtIn)
-                users.TryGetValue((tenantKey, user), out userSeen);
-            if (observed is null || !Fresh(observed.ReadAt) || (builtIn && (userSeen is null || !Fresh(userSeen.ReadAt))))
+                users.TryGet((tenantKey, user), out userSeen);
+            if (observed is null || !Fresh(observed.ReadAt)
+                || (builtIn && (userSeen is null || userSeen.Version != observed.Value || !Fresh(userSeen.ReadAt))))
             {
+                var epoch = Interlocked.Read(ref observationEpoch);
                 reader = OpenSystem(tenant);
                 Interlocked.Increment(ref versionReads);
-                observed = await ReadVersionAsync(reader, tenantKey, async, cancellationToken).ConfigureAwait(false);
+                var version = await ReadCounterAsync(reader, tenantKey, async, cancellationToken).ConfigureAwait(false);
+                observed = Observe(tenantKey, version, epoch);
                 if (builtIn)
-                    userSeen = await ReadUserAsync(reader, tenantKey, user, async, cancellationToken).ConfigureAwait(false);
+                    userSeen = await ReadUserAsync(reader, tenantKey, user, async, cancellationToken, version, epoch).ConfigureAwait(false);
             }
             if (builtIn)
                 CheckNotExpired(context, userSeen);
@@ -172,7 +181,13 @@ internal sealed partial class SecurityRuntime
         }
         finally
         {
-            reader?.Dispose();
+            if (async)
+            {
+                if (reader is not null)
+                    await reader.DisposeAsync().ConfigureAwait(false);
+            }
+            else
+                reader?.Dispose();
         }
     }
 
@@ -190,10 +205,19 @@ internal sealed partial class SecurityRuntime
     // The role names that apply to a company, for the key of an external identity.
     private static IEnumerable<string> RolesFor(SpoSecurityContext context, Guid? company) => context.Handle.ExternalRolesFor(company);
 
-    private async ValueTask<Observed> ReadVersionAsync(ISpoObjectSpace reader, Guid tenantKey, bool async, CancellationToken cancellationToken)
+    private async Task SeedTenantAsync(Guid tenantKey)
     {
-        var counter = await ReadCounterAsync(reader, tenantKey, async, cancellationToken).ConfigureAwait(false);
-        return Observe(tenantKey, counter);
+        // Some providers complete their async calls inline. Yield so callers can cancel their own wait even on those providers.
+        await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+        try
+        {
+            await new RoleSeeder(Realm, Factory, Model).SeedAsync(tenantKey == Guid.Empty ? null : tenantKey, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch
+        {
+            seeded.TryRemove(tenantKey, out _);
+            throw;
+        }
     }
 
     // The stored counter of the tenant's version row (the tenant column is unique: one row at most); 0 while the tenant has none.
@@ -204,29 +228,44 @@ internal sealed partial class SecurityRuntime
         return counters.Count == 0 ? 0 : counters[0];
     }
 
-    // Remembers a version read now, so the next refresh of this instance trusts it for the interval.
-    private Observed Observe(Guid tenantKey, long counter)
+    // A read already in flight when an invalidation happens can finish, but cannot publish its observation.
+    private Observed Observe(Guid tenantKey, long counter, long epoch)
     {
         var seen = new Observed(counter, Now());
-        // Versions only grow: a slow reader never takes back what a faster one saw.
-        return tenants.AddOrUpdate(tenantKey, seen, (_, old) => old.Value > seen.Value ? old with { ReadAt = seen.ReadAt } : seen);
+        lock (observationGate)
+        {
+            if (epoch == observationEpoch && (!tenants.TryGetValue(tenantKey, out var old) || old.Value <= counter))
+                tenants[tenantKey] = seen;
+        }
+        return seen;
     }
 
-    private sealed record UserRow(Guid Stamp, bool Active, bool? Locked);
+    internal sealed record UserRow(Guid Stamp, bool Active, bool? Locked);
 
-    private async ValueTask<UserObserved?> ReadUserAsync(ISpoObjectSpace reader, Guid tenantKey, Guid user, bool async, CancellationToken cancellationToken, bool remember = true)
+    internal static async ValueTask<UserRow?> ReadLiveUserAsync(ISpoObjectSpace space, Guid user, bool async, CancellationToken cancellationToken)
     {
-        var rows = await RuleData.ListAsync(reader.Query<SpoUser>().Where(u => u.Id == user).Select(u => new UserRow(u.SecurityStamp, u.IsActive, u.IsLocked)), async, cancellationToken)
-            .ConfigureAwait(false);
-        if (rows.Count == 0)
-        {
-            if (remember)
-                users.TryRemove((tenantKey, user), out _);
-            return null;
-        }
-        var seen = new UserObserved(rows[0].Stamp, rows[0].Active && rows[0].Locked != true, Now());
+        var query = space.Query<SpoUser>().Where(u => u.Id == user).Select(u => new UserRow(u.SecurityStamp, u.IsActive, u.IsLocked));
+        return async ? await query.FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false) : query.FirstOrDefault();
+    }
+
+    private async ValueTask<UserObserved?> ReadUserAsync(ISpoObjectSpace reader, Guid tenantKey, Guid user, bool async,
+        CancellationToken cancellationToken, long version, long epoch, bool remember = true)
+    {
+        var row = await ReadLiveUserAsync(reader, user, async, cancellationToken).ConfigureAwait(false);
+        var seen = row is null ? null : new UserObserved(row.Stamp, row.Active && row.Locked != true, Now(), version);
         if (remember)
-            users[(tenantKey, user)] = seen;
+        {
+            lock (observationGate)
+            {
+                if (epoch == observationEpoch && tenants.TryGetValue(tenantKey, out var observed) && observed.Value == version)
+                {
+                    if (seen is null)
+                        users.Remove((tenantKey, user));
+                    else
+                        users.Add((tenantKey, user), seen, replace: true);
+                }
+            }
+        }
         return seen;
     }
 

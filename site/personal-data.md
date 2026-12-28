@@ -1,7 +1,7 @@
 # Personal-data and privacy fields
 
 <!-- spo-feature: personal_data_fields -->
-Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.9`.
+Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.10`.
 
 > **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
 
@@ -31,8 +31,24 @@ public partial class Invoice : SPOBaseObject
 - **`[SpoGdpr]`** marks personal data. Its person is the object itself when its class is a data subject; otherwise the only path of at most three references that ends at a data-subject class. With several paths, `SubjectVia = "Customer"` names the first reference. A path that cannot be found is an error at build time (`SPO0118`, `SPO0119`) or, across assemblies, at activation (`SPO1312`).
 - **`Retain = true`** keeps the value readable after the person is erased, for data the law requires on documents (a name on an invoice). It is encrypted under the tenant's retention key instead of the person's.
 - **`[SpoPrivacy]`** marks confidential data that belongs to no person. It is encrypted under the tenant's privacy key and is not touched by erasing a person.
-- **`SubjectRequired`** is a model setting, on by default: `UsePersonalData(o => o.SubjectRequired(false))`. With it on, saving a `[SpoGdpr]` value of an object that has no person is `SPO1335` before any statement. With it off, such a value is encrypted under the **unattributed key** of the tenant: nobody's erasure destroys it.
+- **`SubjectRequired`** is a model setting, on by default: `UsePersonalData(o => o.SubjectRequired(false))`. With it on, saving a `[SpoGdpr]` value of an object that has no person is refused with `SPO1335`. With it off, a genuinely empty path uses the tenant's **unattributed key**, which no person's erasure destroys.
 - Supported types: `string`, `int`, `long`, `decimal`, `double`, `bool`, `Guid`, `DateOnly`, `DateTime`, `DateTimeOffset`, enums and `byte[]`, nullable or not. Not on `Id`, a reference, a key property, a sequential number, a class of an inheritance hierarchy (`SPO1336`) or an unsupported type (generator errors `SPO0108` to `SPO0119`).
+
+A row hidden by a read filter can still carry the stored reference to the subject. The save resolves ownership within its
+own tenant and company scope. If it cannot resolve a non-null reference to an intermediate row within that scope, it fails
+with `SPO1335`. When a save encrypts a personal field or file along a multi-hop path, it uses the current reference of
+each stored intermediate row and holds it stable until that transaction ends. The same save shares the read of an
+intermediate row across fields and files. This also applies when the audit trail records an old value after a clear or delete.
+Saves of unrelated fields do not read or lock intermediate rows. If an update seals a value or file without checking a row
+version, it checks that the holder's first reference still has the key it used. A concurrent change to that reference causes
+`SPO1017`. A save that changes the reference itself seals for the new subject.
+
+Changing a reference along the path also moves downstream personal values and files to their new subject. The move locks the
+stored intermediate rows on the destination path before writing and uses the same resolved subject as the audit trail and any
+value edited in the same save. A move of such values to an
+erased subject fails with `SPO1481` and rolls back the reference change. A conflicting edit to a downstream value during the
+move raises `SPO1017` and also rolls back the move. Already erased downstream values and files stay erased and require no
+new key.
 
 ### Describing a field
 

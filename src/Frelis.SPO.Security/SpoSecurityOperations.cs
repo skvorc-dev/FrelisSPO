@@ -5,7 +5,7 @@ namespace Frelis.SPO.Security;
 /// </summary>
 /// <remarks>
 /// Applications grant these to roles via <see cref="SpoRoleBuilder.AllowOperation"/> or <see cref="SpoOperationGrant"/> and check
-/// them via <see cref="ISpoSecurity.HasPermissionAsync"/> (or <see cref="SecurityAuditAccess"/> for the audit permissions).
+/// them via <see cref="ISpoSecurity.HasPermissionAsync"/> (or <see cref="SpoSecurity.CreateAuditAccess"/> for the audit permissions).
 /// Experimental (D-64).
 /// </remarks>
 public static class SpoSecurityOperations

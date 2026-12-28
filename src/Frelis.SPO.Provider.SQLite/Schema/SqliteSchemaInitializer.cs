@@ -290,16 +290,31 @@ internal static class SqliteSchemaInitializer
         foreach (var (name, unique, sql) in found)
         {
             var columns = new List<string>();
-            using var command = connection.CreateCommand();
-            command.Transaction = transaction;
-            command.CommandText = dialect.DescribeIndexColumns(marker);
-            command.Parameters.AddWithValue(marker, name);
-            using var reader = command.ExecuteReader();
-            while (reader.Read())
-                columns.Add(reader.GetString(0));
+            var collations = new List<string?>();
+            using (var command = connection.CreateCommand())
+            {
+                command.Transaction = transaction;
+                command.CommandText = dialect.DescribeIndexColumns(marker);
+                command.Parameters.AddWithValue(marker, name);
+                using var reader = command.ExecuteReader();
+                while (reader.Read())
+                {
+                    columns.Add(reader.IsDBNull(0) ? string.Empty : reader.GetString(0));
+                    collations.Add(reader.IsDBNull(1) ? null : reader.GetString(1));
+                }
+            }
+            List<IndexKeyCollationDifference>? mismatches = null;
+            for (var key = 0; key < columns.Count; key++)
+            {
+                var column = columns[key];
+                if (column.Length != 0 && collations[key] is { } actual
+                    && Text.SqliteCollationVersions.ColumnCollation(connection, table, column) is { } expected
+                    && !string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase))
+                    (mismatches ??= []).Add(new(column, expected, actual));
+            }
             // The column list ends at the first ")" that is followed by WHERE; an identifier holds neither character.
             var where = sql.IndexOf(") WHERE ", StringComparison.OrdinalIgnoreCase);
-            indexes.Add(new ActualIndex(name, columns, unique, where < 0 ? null : sql[(where + 8)..]));
+            indexes.Add(new ActualIndex(name, columns, unique, where < 0 ? null : sql[(where + 8)..]) { CollationDifferences = mismatches ?? [] });
         }
         return indexes;
     }

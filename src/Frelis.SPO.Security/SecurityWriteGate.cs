@@ -95,7 +95,8 @@ internal sealed class SecurityWriteGate(SecurityRealm realm) : ISpoSpaceWriteGat
         return rotated ? SpoGateResult.Allow : SpoGateResult.Deny(SpoSecurityException.SecurityDataDenied);
     }
 
-    private SpoGateResult CheckCredentialWrite(SpoChangeEntry change, ISpoExecutionContext context, ISpoObjectSpace space, SpoUser user)
+    private async ValueTask<SpoGateResult> CheckCredentialWriteAsync(SpoChangeEntry change, ISpoExecutionContext context,
+        ISpoObjectSpace space, SpoUser user, bool async, CancellationToken cancellationToken)
     {
         if (change.Operation is not (SpoWriteOperation.Insert or SpoWriteOperation.Update)
             || !(change.IsChanged(nameof(SpoUser.PasswordHash)) || change.IsChanged(nameof(SpoUser.MustChangePassword))))
@@ -116,7 +117,7 @@ internal sealed class SecurityWriteGate(SecurityRealm realm) : ISpoSpaceWriteGat
         if (!SecurityVersions.HasRotatedStamp(space, user) && context.IsSystem
             && (!writesHash || (user.PasswordHash is not null && realm.PasswordLoginMode != SpoPasswordLogin.Disabled
                 && (realm.PasswordLoginMode != SpoPasswordLogin.DisabledWhenExternalLinked
-                    || !PrimaryFactors.HasExternalAsync(space, user, async: false, default).GetAwaiter().GetResult()))))
+                    || !await PrimaryFactors.HasExternalAsync(space, user, async, cancellationToken).ConfigureAwait(false)))))
             SecurityVersions.TouchUser(space, user);
         if (!SecurityVersions.HasRotatedStamp(space, user))
             return SpoGateResult.Deny(SpoSecurityException.PasswordHashInvalid);
@@ -126,14 +127,23 @@ internal sealed class SecurityWriteGate(SecurityRealm realm) : ISpoSpaceWriteGat
     }
 
     /// <inheritdoc />
-    public SpoGateResult Check(SpoChangeEntry change, ISpoExecutionContext context, ISpoObjectSpace space, Guid? companyId, Guid? originalCompanyId)
+    public SpoGateResult Check(SpoChangeEntry change, ISpoExecutionContext context, ISpoObjectSpace space, Guid? companyId, Guid? originalCompanyId) =>
+        CheckCoreAsync(change, context, space, companyId, originalCompanyId, async: false, default).GetAwaiter().GetResult();
+
+    /// <inheritdoc />
+    public ValueTask<SpoGateResult> CheckAsync(SpoChangeEntry change, ISpoExecutionContext context, ISpoObjectSpace space, Guid? companyId,
+        Guid? originalCompanyId, CancellationToken cancellationToken) =>
+        CheckCoreAsync(change, context, space, companyId, originalCompanyId, async: true, cancellationToken);
+
+    private async ValueTask<SpoGateResult> CheckCoreAsync(SpoChangeEntry change, ISpoExecutionContext context, ISpoObjectSpace space,
+        Guid? companyId, Guid? originalCompanyId, bool async, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(change);
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(space);
         if (change.Object is SpoUser user)
         {
-            var validation = CheckCredentialWrite(change, context, space, user);
+            var validation = await CheckCredentialWriteAsync(change, context, space, user, async, cancellationToken).ConfigureAwait(false);
             if (validation.IsAllowed)
                 validation = CheckAccountLockWrite(change, context, space, user);
             if (validation.IsAllowed && SecurityVersions.HasRotatedStamp(space, user))
@@ -220,7 +230,7 @@ internal sealed class SecurityWriteGate(SecurityRealm realm) : ISpoSpaceWriteGat
         }
 
         // 3. Protected fields on changed properties (Insert, Update, Restore, soft Delete).
-        if (change.Operation != SpoWriteOperation.Purge && (change.Operation != SpoWriteOperation.Delete || HasSoftDelete(change.Type)))
+        if (change.Operation != SpoWriteOperation.Purge && (change.Operation != SpoWriteOperation.Delete || HasSoftDelete(space, change.Type)))
         {
             var fieldSet = newSet ?? origSet;
             var fieldCompany = newSet is not null ? targetCompany : origCompany;
@@ -267,13 +277,8 @@ internal sealed class SecurityWriteGate(SecurityRealm realm) : ISpoSpaceWriteGat
         return local.EvaluateFilterAsWritten(filter, entity, insert, company);
     }
 
-    private static bool HasSoftDelete(EntityMetadata type)
-    {
-        foreach (var prop in type.Properties)
-            if (prop.Number == 900_000_007 || string.Equals(prop.ClrName, "IsDeleted", StringComparison.Ordinal))
-                return true;
-        return false;
-    }
+    private static bool HasSoftDelete(ISpoObjectSpace space, EntityMetadata type) =>
+        space is not SpoObjectSpace local || local.Model.FindEntity(type.Id.Value)?.HasSoftDelete != false;
 
     // A changed member of a complex value is named "Property.Member"; the property is what is granted.
     private static PropertyMetadata? FindProperty(EntityMetadata type, string clrName)

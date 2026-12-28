@@ -19,6 +19,7 @@ public static class SpoMiddleTierModelBuilderExtensions
     /// <para>An existing database gets the table from the model's migrations (<c>Migrate</c>); <c>CreateOrCheck</c> creates it only in an empty
     /// database, and reports it as missing otherwise, as for any other system table.</para>
     /// </remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="builder"/> is null.</exception>
     public static SpoModelBuilder UseMiddleTierRequestLog(this SpoModelBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);

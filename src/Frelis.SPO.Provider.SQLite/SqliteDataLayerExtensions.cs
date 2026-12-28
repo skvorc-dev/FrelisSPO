@@ -10,6 +10,8 @@ public static class SqliteDataLayerExtensions
     /// <param name="connectionString">The connection string; <c>Data Source=:memory:</c> is one database for the whole factory.</param>
     /// <param name="configure">Sets the provider's options, for example the connection hook; or null.</param>
     /// <returns><paramref name="options"/>, for chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="options"/> or <paramref name="connectionString"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="connectionString"/> is empty or whitespace.</exception>
     /// <remarks>
     /// The provider is made when the factory of ObjectSpaces is created, and the layer owns it. A layer chooses one provider: a second
     /// choice is an <see cref="ArgumentException"/> at <see cref="SpoDataLayers.Create"/>.

@@ -645,7 +645,9 @@ public abstract class SecurityQueryFilterTests(ProviderFixture fixture) : Confor
         }
         using var manager = Open(env, managerContext);
         var before = Version(env);
-        Assert.Contains("Qf.Reader", manager.Query<SpoRole>().ToList().Select(r => r.Name));
+        var readerRole = manager.Query<SpoRole>().Single(r => r.Name == "Qf.Reader");
+        Assert.True(await env.Security.CanAsync(managerContext, SpoOperations.Read, typeof(SpoRole)));
+        Assert.True(await env.Security.CanAsync(managerContext, SpoOperations.Read, readerRole));
         var role = manager.CreateObject<SpoRole>();
         role.Name = "Qf.Data";
         var rule = manager.CreateObject<SpoAccessRule>();

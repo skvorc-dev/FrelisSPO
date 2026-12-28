@@ -41,7 +41,6 @@ await using var database = new SqliteConnection(readSettings.ToString());
 await database.OpenAsync();
 var catalog = await new SpoSqliteCatalogReader().ReadAsync(database);
 
-Directory.CreateDirectory(destination);
 var registry = Path.Combine(destination, "spo-ids.json");
 var source = SpoScaffolder.Generate(catalog, new SpoEntityScaffoldOptions
 {
@@ -50,6 +49,7 @@ var source = SpoScaffolder.Generate(catalog, new SpoEntityScaffoldOptions
     IncludeInverseCollections = true,
     ExistingRegistryJson = File.Exists(registry) ? await File.ReadAllTextAsync(registry) : null,
 });
+Directory.CreateDirectory(destination);
 foreach (var (name, text) in source.Files)
     await File.WriteAllTextAsync(Path.Combine(destination, name), text);
 await File.WriteAllTextAsync(registry, source.RegistryJson);

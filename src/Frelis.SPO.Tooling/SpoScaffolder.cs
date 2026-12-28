@@ -6,6 +6,15 @@ namespace Frelis.SPO.Tooling;
 public static class SpoScaffolder
 {
     /// <summary>Generates source, an identifier registry and a report without writing any files.</summary>
+    /// <param name="catalog">The catalog returned by a provider's <see cref="ISpoCatalogReader"/>.</param>
+    /// <param name="options">Naming and mapping rules. Null uses the defaults in <see cref="SpoEntityScaffoldOptions"/>.</param>
+    /// <returns>Generated C# source, the updated identifier registry and a report of schema elements requiring review.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="catalog"/> or the system-column options are null.</exception>
+    /// <exception cref="ArgumentException">The naming options or existing identifier registry are invalid.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The unmapped-column behavior is undefined.</exception>
+    /// <exception cref="InvalidOperationException">Existing registry bindings are ambiguous or inconsistent.</exception>
+    /// <exception cref="Frelis.SPO.Core.Model.SpoModelException">A column has conflicting mappings, or the registry has
+    /// duplicate active field records (<c>SPO1142</c>).</exception>
     public static SpoEntityScaffoldResult Generate(SpoCatalogModel catalog, SpoEntityScaffoldOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(catalog);

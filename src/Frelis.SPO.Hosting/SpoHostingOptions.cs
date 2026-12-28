@@ -26,7 +26,7 @@ public sealed class SpoHostingOptions
 
     /// <summary>
     /// The connection string given to the provider chosen by <see cref="Database"/>. Configuration key <c>ConnectionString</c>, or
-    /// <c>ConnectionStringName</c> resolved from the configuration's <c>ConnectionStrings</c>. It never appears in a FrankenSPO message.
+    /// <c>ConnectionStringName</c> resolved from the configuration's <c>ConnectionStrings</c>. Frelis SPO omits it from diagnostics.
     /// </summary>
     public string? ConnectionString { get; set; }
 
@@ -80,8 +80,10 @@ public sealed class SpoHostingOptions
     public SpoAvailabilityOptions Availability => DataLayer.Availability;
 
     /// <summary>Sets the keys that sign the layer's <c>ToPageAfter</c> cursors; the first signs, every one verifies. Configuration key <c>Cursor:Keys</c>, a list of base64 keys.</summary>
-    /// <param name="keys">One to 8 secrets of 32 to 1 024 bytes each; see <see cref="SpoDataLayerOptions.UseCursorKeys"/>.</param>
+    /// <param name="keys">One to eight distinct secrets of 32 to 1,024 bytes each. The method copies the keys.</param>
     /// <returns>These options, for chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="keys"/> is null.</exception>
+    /// <exception cref="ArgumentException">The key count, size or uniqueness requirement was violated.</exception>
     public SpoHostingOptions UseCursorKeys(IEnumerable<ReadOnlyMemory<byte>> keys)
     {
         DataLayer.UseCursorKeys(keys);
@@ -91,8 +93,11 @@ public sealed class SpoHostingOptions
     /// <summary>Sets where the layer gets the root keys of its tenants, which protect fields marked <c>[SpoGdpr]</c> or <c>[SpoPrivacy]</c> (D-93). Configuration section <c>Keys</c> (<c>Provider</c>: <c>Configuration</c> or <c>Database</c>; <c>Root</c>, <c>Tenants</c>, <c>ServerKey</c>); the same as <see cref="SpoDataLayerOptions.UseTenantKeys"/>.</summary>
     /// <param name="provider">The provider; see <see cref="SpoTenantKeys"/>.</param>
     /// <param name="cacheTime">How long an unwrapped key stays in memory; null takes 5 minutes.</param>
-    /// <param name="checkInterval">How often at most a cache hit compares the tenant's key version in the database; null takes 10 seconds.</param>
+    /// <param name="checkInterval">How often a cache hit may check the tenant's key version in the database. Null uses 10 seconds. Zero checks at every use.</param>
     /// <returns>These options, for chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="provider"/> is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="cacheTime"/> is outside one second to one day,
+    /// or <paramref name="checkInterval"/> is outside zero to one day.</exception>
     public SpoHostingOptions UseTenantKeys(ISpoTenantKeyProvider provider, TimeSpan? cacheTime = null, TimeSpan? checkInterval = null)
     {
         DataLayer.UseTenantKeys(provider, cacheTime, checkInterval);
@@ -102,7 +107,12 @@ public sealed class SpoHostingOptions
     /// <summary>Supplies the execution context of the layer's scoped ObjectSpace from the scope's services (card P1.F9.3b).</summary>
     /// <param name="context">Called once per scope, when the scope first resolves the ObjectSpace; returns the context, or null for the empty one.</param>
     /// <returns>These options, for chaining.</returns>
-    /// <remarks>The user, and later the tenant, of a request come from here. Calling it again replaces the earlier function.</remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="context"/> is null.</exception>
+    /// <remarks>
+    /// The context supplies the user, tenant and company scope for the request. An execution context supplied by the
+    /// ASP.NET Core authentication or middle-tier server middleware takes precedence. Calling this method again
+    /// replaces the earlier function.
+    /// </remarks>
     public SpoHostingOptions UseScopeContext(Func<IServiceProvider, ISpoExecutionContext?> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -113,10 +123,13 @@ public sealed class SpoHostingOptions
     /// <summary>Supplies the token that cancels the calls of the layer's scoped ObjectSpace, such as the aborted token of a web request (card P1.F9.3b).</summary>
     /// <param name="cancellation">Called once per scope, when the scope first resolves the ObjectSpace; returns the token.</param>
     /// <returns>These options, for chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="cancellation"/> is null.</exception>
     /// <remarks>
     /// In ASP.NET Core, after <c>services.AddHttpContextAccessor()</c>:
     /// <c>o.UseScopeCancellation(sp =&gt; sp.GetRequiredService&lt;IHttpContextAccessor&gt;().HttpContext?.RequestAborted ?? default)</c>.
-    /// The token cancels calls, not the ObjectSpace (see <see cref="SpoObjectSpaceOptions.RequestAborted"/>). Calling it again replaces the earlier function.
+    /// The token cancels in-progress calls (see <see cref="SpoObjectSpaceOptions.RequestAborted"/>). When the ASP.NET Core
+    /// authentication or middle-tier server middleware supplies the request token, that token takes precedence.
+    /// Calling this method again replaces the earlier function.
     /// </remarks>
     public SpoHostingOptions UseScopeCancellation(Func<IServiceProvider, CancellationToken> cancellation)
     {
@@ -131,6 +144,7 @@ public sealed class SpoHostingOptions
     /// </summary>
     /// <param name="resolver">Creates the resolver from the container's root services, once, when the factory is built.</param>
     /// <returns>These options, for chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="resolver"/> is null.</exception>
     /// <remarks>
     /// The scoped ObjectSpace is created with the context of <see cref="UseScopeContext"/>, so the resolver sees the request's tenant.
     /// The layer names no database itself: <see cref="Database"/>, <see cref="ConnectionString"/> or a provider chosen on

@@ -55,13 +55,14 @@ public sealed partial class SqliteProvider : ISpoProvider, Frelis.SPO.Core.Data.
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Frelis.SPO.Core.Text.TextCollation> collations = new(StringComparer.Ordinal);
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<SqliteConnection, object> prepared = new();
 
-    /// <summary>Creates a provider with no connection hook.</summary>
+    /// <summary>Creates a provider with the default <see cref="SqliteProviderOptions"/>.</summary>
     public SqliteProvider()
     {
     }
 
-    /// <summary>Creates a provider whose options set the connection hook (D-57).</summary>
-    /// <param name="configure">Calls <see cref="SqliteProviderOptions.OnConnectionOpened"/> to register the hook.</param>
+    /// <summary>Creates a provider with application-supplied settings.</summary>
+    /// <param name="configure">Sets the pooling, timeout, durability and connection hook options.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="configure"/> is null.</exception>
     public SqliteProvider(Action<SqliteProviderOptions> configure)
     {
         ArgumentNullException.ThrowIfNull(configure);

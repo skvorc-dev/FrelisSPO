@@ -20,7 +20,7 @@ public sealed class SpoSecurityOptions
     private readonly List<CodeProtectedField> protectedFields = [];
     private Type? userType;
 
-    internal Action<SpoSecurityContext, SpoSecurityContextItems>? ContextItems { get; private set; }
+    internal Action<SpoSecurityContext, SpoSecurityContextItems>? ContextItemsCallback { get; private set; }
 
     /// <summary>Sets the host callback that supplies application items when a local context is issued.</summary>
     /// <param name="configure">A synchronous callback invoked once after the identity and initial company selection are validated.</param>
@@ -29,10 +29,10 @@ public sealed class SpoSecurityOptions
     /// Experimental. The callback sees the validated scope and adds immutable items with <see cref="SpoSecurityContextItems.SetItem{T}"/>.
     /// A middle-tier request uses its own context item hook. Narrowing a context drops its application items.
     /// </remarks>
-    public SpoSecurityOptions UseContextItems(Action<SpoSecurityContext, SpoSecurityContextItems> configure)
+    public SpoSecurityOptions ContextItems(Action<SpoSecurityContext, SpoSecurityContextItems> configure)
     {
         ArgumentNullException.ThrowIfNull(configure);
-        ContextItems = configure;
+        ContextItemsCallback = configure;
         return this;
     }
 
@@ -146,10 +146,10 @@ public sealed class SpoSecurityOptions
         return this;
     }
 
-    /// <summary>Sets the most compiled permission sets one instance keeps, one per tenant, user, company and version (default 4 096, card P1.F14.5).</summary>
+    /// <summary>Sets the separate bounds for compiled permission sets and built-in user observations (default 4,096 each, card P1.F14.5).</summary>
     /// <param name="entries">At least 1.</param>
     /// <returns>These options, to chain.</returns>
-    /// <remarks>The cache is bounded whatever the contexts: the oldest sets go first. Experimental (D-64).</remarks>
+    /// <remarks>Each cache gives recently used entries a second chance during eviction. Experimental (D-64).</remarks>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="entries"/> is below 1.</exception>
     public SpoSecurityOptions PermissionCacheSize(int entries)
     {

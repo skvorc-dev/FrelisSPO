@@ -160,26 +160,24 @@ internal sealed partial class SignInService
             if (current is null)
                 return new Outcome(SpoSignInStatus.Failed);
             var activePolicy = await users.ReadPolicyAsync(space, true, cancellationToken).ConfigureAwait(false);
-            // Expiry is judged when the challenge is changed, not at the start of the unit: the policy read above can take a while.
+            var factors = await PasswordChangeFactorsAsync(space, user, current, cancellationToken).ConfigureAwait(false);
+            // An enrolled factor now needs verification. Enrollment alone still follows password replacement.
+            if (factors.SecondFactorRequired)
+                return new Outcome(SpoSignInStatus.Failed);
+
+            // The checks can take a while. Judge expiry at the time the challenge is changed.
             var mutation = Now();
             if (!activePolicy.CheckPolicy(newPassword))
             {
                 await ChallengeStore.RejectAsync(space, current, mutation, cancellationToken).ConfigureAwait(false);
                 return new Outcome(SpoSignInStatus.Failed);
             }
-            var verifiedExternal = current.VerifiedExternal == true;
-            var previouslySatisfied = current.SecondFactorSatisfied == true;
-            var factors = await secondFactors.DecideAsync(space, user, verifiedExternal, previouslySatisfied, cancellationToken).ConfigureAwait(false);
-            // The decision can take a while too: the challenge is judged against the time it is consumed.
-            mutation = Now();
             if (!await ChallengeStore.UseAsync(space, current, mutation, cancellationToken).ConfigureAwait(false))
                 return new Outcome(SpoSignInStatus.Failed);
-            if (!factors.SecondFactorRequired)
-            {
-                PrimaryFactors.Prepare(user, encoded, false);
-                SecurityVersions.TouchUser(space, user);
-            }
-            return await ContinueAsync(space, user, state, factors, verifiedExternal, previouslySatisfied, mutation, cancellationToken).ConfigureAwait(false);
+            PrimaryFactors.Prepare(user, encoded, false);
+            SecurityVersions.TouchUser(space, user);
+            return await ContinueAsync(space, user, state, factors, current.VerifiedExternal == true, current.SecondFactorSatisfied == true,
+                mutation, cancellationToken).ConfigureAwait(false);
         }, cancellationToken: cancellationToken).ConfigureAwait(false);
 
         return await ToResultAsync(space, tenant, outcome, cancellationToken).ConfigureAwait(false);
@@ -522,13 +520,19 @@ internal sealed partial class SignInService
             var user = await LockUserAsync(space, pending.UserId, cancellationToken).ConfigureAwait(false);
             if (!Usable(user, pending.Stamp))
                 return null;
-            var now = Now();
-            var current = await ChallengeStore.RefreshAsync(space, pending, now, cancellationToken).ConfigureAwait(false);
+            var current = await ChallengeStore.RefreshAsync(space, pending, Now(), cancellationToken).ConfigureAwait(false);
             if (current is null)
                 return null;
-            await ChallengeStore.RejectAsync(space, current, now, cancellationToken).ConfigureAwait(false);
+            var factors = await PasswordChangeFactorsAsync(space, user!, current, cancellationToken).ConfigureAwait(false);
+            if (factors.SecondFactorRequired)
+                return null;
+            await ChallengeStore.RejectAsync(space, current, Now(), cancellationToken).ConfigureAwait(false);
             return user;
         }, cancellationToken: cancellationToken);
+
+    private Task<SecondFactorService.Requirement> PasswordChangeFactorsAsync(ISpoObjectSpace space, SpoUser user, ChallengeStore.Pending pending,
+        CancellationToken cancellationToken) =>
+        secondFactors.DecideAsync(space, user, pending.VerifiedExternal == true, pending.SecondFactorSatisfied == true, cancellationToken);
 
     internal static SpoSignInStatus NextStage(bool secondFactorRequired, bool needsPasswordChange, bool enrollmentRequired)
     {

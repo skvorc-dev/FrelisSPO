@@ -62,9 +62,10 @@ internal sealed partial class SpoObjectSpace
             {
                 if (rows[0][i] is not Guid fileId)
                     continue;
-                var slot = await SlotOfAsync(async, owner, files[i].Protection, files[i].SubjectPath, files[i].Association.Name, company, ct);
-                using var key = await ActiveKeyAsync(async, transaction, slot, ct);
-                await MoveFileAsync(async, transaction, files[i].Association, fileId, key, ct);
+                var file = files[i];
+                await MoveFileAsync(async, transaction, file.Association, fileId,
+                    async () => await ActiveKeyAsync(async, transaction,
+                        await SlotOfAsync(async, owner, file.Protection, file.SubjectPath, file.Association.Name, company, ct), ct), disposeTarget: true, ct);
             }
         }
     }
@@ -75,7 +76,8 @@ internal sealed partial class SpoObjectSpace
 
     // Encrypts the content and the name of one file again under the key given. A file whose key is destroyed stays erased. Anything that cannot be read
     // or written fails the commit: the file never stays behind under the former person's key without a word.
-    private async ValueTask MoveFileAsync(bool async, ISpoTransaction transaction, AssociationMetadata property, Guid fileId, UnwrappedKey target, CancellationToken ct)
+    private async ValueTask MoveFileAsync(bool async, ISpoTransaction transaction, AssociationMetadata property, Guid fileId,
+        Func<ValueTask<UnwrappedKey>> getTarget, bool disposeTarget, CancellationToken ct)
     {
         var declared = model.FindEntity(property.TargetClrType) ?? throw new InvalidOperationException("A file property refers to a class of the model.");
         var info = model.FindEntity(RootIdOf(declared)) ?? declared;
@@ -103,22 +105,21 @@ internal sealed partial class SpoObjectSpace
             throw InvalidFileName(info);
         // The name and the content of a file always change their person together.
         var nameKeyId = ValueCodec.ReadKeyId(field, storedName);
+        using var former = await ContentKeyAsync(async, nameKeyId, inCall: true, ct);
+        if (former.IsDestroyed)
+            return;
+        var target = await getTarget();
+        using var ownedTarget = disposeTarget ? target : null;
         if (nameKeyId == target.Id)
             return;
+
         var stores = model.FileStorage?.Stores ?? throw FileErrors.Store(SpoFileStoreException.NoStore, string.Empty);
         var store = stores.Named(row[2] as string ?? string.Empty);
         var (contentId, size) = (row[1] as Guid? ?? fileId, Convert.ToInt64(row[3], CultureInfo.InvariantCulture));
         var company = table.CompanyColumn is not null && row[5] is Guid own ? own : Guid.Empty;
 
-        byte[] name;
-        using (var former = await ContentKeyAsync(async, nameKeyId, inCall: true, ct))
-        {
-            if (former.IsDestroyed)
-                return;
-            var bound = NameBinding(info, company, fileId);
-            name = FileNameCodec.Encrypt(field, FileNameCodec.Decrypt(field, storedName, former.Id, former.Key, bound), target.Id, target.Key, bound);
-        }
-
+        var bound = NameBinding(info, company, fileId);
+        var name = FileNameCodec.Encrypt(field, FileNameCodec.Decrypt(field, storedName, former.Id, former.Key, bound), target.Id, target.Key, bound);
         var next = SpoGuid.NewVersion7(model.TimeProvider);
         var stored = store.IsDatabase
             ? new DatabaseContentStream(async (useAsync, seq, token) =>

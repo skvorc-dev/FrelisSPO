@@ -58,6 +58,7 @@ public sealed class PostgreSqlProvider : ISpoProvider, IMigrationScriptConnectio
 
     /// <summary>Creates a provider that takes its connections from <paramref name="dataSource"/>.</summary>
     /// <param name="dataSource">The application's data source; it stays owned by the application.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="dataSource"/> is null.</exception>
     public PostgreSqlProvider(NpgsqlDataSource dataSource)
     {
         ArgumentNullException.ThrowIfNull(dataSource);
@@ -67,6 +68,7 @@ public sealed class PostgreSqlProvider : ISpoProvider, IMigrationScriptConnectio
     /// <summary>Creates a provider that takes its connections from <paramref name="dataSource"/>, with options.</summary>
     /// <param name="dataSource">The application's data source; it stays owned by the application.</param>
     /// <param name="configure">Sets the options, for example <see cref="PostgreSqlProviderOptions.UseSchemaChangeCounter"/>.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="dataSource"/> or <paramref name="configure"/> is null.</exception>
     /// <remarks>Experimental (D-64).</remarks>
     public PostgreSqlProvider(NpgsqlDataSource dataSource, Action<PostgreSqlProviderOptions> configure)
         : this(dataSource)

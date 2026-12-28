@@ -492,13 +492,15 @@ public abstract class CompanyModeTests(ProviderFixture fixture) : ConformanceTes
     }
 
     [ConformanceFact]
-    public void GetCompanyOfAndSetCompanyOfWithoutCompanyModeAreRefused()
+    public async Task CompanyOfCallsWithoutCompanyModeAreRefused()
     {
         var model = new SpoModelBuilder().AddModule<CountryOnlyModule>().Build(NewProvider());
         using var space = Db.OpenObjectSpace(model);
         var country = space.CreateObject<CmCountry>(1);
 
         Assert.Equal(SpoObjectSpaceException.NotCompanyOwned, Assert.Throws<SpoObjectSpaceException>(() => space.GetCompanyOf(country)).Code);
+        var asyncError = await Assert.ThrowsAsync<SpoObjectSpaceException>(() => space.GetCompanyOfAsync(country).AsTask());
+        Assert.Equal(SpoObjectSpaceException.NotCompanyOwned, asyncError.Code);
         Assert.Equal(SpoObjectSpaceException.NotCompanyOwned, Assert.Throws<SpoObjectSpaceException>(() => space.SetCompanyOf(country, CompanyA)).Code);
     }
 

@@ -15,9 +15,11 @@ public sealed class SqlServerProviderOptions
     /// </summary>
     /// <param name="hook">The callback. It is application code: a trust boundary like raw SQL.</param>
     /// <returns>These options, for chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="hook"/> is null.</exception>
     /// <remarks>
-    /// An exception in it fails the open with <see cref="SpoSqlServerActivationException"/> (<c>SPO1023</c>) and closes the connection.
-    /// The hook must leave the session options that filtered indexes need as the driver sets them (<c>SPO1099</c>).
+    /// A hook failure throws <see cref="SpoSqlServerActivationException"/> (<c>SPO1023</c>).
+    /// The provider disposes connections it opened on failure. The application owns connections it supplied.
+    /// The hook must preserve the session options required by filtered indexes (<c>SPO1099</c>).
     /// </remarks>
     public SqlServerProviderOptions OnConnectionOpened(Action<SqlConnection> hook)
     {

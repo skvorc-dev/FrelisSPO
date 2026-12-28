@@ -1,8 +1,11 @@
+using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Abstractions.Migrations;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Query;
+using Frelis.SPO.Core.Audit;
+using Frelis.SPO.Core.Diagnostics;
 using Frelis.SPO.Core.Migrations;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.Query;
@@ -60,6 +63,41 @@ public abstract class SecurityContextTests(ProviderFixture fixture) : Conformanc
         new(builder.Build(NewProvider()).Schema.Tables.Single(t => t.Name == "SecNote").Columns.Select(c => c.Name).ToArray());
 
     private sealed record SchemaTableColumns(string[] Names);
+
+    [ConformanceFact]
+    public async Task AsyncRuleChecksDisposeTheirReaderAsynchronously()
+    {
+        var definition = Builder(SecurityCase.External).Define();
+        var disposals = new List<bool>();
+        var provider = CommitFaultProvider.Wrap(NewProvider(), onDispose: disposals.Add);
+        using var factory = SpoDataLayers.Create(layers => layers.Default(definition, provider,
+            provider.HasConnectionSource ? null : Db.ConnectionString, o => o.AllowSystemObjectSpace = true));
+        var security = SpoSecurity.Create(definition, factory);
+        await security.SeedRolesAsync(null);
+        disposals.Clear();
+
+        Assert.Empty(await security.CheckRulesAsync(null));
+
+        Assert.NotEmpty(disposals);
+        Assert.All(disposals, async => Assert.True(async));
+    }
+
+    [ConformanceFact]
+    public async Task TheBuiltInAuditAdapterSupportsSynchronousPermissionChecks()
+    {
+        var definition = new SpoModelBuilder().UseSecurity(options => options.ExternalIdentity()
+            .Roles(roles => roles.Add("Audit.Reader").AllowOperation(SpoSecurityOperations.AuditRead))).Define();
+        using var factory = Factory(definition);
+        var security = SpoSecurity.Create(definition, factory);
+        await security.SeedRolesAsync(null);
+        var granted = security.CreateContext(new SpoExternalIdentity { UserId = "auditor", Roles = ["Audit.Reader"] });
+        var denied = security.CreateContext(new SpoExternalIdentity { UserId = "member", Roles = [] });
+        var adapter = Assert.IsAssignableFrom<ISpoSynchronousAuditAccess>(SpoSecurity.CreateAuditAccess(security));
+
+        Assert.True(adapter.IsAllowed(granted, SpoAuditPermission.Read, default));
+        Assert.False(adapter.IsAllowed(granted, SpoAuditPermission.Decrypt, default));
+        Assert.False(adapter.IsAllowed(denied, SpoAuditPermission.Read, default));
+    }
 
     // ---- the Guid id columns ----
 
@@ -442,6 +480,57 @@ public abstract class SecurityContextTests(ProviderFixture fixture) : Conformanc
         Assert.Equal(SpoSecurityException.CompanyNotAllowed, Assert.Throws<SpoSecurityException>(() => context.WithCompany(CompanyOther)).Code);
     }
 
+    [ConformanceTheory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task RequestContextReadsOnlyLiveUserStateAndCompaniesWhenEnabled(bool companyMode, bool remote)
+    {
+        var definition = Builder(SecurityCase.BuiltIn, companyMode: companyMode).UseTrace(trace).Define();
+        using var factory = Factory(definition);
+        var security = SpoSecurity.Create(definition, factory);
+        Guid[] companies = companyMode ? [CompanyA] : [];
+        var (key, stamp) = await SeedUserAsync(security, factory, null, "request-user", companies: companies);
+        trace.Clear();
+
+        if (remote)
+        {
+            var sealedResult = await ((SecurityService)security).SealRemoteAsync(key.ToString("D"), null, [], companies, companies,
+                allowEmptyCompany: false, stamp, default);
+            Assert.NotNull(sealedResult.Context);
+        }
+        else
+        {
+            var context = await security.CreateContextAsync(null, key, stamp, companyMode ? CompanyA : null);
+            Assert.Equal(key, context.UserKey);
+        }
+
+        var reads = trace.Entries.Where(static e => e.Id == SpoTraceEvent.CommandFinish && e.Command?.Operation == SpoTraceOperation.Query)
+            .Select(static e => Assert.IsType<SpoTraceCommand>(e.Command)).ToArray();
+        Assert.Equal(companyMode ? 2 : 1, reads.Length);
+        Assert.DoesNotContain(reads, read => read.Sql.Contains(nameof(SpoUser.PasswordHash), StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(companyMode, reads.Any(read => read.Sql.Contains("spo_user_company", StringComparison.OrdinalIgnoreCase)));
+
+        await using (var setup = factory.CreateSystemObjectSpace("deactivate test account"))
+        {
+            var user = Assert.IsType<SpoUser>(await setup.GetObjectByKeyAsync<SpoUser>(key));
+            await SpoSecurity.CreateUserService(definition).DeactivateAsync(setup, user);
+            await setup.CommitChangesAsync();
+        }
+        if (remote)
+        {
+            var refused = await ((SecurityService)security).SealRemoteAsync(key.ToString("D"), null, [], companies, companies,
+                allowEmptyCompany: false, stamp, default);
+            Assert.Null(refused.Context);
+        }
+        else
+        {
+            var refused = await Assert.ThrowsAsync<SpoSecurityException>(() => security.CreateContextAsync(null, key, stamp, companyMode ? CompanyA : null));
+            Assert.Equal(SpoSecurityException.ContextRefused, refused.Code);
+        }
+    }
+
     [ConformanceFact]
     public async Task CreateContextAsyncRefusesAStaleStampAnInactiveUserAnUnknownUserAndAnotherTenantsUserWithOneAnswer()
     {
@@ -520,7 +609,7 @@ public abstract class SecurityContextTests(ProviderFixture fixture) : Conformanc
         var definition = SecuritySchemaCases.Builder(SecurityCase.External, tenantMode: true, companyMode: true, configure: options =>
         {
             NoteRules(options);
-            options.UseContextItems((context, items) =>
+            options.ContextItems((context, items) =>
             {
                 calls++;
                 Assert.Equal(TenantA, context.TenantId);
@@ -572,7 +661,7 @@ public abstract class SecurityContextTests(ProviderFixture fixture) : Conformanc
         const string sentinel = "context-item-sensitive-text";
         SpoSecurityContextItems? captured = null;
         var definition = SecuritySchemaCases.Builder(SecurityCase.External, configure: options =>
-            options.UseContextItems((_, items) =>
+            options.ContextItems((_, items) =>
             {
                 captured = items;
                 switch (scenario)
@@ -600,7 +689,7 @@ public abstract class SecurityContextTests(ProviderFixture fixture) : Conformanc
     public void ReplacingALocalItemReleasesItsOldByteBudget()
     {
         var definition = SecuritySchemaCases.Builder(SecurityCase.External, configure: options =>
-            options.UseContextItems((_, items) =>
+            options.ContextItems((_, items) =>
             {
                 items.SetItem("a", new string('a', 45000));
                 items.SetItem("a", "small");

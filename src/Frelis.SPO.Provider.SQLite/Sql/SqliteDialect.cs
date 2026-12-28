@@ -322,9 +322,9 @@ internal sealed class SqliteDialect : ISqlDialect
     public string DescribeIndexes(string tableMarker) =>
         $"SELECT il.name, il.\"unique\", m.sql FROM pragma_index_list({tableMarker}) il JOIN sqlite_master m ON m.type = 'index' AND m.name = il.name WHERE m.sql IS NOT NULL";
 
-    /// <summary>The key columns of one index, in order; a key expression has no name and is left out. The index name is a parameter.</summary>
+    /// <summary>The index key columns and their collations, in order. Auxiliary columns are excluded.</summary>
     public string DescribeIndexColumns(string indexMarker) =>
-        $"SELECT name FROM pragma_index_info({indexMarker}) WHERE name IS NOT NULL ORDER BY seqno";
+        $"SELECT name, coll FROM pragma_index_xinfo({indexMarker}) WHERE \"key\" = 1 ORDER BY seqno";
 
     /// <summary>
     /// The foreign keys of one table, one row per column: the constraint's number, the referred table, the column and the referred

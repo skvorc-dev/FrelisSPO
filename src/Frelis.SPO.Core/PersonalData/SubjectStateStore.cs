@@ -1,11 +1,14 @@
 using System.Collections.Concurrent;
 using Frelis.SPO.Abstractions.Data;
 using Frelis.SPO.Abstractions.Entities;
+using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Providers;
 using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Abstractions.Schema;
+using Frelis.SPO.Core.Data;
 using Frelis.SPO.Core.Model;
+using Frelis.SPO.Core.Sql;
 
 namespace Frelis.SPO.Core.PersonalData;
 
@@ -52,14 +55,86 @@ internal static class SubjectStateStore
         if (model.SubjectStateTable is not { } table)
             return 0;
 
-        var key = new SpoKeyValue([tenantId, Guid.Empty, Guid.Empty, string.Empty]);
+        var key = VersionKey(tenantId);
         var row = async
             ? await connection.ReadRowAsync(table, key, cancellationToken).ConfigureAwait(false)
             : connection.ReadRow(table, key);
-        if (row is null)
-            return 0;
-        return Convert.ToInt64(row[8]!, System.Globalization.CultureInfo.InvariantCulture);
+        return row is null ? 0 : VersionOf(row);
     }
+
+    /// <summary>Holds the tenant's processing state stable through a bulk write or one retention batch.</summary>
+    internal static async ValueTask<List<SubjectStateRow>> ReadRestrictedForWriteAsync(bool async, SpoModel model,
+        ISpoConnection connection, ISpoTransaction transaction, Func<SpoSavepoint> savepoint, Guid tenantId, SpoLockWait wait,
+        CancellationToken ct)
+    {
+        if (model.SubjectStateTable is null)
+            return [];
+        if (!RowLocks(model, connection).WriteTransactionSerializesWriters)
+            await LockVersionAsync(async, model, connection, transaction, savepoint, tenantId, SpoLockMode.Shared, wait, ct).ConfigureAwait(false);
+        return await ReadTenantStatesAsync(async, model, connection, tenantId, SubjectStateKind.Restricted, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Orders write locks: security version, tenant subject-state version, intermediate subject rows, then data rows.
+    /// A state writer takes the update lock before deciding and updates this row before it changes the subject's own row.
+    /// </summary>
+    internal static async ValueTask<long> LockVersionAsync(bool async, SpoModel model, ISpoConnection connection,
+        ISpoTransaction transaction, Func<SpoSavepoint> savepoint, Guid tenantId, SpoLockMode mode, SpoLockWait wait, CancellationToken ct)
+    {
+        var table = StateTable(model);
+        var locks = RowLocks(model, connection);
+        var key = VersionKey(tenantId);
+        if (await ReadLockedAsync().ConfigureAwait(false) is { } current)
+            return VersionOf(current);
+
+        // The first write may also be the first restriction. Create a version-zero row in this transaction so even an empty tenant is guarded.
+        var point = savepoint();
+        var values = new object?[] { tenantId, Guid.Empty, Guid.Empty, string.Empty, (int)SubjectStateKind.VersionSentinel,
+            TruncateToMicroseconds(model.TimeProvider.GetUtcNow().UtcDateTime), null, SentinelReason, 0L };
+        if (async)
+            await transaction.CreateSavepointAsync(point, ct).ConfigureAwait(false);
+        else
+            transaction.CreateSavepoint(point);
+        try
+        {
+            if (async)
+                await connection.InsertAsync(transaction, table, values, ct).ConfigureAwait(false);
+            else
+                connection.Insert(transaction, table, values);
+        }
+        catch (Exception failure) when (failure is SpoUniqueViolationException
+            || (connection as ISqlDialectProvider)?.Dialect.MapConstraintViolation(failure, table.Name) is SpoUniqueViolationException)
+        {
+            if (async)
+                await transaction.RollbackToSavepointAsync(point, CancellationToken.None).ConfigureAwait(false);
+            else
+                transaction.RollbackToSavepoint(point);
+            if (await ReadLockedAsync().ConfigureAwait(false) is { } winner)
+                return VersionOf(winner);
+            // A snapshot predating the winning insert needs a new transaction.
+            throw new SpoSerializationException(failure);
+        }
+        if (async)
+            await transaction.ReleaseSavepointAsync(point, CancellationToken.None).ConfigureAwait(false);
+        else
+            transaction.ReleaseSavepoint(point);
+        return 0;
+
+        ValueTask<IReadOnlyList<object?>?> ReadLockedAsync() => async
+            ? new(locks.ReadRowLockedAsync(table, key, mode, wait, ct))
+            : ValueTask.FromResult(locks.ReadRowLocked(table, key, mode, wait));
+    }
+
+    private static IRowLockConnection RowLocks(SpoModel model, ISpoConnection connection) =>
+        connection as IRowLockConnection ?? throw new SpoCapabilityMissingException(SpoCapability.RowLocks, model.Provider.Name);
+
+    private static SchemaTable StateTable(SpoModel model) => model.SubjectStateTable
+        ?? throw new InvalidOperationException("The model has no personal data tables.");
+
+    private static SpoKeyValue VersionKey(Guid tenantId) => new([tenantId, Guid.Empty, Guid.Empty, string.Empty]);
+
+    private static long VersionOf(IReadOnlyList<object?> row) =>
+        Convert.ToInt64(row[8]!, System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>Reads the stored state of a single subject in <paramref name="tenantId"/>, or null when unrestricted and not erased.</summary>
     internal static async ValueTask<SubjectStateRow?> ReadStateAsync(
@@ -150,6 +225,7 @@ internal static class SubjectStateStore
         Guid rootEntityId,
         string subjectKey,
         SubjectStateKind state,
+        long version,
         DateTime changedAtUtc,
         string? changedBy,
         string reason,
@@ -157,11 +233,9 @@ internal static class SubjectStateStore
     {
         if (state is not (SubjectStateKind.Restricted or SubjectStateKind.Erased))
             throw new ArgumentOutOfRangeException(nameof(state));
-        var table = model.SubjectStateTable
-            ?? throw new InvalidOperationException("The model has no personal data tables.");
-
+        var table = StateTable(model);
         var ts = TruncateToMicroseconds(changedAtUtc);
-        var nextVersion = await BumpVersionAsync(async, connection, transaction, table, tenantId, ts, changedBy, cancellationToken).ConfigureAwait(false);
+        var nextVersion = await BumpVersionAsync(async, connection, transaction, table, tenantId, version, ts, changedBy, cancellationToken).ConfigureAwait(false);
         var key = new SpoKeyValue([tenantId, companyId, rootEntityId, subjectKey]);
         var existing = async
             ? await connection.ReadRowAsync(table, key, cancellationToken).ConfigureAwait(false)
@@ -205,7 +279,7 @@ internal static class SubjectStateStore
     }
 
     /// <summary>Lifts a restriction by deleting the row (only when currently Restricted) and bumping <c>state_version</c>.</summary>
-    internal static async ValueTask<bool> LiftRestrictionAsync(
+    internal static async ValueTask LiftRestrictionAsync(
         bool async,
         SpoModel model,
         ISpoConnection connection,
@@ -214,26 +288,19 @@ internal static class SubjectStateStore
         Guid companyId,
         Guid rootEntityId,
         string subjectKey,
+        long version,
         DateTime changedAtUtc,
         string? changedBy,
         CancellationToken cancellationToken)
     {
-        var table = model.SubjectStateTable
-            ?? throw new InvalidOperationException("The model has no personal data tables.");
-
-        var existing = await ReadStateAsync(async, model, connection, tenantId, companyId, rootEntityId, subjectKey, cancellationToken).ConfigureAwait(false);
-        if (existing is null || existing.State != SubjectStateKind.Restricted)
-            return false;
-
+        var table = StateTable(model);
+        var ts = TruncateToMicroseconds(changedAtUtc);
+        await BumpVersionAsync(async, connection, transaction, table, tenantId, version, ts, changedBy, cancellationToken).ConfigureAwait(false);
         var key = new SpoKeyValue([tenantId, companyId, rootEntityId, subjectKey]);
         if (async)
             await connection.DeleteAsync(transaction, table, key, null, null, cancellationToken).ConfigureAwait(false);
         else
             connection.Delete(transaction, table, key, null, null);
-
-        var ts = TruncateToMicroseconds(changedAtUtc);
-        await BumpVersionAsync(async, connection, transaction, table, tenantId, ts, changedBy, cancellationToken).ConfigureAwait(false);
-        return true;
     }
 
     private static async ValueTask<long> BumpVersionAsync(
@@ -242,37 +309,13 @@ internal static class SubjectStateStore
         ISpoTransaction transaction,
         SchemaTable table,
         Guid tenantId,
+        long version,
         DateTime ts,
         string? actor,
         CancellationToken cancellationToken)
     {
-        var sentinelKey = new SpoKeyValue([tenantId, Guid.Empty, Guid.Empty, string.Empty]);
-        var current = async
-            ? await connection.ReadRowAsync(table, sentinelKey, cancellationToken).ConfigureAwait(false)
-            : connection.ReadRow(table, sentinelKey);
-
-        if (current is null)
-        {
-            object?[] values =
-            [
-                tenantId,
-                Guid.Empty,
-                Guid.Empty,
-                string.Empty,
-                (int)SubjectStateKind.VersionSentinel,
-                ts,
-                actor,
-                SentinelReason,
-                1L,
-            ];
-            if (async)
-                await connection.InsertAsync(transaction, table, values, cancellationToken).ConfigureAwait(false);
-            else
-                connection.Insert(transaction, table, values);
-            return 1L;
-        }
-
-        var next = Convert.ToInt64(current[8]!, System.Globalization.CultureInfo.InvariantCulture) + 1L;
+        var sentinelKey = VersionKey(tenantId);
+        var next = checked(version + 1L);
         SpoColumnValue[] changes =
         [
             new(PersonalDataTables.ChangedAt, ts),

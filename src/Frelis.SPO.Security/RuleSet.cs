@@ -97,7 +97,7 @@ internal sealed class RuleSet
         if (Administrative)
             return true;
         var chain = model.AncestorsOrSelf(entityId).ToHashSet();
-        var isProtected = RuleModel.IsConfidential(entityId, fieldNumber) || protectedFields.Any(p => p.FieldNumber == fieldNumber && chain.Contains(p.EntityId));
+        var isProtected = protectedFields.Any(p => p.FieldNumber == fieldNumber && chain.Contains(p.EntityId));
         if (!isProtected)
             return true;
         var granted = SpoOperations.None;

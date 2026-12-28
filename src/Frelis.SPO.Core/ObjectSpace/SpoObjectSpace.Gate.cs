@@ -226,7 +226,9 @@ internal sealed partial class SpoObjectSpace
             {
                 if (gates[g] is not ISpoSpaceWriteGate spaceGate)
                     continue;
-                var result = spaceGate.Check(entry, Context, this, companyId, originalCompanyId);
+                var result = async
+                    ? await spaceGate.CheckAsync(entry, Context, this, companyId, originalCompanyId, ct).ConfigureAwait(false)
+                    : spaceGate.Check(entry, Context, this, companyId, originalCompanyId);
                 if (!result.IsAllowed)
                     throw DeniedOnRow(tracked, operation, result.ReasonCode!, originalCompanyId ?? companyId, result.Explanation); // Safe: a denial always has a reason code
             }
@@ -604,7 +606,7 @@ internal sealed partial class SpoObjectSpace
     // fails with SpoSubjectErasedException (SPO1481) before SealProtectedAsync and before any write statement.
     private async ValueTask CheckErasedSubjectsAsync(bool async, CancellationToken ct)
     {
-        List<(Tracked Owner, string Member, IReadOnlyList<int>? SubjectPath, ProtectedColumn? Unread)>? candidates = null;
+        List<SubjectWrite>? candidates = null;
         foreach (var tracked in ProtectedWrites())
         {
             var (info, entity) = (tracked.Info, tracked.Entity);
@@ -624,13 +626,18 @@ internal sealed partial class SpoObjectSpace
                       || earlier?.IsChanged(slot) == true
                       || (SubjectMoved(tracked, column) && !IsErasedColumn(entity, column.Column) && (unread || column.Property.GetValue!(entity) is not null));
                 if (writesPersonal)
-                    (candidates ??= []).Add((tracked, column.Property.ClrName, column.SubjectPath, unread && earlier?.IsChanged(slot) != true ? column : null));
+                {
+                    var seals = entity.SpoIsChanged(slot) || tracked.IsNew || SubjectMoved(tracked, column) && !IsErasedColumn(entity, column.Column);
+                    seals &= unread || column.Property.GetValue!(entity) is not null;
+                    (candidates ??= []).Add(new(tracked, column.Property.ClrName, column.SubjectPath,
+                        unread && earlier?.IsChanged(slot) != true ? column : null, seals));
+                }
             }
         }
         if (SealingFiles is { } files)
             foreach (var (_, _, _, owner, property) in files)
                 if (property.Protection.IsPersonalData && !property.Protection.Retain)
-                    (candidates ??= []).Add((owner, property.Association.Name, property.SubjectPath, null));
+                    (candidates ??= []).Add(new(owner, property.Association.Name, property.SubjectPath, null, Seals: true));
         // A file follows its row to the new person, whatever else is written.
         if (model.HasProtectedContent)
             foreach (var tracked in PendingSnapshot())
@@ -639,7 +646,8 @@ internal sealed partial class SpoObjectSpace
                     foreach (var file in moved)
                         if (tracked.Info.FindColumnByNumber(file.Association.ForeignKeyFieldNumbers[0]) is var column and >= 0
                             && (IsUnread(tracked.Entity, tracked.Info.Slots(tracked.Entity)[column]) || CurrentReference(tracked, column) is not null))
-                            (candidates ??= []).Add((tracked, file.Association.Name, file.SubjectPath, null));
+                            (candidates ??= []).Add(new(tracked, file.Association.Name, file.SubjectPath, null, Seals: true));
+        await LockSubjectPathsAsync(async, candidates, ct);
         if (candidates is null)
             return;
 
@@ -651,9 +659,10 @@ internal sealed partial class SpoObjectSpace
         foreach (var row in snapshot.Erased)
             erasedSet.Add((row.EntityId, row.SubjectKey));
 
-        foreach (var (owner, member, path, unread) in candidates)
+        foreach (var (owner, member, path, unread, seals) in candidates)
         {
-            var subject = await SubjectOfAsync(async, owner, path, ct);
+            var planned = path is { Count: > 1 } && SubjectPlan?.Paths.Contains(new(owner, path, Original: false)) == true;
+            var subject = await SubjectOfAsync(async, owner, path, member, ct, sealing: seals || planned);
             if (subject is null)
                 continue;
             var rootId = subject.Value.Class.Value;

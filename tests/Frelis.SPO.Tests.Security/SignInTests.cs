@@ -41,7 +41,7 @@ public abstract class SignInTests(ProviderFixture fixture) : ConformanceTests(fi
         public void Dispose() => Factory.Dispose();
     }
 
-    private Setup Create(Clock clock, bool audit = false, RecordingTrace? trace = null, bool tenant = false, int passes = 3, bool roles = false, int memoryKiB = 65_536,
+    private Setup Create(Clock clock, bool audit = false, ISpoTrace? trace = null, bool tenant = false, int passes = 3, bool roles = false, int memoryKiB = 65_536,
         SpoAuditLevel auditLevel = SpoAuditLevel.Security, ISpoSecurityChangeSink? changeSink = null)
     {
         var builder = new SpoModelBuilder().UseTimeProvider(clock)
@@ -579,20 +579,40 @@ public abstract class SignInTests(ProviderFixture fixture) : ConformanceTests(fi
         Assert.Null(inspect.Query<SpoSecurityChallenge>().Single().UsedUtc);
     }
 
+    private sealed class FactorDecisionTrace(Clock clock) : ISpoTrace
+    {
+        public bool IsActive { get; set; }
+        internal bool Advanced { get; private set; }
+
+        public void CommandStart(SpoTraceCommand command)
+        {
+            if (Advanced || command.Entity != typeof(SpoSecuritySettings).FullName
+                || !command.Sql.Contains(nameof(SpoSecuritySettings.MfaRequirement), StringComparison.Ordinal))
+                return;
+            clock.Advance(ChallengeStore.Lifetime);
+            Advanced = true;
+        }
+
+        public void FirstRow(SpoTraceCommand command) { }
+        public void CommandFinish(SpoTraceCommand command) { }
+        public void Error(SpoTraceEvent id, SpoTraceCommand? command, Type exception) { }
+        public void Message(SpoTraceEvent id, string message) { }
+    }
+
     [ConformanceFact]
     public async Task APasswordChangeIsRefusedWhenTheContinuationExpiresDuringTheSecondFactorDecision()
     {
         var clock = new Clock();
-        using var setup = Create(clock);
+        var trace = new FactorDecisionTrace(clock);
+        using var setup = Create(clock, trace: trace);
         await FormUserAsync(setup, mustChange: true);
         var handle = Assert.IsType<SpoPendingHandle>((await setup.Security.SignInWithPasswordAsync(null, "member", InitialPassword)).Pending);
-        // Calls of the service's own clock: 1 finds the continuation, 2 starts the unit, 3 is the moment the challenge would change, 4 is taken after the
-        // second-factor decision, right before the challenge is consumed.
-        var skewed = new SkewClock(clock) { JumpAt = 4 };
-        var signIn = new SignInService((SecurityService)setup.Security, setup.Realm, setup.Factory, skewed);
+        trace.IsActive = true;
 
-        Assert.Equal(SpoSignInStatus.Failed, (await signIn.CompletePasswordAsync(null, handle, NewPassword, default)).Status);
+        var result = await setup.Security.CompletePasswordChangeAsync(null, handle, NewPassword);
 
+        Assert.True(trace.Advanced);
+        Assert.Equal(SpoSignInStatus.Failed, result.Status);
         await using var inspect = setup.Open();
         Assert.Null(inspect.Query<SpoSecurityChallenge>().Single().UsedUtc);
     }

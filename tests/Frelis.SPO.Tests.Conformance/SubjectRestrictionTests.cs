@@ -249,6 +249,12 @@ public sealed class SubjectRestrictionFilesModule : ISpoModule
     ];
 }
 
+[SpoEntity("21817bda-d6d9-4c12-94fa-3e81801b5170")]
+public sealed partial class RestrPrice : SPOBaseObject
+{
+    [SpoField(1)] public int Amount { get => field; set => SetPropertyValue(nameof(Amount), ref field, value); }
+}
+
 public sealed class SubjectRestrictionModule : ISpoModule
 {
     public IEnumerable<EntityMetadata> Entities =>
@@ -260,7 +266,60 @@ public sealed class SubjectRestrictionModule : ISpoModule
         RestrHookTrigger.SpoMetadata,
         RestrAgent.SpoMetadata,
         RestrDeal.SpoMetadata,
+        RestrPrice.SpoMetadata,
     ];
+}
+
+internal sealed class AfterRestrictionSnapshot(bool beforeGuard, Action<bool> restrict) : ISpoTrace
+{
+    internal bool GuardObserved { get; private set; }
+
+    public bool IsActive { get; set; }
+    internal bool Observed { get; private set; }
+    internal Exception? Failure { get; private set; }
+
+    public void CommandFinish(SpoTraceCommand command)
+    {
+        if (!IsActive || Observed || !command.Sql.Contains("spo_subject_state", StringComparison.OrdinalIgnoreCase))
+            return;
+        var where = command.Sql.IndexOf("WHERE", StringComparison.OrdinalIgnoreCase);
+        if (where < 0)
+            return;
+        var condition = command.Sql.AsSpan(where);
+        if (!condition.Contains("\"state\"", StringComparison.OrdinalIgnoreCase)
+            && !condition.Contains("[state]", StringComparison.OrdinalIgnoreCase))
+            return;
+        Restrict(GuardObserved);
+    }
+
+    private void Restrict(bool hasGuard)
+    {
+        Observed = true;
+        try
+        {
+            restrict(hasGuard);
+        }
+        catch (Exception failure)
+        {
+            Failure = failure;
+        }
+    }
+
+    public void CommandStart(SpoTraceCommand command)
+    {
+        if (!IsActive || Observed || !command.Sql.Contains("spo_subject_state", StringComparison.OrdinalIgnoreCase))
+            return;
+        if (!command.Sql.Contains("FOR SHARE", StringComparison.OrdinalIgnoreCase)
+            && !command.Sql.Contains("REPEATABLEREAD", StringComparison.OrdinalIgnoreCase))
+            return;
+        if (beforeGuard)
+            Restrict(hasGuard: false);
+        GuardObserved = true;
+    }
+
+    public void FirstRow(SpoTraceCommand command) { }
+    public void Error(SpoTraceEvent id, SpoTraceCommand? command, Type exception) { }
+    public void Message(SpoTraceEvent id, string message) { }
 }
 
 /// <summary>
@@ -831,6 +890,141 @@ public abstract class SubjectRestrictionTests(ProviderFixture fixture) : Conform
             space.ExecuteInTransaction(_ => { Assert.Throws<SpoSubjectRestrictedException>(() => Write()); });
         }
         Assert.Equal(before + 1, starts);
+    }
+
+    [ConformanceFact]
+    public async Task BulkOnAnUnrelatedClassExecutesOnlyItsUpdate()
+    {
+        var clock = new FixedClock(new DateTimeOffset(2026, 8, 3, 10, 0, 0, TimeSpan.Zero));
+        var trace = new RecordingTrace();
+        using var factory = CreateFactory(clock, trace, audit: false);
+        var options = UserOptions(Guid.CreateVersion7(), Guid.CreateVersion7());
+        Guid priceId;
+        await using (var seed = factory.CreateObjectSpace(options))
+        {
+            var price = seed.CreateObject<RestrPrice>();
+            price.Amount = 10;
+            await seed.CommitChangesAsync();
+            priceId = price.Id;
+        }
+        await using var writer = factory.CreateObjectSpace(options);
+        trace.Clear();
+
+        var changed = await writer.Query<RestrPrice>().Where(price => price.Id == priceId)
+            .ExecuteUpdateAsync(set => set.Set(price => price.Amount, 20));
+
+        Assert.Equal(1, changed);
+        var statement = Assert.Single(trace.Entries, entry => entry.Id == SpoTraceEvent.CommandFinish && entry.Command is not null);
+        Assert.Contains("UPDATE", statement.Command!.Sql, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("spo_subject_state", statement.Command.Sql, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(20, (await writer.GetObjectByKeyAsync<RestrPrice>(priceId))!.Amount);
+    }
+
+    [ConformanceFact]
+    public async Task ConcurrentFirstRestrictionsEachAdvanceTheTenantVersion()
+    {
+        var clock = new FixedClock(new DateTimeOffset(2026, 8, 3, 10, 0, 0, TimeSpan.Zero));
+        var tenant = Guid.CreateVersion7();
+        var company = Guid.CreateVersion7();
+        using var firstFactory = CreateFactory(clock, audit: false);
+        using var secondFactory = CreateFactory(clock, audit: false);
+        Guid firstId, secondId;
+        await using (var seed = firstFactory.CreateObjectSpace(UserOptions(tenant, company)))
+        {
+            var first = seed.CreateObject<RestrPerson>();
+            first.Name = "First person";
+            var second = seed.CreateObject<RestrPerson>();
+            second.Name = "Second person";
+            await seed.CommitChangesAsync();
+            (firstId, secondId) = (first.Id, second.Id);
+        }
+        await using var firstSpace = firstFactory.CreateSystemObjectSpace("first restriction", SpoTenantScope.ForTenant(tenant));
+        await using var secondSpace = secondFactory.CreateSystemObjectSpace("second restriction", SpoTenantScope.ForTenant(tenant));
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var firstWrite = Restrict(firstSpace, firstId);
+        var secondWrite = Restrict(secondSpace, secondId);
+
+        ready.SetResult();
+        var results = await Task.WhenAll(firstWrite, secondWrite).WaitAsync(TimeSpan.FromSeconds(30));
+
+        Assert.All(results, result => Assert.True(result));
+        Assert.Equal(2L, Convert.ToInt64(Db.Scalar("SELECT MAX(\"state_version\") FROM \"spo_subject_state\""),
+            System.Globalization.CultureInfo.InvariantCulture));
+        Assert.False(await firstSpace.PersonalData.RestrictSubjectAsync<RestrPerson>(new SpoKeyValue(firstId), "repeat hold"));
+        Assert.False(await secondSpace.PersonalData.RestrictSubjectAsync<RestrPerson>(new SpoKeyValue(secondId), "repeat hold"));
+
+        async Task<bool> Restrict(ISpoObjectSpace space, Guid id)
+        {
+            await ready.Task;
+            return await space.PersonalData.RestrictSubjectAsync<RestrPerson>(new SpoKeyValue(id), "hold");
+        }
+    }
+
+    [ConformanceTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task BulkUpdateOrdersItsWriteWithAConcurrentRestriction(bool beforeGuard)
+    {
+        var clock = new FixedClock(new DateTimeOffset(2026, 8, 3, 10, 0, 0, TimeSpan.Zero));
+        var tenant = Guid.CreateVersion7();
+        var company = Guid.CreateVersion7();
+        var provider = NewProvider();
+        var sqlite = provider.Name == "SQLite";
+        using var starting = new ManualResetEventSlim();
+        void MarkBeginning() => starting.Set();
+        var observedProvider = provider is IMicrosecondTimestamps
+            ? new CommitRetryTests.MicrosecondWriteFaultProvider(provider, MarkBeginning)
+            : new CommitRetryTests.WriteFaultProvider(provider, MarkBeginning);
+        using var other = CreateFactory(clock, audit: false, wrapped: observedProvider);
+        await using var restricting = other.CreateSystemObjectSpace("restrict subject", SpoTenantScope.ForTenant(tenant));
+        var personId = Guid.Empty;
+        Task<bool>? restriction = null;
+        var trace = new AfterRestrictionSnapshot(beforeGuard, hasGuard =>
+        {
+            bool Restrict() => restricting.PersonalData.RestrictSubject<RestrPerson>(new SpoKeyValue(personId), "hold");
+            var waitsForWriter = sqlite || hasGuard;
+            restriction = waitsForWriter ? Task.Run(Restrict) : Task.FromResult(Restrict());
+            if (waitsForWriter && !starting.Wait(TimeSpan.FromSeconds(30)))
+                throw new TimeoutException("The restricting connection did not reach its transaction.");
+        });
+        using var factory = CreateFactory(clock, trace, audit: false);
+        var options = UserOptions(tenant, company);
+        await using (var seed = factory.CreateObjectSpace(options))
+        {
+            var person = seed.CreateObject<RestrPerson>();
+            person.Name = "initial";
+            await seed.CommitChangesAsync();
+            personId = person.Id;
+        }
+        Assert.NotNull(await restricting.GetObjectByKeyAsync<RestrPerson>(personId));
+        starting.Reset();
+
+        await using var writer = factory.CreateObjectSpace(options);
+        trace.IsActive = true;
+        var changed = 0;
+        var error = await Record.ExceptionAsync(async () =>
+        {
+            changed = await writer.Query<RestrPerson>().Where(person => person.Id == personId)
+                .ExecuteUpdateAsync(set => set.Set(person => person.Name, "bulk update"));
+        });
+
+        Assert.True(trace.Observed);
+        Assert.Null(trace.Failure);
+        Assert.True(await Assert.IsAssignableFrom<Task<bool>>(restriction));
+        Assert.Equal(!sqlite, trace.GuardObserved);
+        var restrictionWins = !sqlite && beforeGuard;
+        if (restrictionWins)
+        {
+            Assert.IsType<SpoSubjectRestrictedException>(error);
+            Assert.Equal(0, changed);
+        }
+        else
+        {
+            Assert.Null(error);
+            Assert.Equal(1, changed);
+        }
+        await using var inspect = factory.CreateObjectSpace(options);
+        Assert.Equal(restrictionWins ? "initial" : "bulk update", (await inspect.GetObjectByKeyAsync<RestrPerson>(personId))!.Name);
     }
 
     [ConformanceFact]

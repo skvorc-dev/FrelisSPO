@@ -161,7 +161,9 @@ target.Passport = await source.Passport.CopyAsync(targetSpace, cancellationToken
 await targetSpace.CommitChangesAsync(cancellationToken);
 ```
 
-The target commit protects the copy's name and content with the target subject's key. [Files and images](../site/files.md#encrypted-content)
+The target commit protects the copy's name and content with the target subject's key. If the owner reaches the subject
+through an intermediate record, such as a shipment through its order, the commit uses the order's current saved reference
+unless it changes that reference in the same commit. [Files and images](../site/files.md#encrypted-content)
 
 ### Security-field declarations
 

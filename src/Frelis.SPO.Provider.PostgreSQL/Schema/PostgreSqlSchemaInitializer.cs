@@ -421,9 +421,16 @@ internal static class PostgreSqlSchemaInitializer
                     var table = reader.GetString(0);
                     if (!result.TryGetValue(table, out var list))
                         result[table] = list = [];
-                    var columns = reader.IsDBNull(4) ? string.Empty : reader.GetString(4);
-                    list.Add(new ActualIndex(reader.GetString(1), columns.Length == 0 ? [] : columns.Split(','), reader.GetInt32(2) != 0,
-                        reader.IsDBNull(3) ? null : reader.GetString(3)));
+                    var columns = reader.GetFieldValue<string[]>(4);
+                    var expectedCollations = reader.GetFieldValue<string[]>(5);
+                    var indexCollations = reader.GetFieldValue<string[]>(6);
+                    List<IndexKeyCollationDifference>? mismatches = null;
+                    for (var key = 0; key < columns.Length; key++)
+                        if (expectedCollations[key].Length != 0)
+                            (mismatches ??= []).Add(new(columns[key], expectedCollations[key],
+                                indexCollations[key].Length == 0 ? null : indexCollations[key]));
+                    list.Add(new ActualIndex(reader.GetString(1), columns, reader.GetInt32(2) != 0,
+                        reader.IsDBNull(3) ? null : reader.GetString(3)) { CollationDifferences = mismatches ?? [] });
                 }
             }
             finally

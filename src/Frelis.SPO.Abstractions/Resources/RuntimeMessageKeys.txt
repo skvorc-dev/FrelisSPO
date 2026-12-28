@@ -110,6 +110,7 @@ AbstractionsMessages.SchemaExtraColumn|{0}{1}|
 AbstractionsMessages.SchemaForeignKeyMissing|{0}{1}|
 AbstractionsMessages.SchemaGeneratedLinkTableHasExtraColumns|{0}|
 AbstractionsMessages.SchemaIndexDiffers|{0}{1}|
+AbstractionsMessages.SchemaIndexKeyCollation|{0}{1}{2}{3}{4}|
 AbstractionsMessages.SchemaKeyDiffers|{0}|
 AbstractionsMessages.SchemaMismatchMany|{0}{1}|
 AbstractionsMessages.SchemaMismatchMore|{0}|

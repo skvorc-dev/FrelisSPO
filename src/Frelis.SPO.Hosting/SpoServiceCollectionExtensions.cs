@@ -11,7 +11,7 @@ using Frelis.SPO.Hosting.Resources;
 namespace Frelis.SPO.Hosting;
 
 /// <summary>
-/// Registers FrankenSPO's data layers, the factory of ObjectSpaces and one ObjectSpace per scope, from configuration or code
+/// Registers the Frelis SPO data layers, the factory of ObjectSpaces and one ObjectSpace per scope, from configuration or code
 /// (D-85, D-113, cards P1.F9.3a and P1.F9.3b).
 /// </summary>
 /// <remarks>
@@ -22,7 +22,7 @@ namespace Frelis.SPO.Hosting;
 /// first resolved; unknown keys are refused then, because a section may hold the sections of layers registered later.
 /// </para>
 /// <para>
-/// A section's keys ignore case: <c>Mode</c> (<c>Direct</c>; <c>Remote</c> is reserved), <c>Database</c> (a provider key),
+/// A section's keys ignore case: <c>Mode</c> (<c>Direct</c> for this registration), <c>Database</c> (a provider key),
 /// <c>ConnectionString</c> or <c>ConnectionStringName</c> (a name in the configuration's <c>ConnectionStrings</c>), <c>SchemaMode</c>,
 /// <c>LockWait</c> (<c>[d.]hh:mm:ss[.fffffff]</c>, invariant culture), <c>ExplicitLoading</c> (<c>true</c> or <c>false</c>), <c>AllowSystemObjectSpace</c> (<c>true</c> or <c>false</c>), and the
 /// provider's own settings under <c>Options</c>.
@@ -35,7 +35,8 @@ namespace Frelis.SPO.Hosting;
 /// </para>
 /// <para>
 /// The scoped ObjectSpace is created when the scope first resolves it, with the context and token of
-/// <see cref="SpoHostingOptions.UseScopeContext"/> and <see cref="SpoHostingOptions.UseScopeCancellation"/>, and disposed with the
+/// <see cref="SpoHostingOptions.UseScopeContext"/> and <see cref="SpoHostingOptions.UseScopeCancellation"/>, or the context and
+/// token supplied by ASP.NET Core authentication or middle-tier server middleware. The ObjectSpace is disposed with the
 /// scope: asynchronously under an <c>AsyncServiceScope</c>. It never commits: changes not committed by the end of the scope are
 /// discarded, and with logging on one <c>Warning</c> names their count and classes. It serves one flow at a time; a second call while
 /// one runs is SPO1010, so parallel work creates its own ObjectSpaces from the factory.
@@ -61,6 +62,8 @@ public static class SpoServiceCollectionExtensions
     /// <param name="section">The section of the layer.</param>
     /// <param name="configure">Runs after the section is read; may change anything, or choose the provider in code; or null.</param>
     /// <returns><paramref name="services"/>, for chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/>, <paramref name="definition"/>, <paramref name="configuration"/> or <paramref name="section"/> is null.</exception>
+    /// <exception cref="ArgumentException">The section is empty or whitespace, or the default layer is already registered.</exception>
     /// <exception cref="SpoConfigurationException">A value of the section cannot be used.</exception>
     public static IServiceCollection AddSpo(this IServiceCollection services, SpoModelDefinition definition, IConfiguration configuration,
         string section = DefaultSection, Action<SpoHostingOptions>? configure = null)
@@ -75,6 +78,8 @@ public static class SpoServiceCollectionExtensions
     /// <param name="definition">The model definition of the layer.</param>
     /// <param name="configure">Sets the layer up, for example <c>o.Database</c> and <c>o.ConnectionString</c>, or <c>o.DataLayer.UseSqlite(…)</c>.</param>
     /// <returns><paramref name="services"/>, for chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/>, <paramref name="definition"/> or <paramref name="configure"/> is null.</exception>
+    /// <exception cref="ArgumentException">The default layer is already registered.</exception>
     public static IServiceCollection AddSpo(this IServiceCollection services, SpoModelDefinition definition, Action<SpoHostingOptions> configure)
     {
         ArgumentNullException.ThrowIfNull(configure);
@@ -89,6 +94,8 @@ public static class SpoServiceCollectionExtensions
     /// <param name="section">The section of the layer; null is <c>Spo:</c> followed by <paramref name="name"/>.</param>
     /// <param name="configure">Runs after the section is read; or null.</param>
     /// <returns><paramref name="services"/>, for chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/>, <paramref name="name"/>, <paramref name="definition"/> or <paramref name="configuration"/> is null.</exception>
+    /// <exception cref="ArgumentException">The name is empty or whitespace, or the layer name is already registered.</exception>
     /// <exception cref="SpoConfigurationException">A value of the section cannot be used.</exception>
     public static IServiceCollection AddSpo(this IServiceCollection services, string name, SpoModelDefinition definition, IConfiguration configuration,
         string? section = null, Action<SpoHostingOptions>? configure = null)
@@ -104,6 +111,8 @@ public static class SpoServiceCollectionExtensions
     /// <param name="definition">The model definition of the layer: the full model or a module subset.</param>
     /// <param name="configure">Sets the layer up.</param>
     /// <returns><paramref name="services"/>, for chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/>, <paramref name="name"/>, <paramref name="definition"/> or <paramref name="configure"/> is null.</exception>
+    /// <exception cref="ArgumentException">The name is empty or whitespace, or the layer name is already registered.</exception>
     public static IServiceCollection AddSpo(this IServiceCollection services, string name, SpoModelDefinition definition, Action<SpoHostingOptions> configure)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -120,6 +129,8 @@ public static class SpoServiceCollectionExtensions
     /// <param name="section">The section of the layer.</param>
     /// <param name="configure">Runs after the section is read; may change anything, or choose the provider in code; or null.</param>
     /// <returns><paramref name="services"/>, for chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/>, <paramref name="model"/>, <paramref name="configuration"/> or <paramref name="section"/> is null.</exception>
+    /// <exception cref="ArgumentException">The section is empty or whitespace, or the default layer is already registered.</exception>
     /// <exception cref="SpoConfigurationException">A value of the section cannot be used, or it has <c>Files</c> and the model has no file storage.</exception>
     /// <remarks>
     /// <para>
@@ -149,6 +160,8 @@ public static class SpoServiceCollectionExtensions
     /// <param name="section">The section of the layer; null is <c>Spo:</c> followed by <paramref name="name"/>.</param>
     /// <param name="configure">Runs after the section is read; or null.</param>
     /// <returns><paramref name="services"/>, for chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/>, <paramref name="name"/>, <paramref name="model"/> or <paramref name="configuration"/> is null.</exception>
+    /// <exception cref="ArgumentException">The name is empty or whitespace, or the layer name is already registered.</exception>
     /// <exception cref="SpoConfigurationException">A value of the section cannot be used, or it has <c>Files</c> and the model has no file storage.</exception>
     public static IServiceCollection AddSpo(this IServiceCollection services, string name, SpoModelBuilder model, IConfiguration configuration,
         string? section = null, Action<SpoHostingOptions>? configure = null)

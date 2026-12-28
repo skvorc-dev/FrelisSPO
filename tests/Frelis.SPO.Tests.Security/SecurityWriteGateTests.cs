@@ -2,6 +2,7 @@ using System.Globalization;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.Metadata;
+using Frelis.SPO.Abstractions.Modules;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.ObjectSpace;
@@ -11,6 +12,17 @@ using Frelis.SPO.Tests.Conformance;
 using Xunit;
 
 namespace Frelis.SPO.Tests.Security;
+
+[SpoEntity("2e356e46-751b-4b79-a463-c85474fbc67c"), SpoSoftDelete(false)]
+public sealed partial class WgHardDelete : SPOBaseObject
+{
+    [SpoField(1)] public bool InternalHold { get => field; set => SetPropertyValue(nameof(InternalHold), ref field, value); }
+}
+
+public sealed class WgHardDeleteModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [WgHardDelete.SpoMetadata];
+}
 
 /// <summary>
 /// The security write gate per row company, structured denial explanations (no values), <see cref="ISpoSecurity.CanAsync"/>
@@ -58,6 +70,7 @@ public abstract class SecurityWriteGateTests(ProviderFixture fixture) : Conforma
             if (shape == SecurityCase.External)
                 o.ExternalIdentity();
             o.ProtectField<QfDoc>(d => d.Secret);
+            o.ProtectField<WgHardDelete>(d => d.InternalHold);
             o.Roles(r =>
             {
                 r.Add("Wg.Manager").Allow<QfDoc>(SpoOperations.All).AllowField<QfDoc>(d => d.Secret, SpoOperations.Read | SpoOperations.Write)
@@ -66,9 +79,10 @@ public abstract class SecurityWriteGateTests(ProviderFixture fixture) : Conforma
                     .Allow<QfShared>(SpoOperations.Read, s => s.Level < 5);
                 r.Add("Wg.Creator").Allow<QfDoc>(SpoOperations.Read | SpoOperations.Create, d => d.Amount < 100);
                 r.Add("Wg.Reader").Allow<QfShared>(SpoOperations.Read);
-                r.Add("Wg.Remover").Allow<QfDoc>(SpoOperations.Read | SpoOperations.Delete);
+                r.Add("Wg.Remover").Allow<QfDoc>(SpoOperations.Read | SpoOperations.Delete)
+                    .Allow<WgHardDelete>(SpoOperations.Read | SpoOperations.Delete).AllowField<WgHardDelete>(d => d.InternalHold, SpoOperations.Read);
             });
-        }).AddModule<QueryFilterModelModule>().UseCompanyMode().UseTrace(trace).UseTimeProvider(clock ?? TimeProvider.System).Define();
+        }).AddModule<QueryFilterModelModule>().AddModule<WgHardDeleteModule>().UseCompanyMode().UseTrace(trace).UseTimeProvider(clock ?? TimeProvider.System).Define();
         var provider = NewProvider();
         var factory = SpoDataLayers.Create(d => d.Default(definition, provider, provider.HasConnectionSource ? null : Db.ConnectionString, o => o.AllowSystemObjectSpace = true));
         var security = SpoSecurity.Create(definition, factory);
@@ -155,6 +169,30 @@ public abstract class SecurityWriteGateTests(ProviderFixture fixture) : Conforma
             context = await env.Security.CreateContextAsync(null, key, stamp, current);
         }
         return bothActive ? context.WithActiveCompanies([CompanyA, CompanyB]) : context;
+    }
+
+    [ConformanceFact]
+    public async Task AHardDeleteUsesNoWriteGrantForChangedFields()
+    {
+        using var env = await MakeAsync(SecurityCase.External);
+        Guid key;
+        await using (var seed = env.Factory.CreateSystemObjectSpace("seed hard-delete row"))
+        {
+            var row = seed.CreateObject<WgHardDelete>();
+            await seed.CommitChangesAsync();
+            key = row.Id;
+        }
+
+        await using (var remove = Open(env, await ActorAsync(env, ["Wg.Remover"], ["Wg.Remover"])))
+        {
+            var row = Assert.IsType<WgHardDelete>(await remove.GetObjectByKeyAsync<WgHardDelete>(key));
+            row.InternalHold = true;
+            remove.Delete(row);
+            await remove.CommitChangesAsync();
+        }
+
+        await using var verify = env.Factory.CreateSystemObjectSpace("verify hard delete");
+        Assert.Null(await verify.GetObjectByKeyAsync<WgHardDelete>(key));
     }
 
     private static ISpoObjectSpace Open(Env env, SpoSecurityContext context) =>

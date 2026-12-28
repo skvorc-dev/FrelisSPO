@@ -73,6 +73,12 @@ public interface ISpoUserService
     /// <summary>Asynchronous form of <c>Deactivate</c>.</summary>
     Task DeactivateAsync(ISpoObjectSpace space, SpoUser user, CancellationToken cancellationToken = default);
 
+    /// <summary>Reactivates this user without clearing an administrator lock.</summary>
+    void Activate(ISpoObjectSpace space, SpoUser user);
+
+    /// <inheritdoc cref="Activate"/>
+    Task ActivateAsync(ISpoObjectSpace space, SpoUser user, CancellationToken cancellationToken = default);
+
     /// <summary>Assigns the role with the exact name to the user for the specified company.</summary>
     void AssignRole(ISpoObjectSpace space, SpoUser user, string roleName, Guid company);
 
@@ -90,4 +96,10 @@ public interface ISpoUserService
 
     /// <summary>Asynchronous form of <c>AllowCompany</c>.</summary>
     Task AllowCompanyAsync(ISpoObjectSpace space, SpoUser user, Guid company, CancellationToken cancellationToken = default);
+
+    /// <summary>Removes the user's access to the specified company if present.</summary>
+    void RemoveCompany(ISpoObjectSpace space, SpoUser user, Guid company);
+
+    /// <inheritdoc cref="RemoveCompany"/>
+    Task RemoveCompanyAsync(ISpoObjectSpace space, SpoUser user, Guid company, CancellationToken cancellationToken = default);
 }

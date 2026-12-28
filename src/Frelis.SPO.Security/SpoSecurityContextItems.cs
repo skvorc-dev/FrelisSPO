@@ -5,7 +5,7 @@ namespace Frelis.SPO.Security;
 
 /// <summary>Collects application items while the local security service issues a context.</summary>
 /// <remarks>
-/// Experimental. Use it synchronously inside <see cref="SpoSecurityOptions.UseContextItems"/>.
+/// Experimental. Use it synchronously inside <see cref="SpoSecurityOptions.ContextItems"/>.
 /// Keys are ordinal and case-sensitive, at most 128 characters, and cannot start with <c>spo.</c> in any case.
 /// A repeated key replaces its previous value. The context can hold 64 items and a total of 64 KiB in the
 /// shared item JSON representation.

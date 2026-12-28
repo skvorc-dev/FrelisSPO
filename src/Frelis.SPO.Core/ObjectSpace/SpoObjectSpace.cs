@@ -2388,7 +2388,9 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                                 (expectedVersion, versionColumn) = (null, null);
                             }
 
-                            if (batchesWrites && info.Levels is null && info.CompanySlot < 0 && columns.Count > 0 && WriteRowsOf(info, tracked.PendingRestore ? SpoWriteOperation.Restore : null) is { } batchRows)
+                            var referenceCheck = expectedVersion is null ? SubjectReferenceCheck(tracked) : null;
+                            if (referenceCheck is null && batchesWrites && info.Levels is null && info.CompanySlot < 0 && columns.Count > 0
+                                && WriteRowsOf(info, tracked.PendingRestore ? SpoWriteOperation.Restore : null) is { } batchRows)
                             {
                                 var kind = KindOf(tracked);
                                 if (writeRun is not null && !writeRun.Takes(info, columns, kind))
@@ -2414,7 +2416,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                             {
                                 // A pending delete on this path is a soft delete: the operation is a delete, the statement an UPDATE.
                                 TraceAs(tracked.PendingDelete ? SpoTraceOperation.Delete : SpoTraceOperation.Update, info);
-                                affected = await UpdateRowAsync(async, transaction, info, tracked, columns, moved, versionColumn, expectedVersion, ct);
+                                affected = await UpdateRowAsync(async, transaction, info, tracked, columns, moved, versionColumn, expectedVersion, ct, referenceCheck);
                             }
                             catch (Exception ex) when (MapViolation(ex, info) is { } violation)
                             {
@@ -2423,7 +2425,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                             if (affected != 0 && info.DatabaseColumns.Length > 0)
                                 await ReadDatabaseValuesAsync(async, info, tracked, inserted: false, databaseReads ??= [], ct);
                             if (affected == 0)
-                                throw info.HasVersion
+                                throw info.HasVersion || referenceCheck is not null
                                     ? new SpoConcurrencyException(info.Metadata.ClrName, tracked.Key, entity)
                                     : new SpoObjectSpaceException(
                                         SpoObjectSpaceException.RowMissing, CoreMessages.ObjectSpaceRowMissing(info.Metadata.ClrName), tracked.Key);
@@ -2587,6 +2589,11 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                     if (running is null)
                         FinishReadAuditTransaction(transaction, auditCommitted);
                     EndCommitReadAuditTransaction();
+                    if (rare is not null)
+                    {
+                        rare.SubjectPaths = null;
+                        rare.SubjectReferenceChecks = null;
+                    }
                     ReleaseSealedContent(); // card P1.F5d.11
                     // Without a commit, disposing rolls the transaction back. After a failed commit the driver may fail again; the
                     // uncertain-commit exception is the one that matters.
@@ -2785,6 +2792,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             EndExclusion();
             generatedKeys = null;
             commitMarker = null;
+            if (rare is not null)
+                rare.SubjectPathRetryFailure = null;
             writeInfo = null;
             writeEntity = null;
             writeMoved = StampedColumns.None;
@@ -3190,10 +3199,10 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
     // Updates a saved object's row: the changed slots through the generated code (WriteOwn with changedOnly, D-107), then the system
     // columns this save stamped (they set no change bit, D-106) and the next version. Without typed row access the same columns go as boxed values.
     private ValueTask<int> UpdateRowAsync(bool async, ISpoTransaction transaction, EntityInfo info, Tracked tracked, List<int> columns, StampedColumns moved,
-        string? versionColumn, long? expectedVersion, CancellationToken ct)
+        string? versionColumn, long? expectedVersion, CancellationToken ct, SpoPredicate? referenceCheck = null)
     {
         var entity = tracked.Entity;
-        if (WriteRowsOf(info, tracked.PendingRestore ? SpoWriteOperation.Restore : null) is { } rows)
+        if (referenceCheck is null && WriteRowsOf(info, tracked.PendingRestore ? SpoWriteOperation.Restore : null) is { } rows)
         {
             writeInfo = info;
             writeEntity = entity;
@@ -3214,11 +3223,11 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             }
         }
 
-        return UpdateRowBoxedAsync(async, transaction, info, tracked, columns, versionColumn, expectedVersion, ct);
+        return UpdateRowBoxedAsync(async, transaction, info, tracked, columns, versionColumn, expectedVersion, referenceCheck, ct);
     }
 
     private async ValueTask<int> UpdateRowBoxedAsync(bool async, ISpoTransaction transaction, EntityInfo info, Tracked tracked, List<int> columns,
-        string? versionColumn, long? expectedVersion, CancellationToken ct)
+        string? versionColumn, long? expectedVersion, SpoPredicate? referenceCheck, CancellationToken ct)
     {
         var entity = tracked.Entity;
         try
@@ -3238,10 +3247,17 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             var operation = tracked.PendingDelete ? SpoOperation.Delete : SpoOperation.Update;
             var exactWrite = tracked.PendingRestore ? SpoWriteOperation.Restore : (SpoWriteOperation?)null;
             if (info.Levels is { } levels)
+            {
+                // The model refuses protected fields and file content on a hierarchy.
+                if (referenceCheck is not null)
+                    throw new InvalidOperationException("An update of a hierarchy row cannot check a protected subject reference.");
                 return await UpdateLevelsAsync(async, transaction, info, levels, tracked, changes, columns, versionColumn, expectedVersion, operation, exactWrite, ct);
+            }
             return async
-                ? await rowScope.UpdateAsync(connection, transaction, info.Table, tracked.Key, changes, versionColumn, expectedVersion, ct, operation, exactWrite: exactWrite)
-                : rowScope.Update(connection, transaction, info.Table, tracked.Key, changes, versionColumn, expectedVersion, operation, exactWrite: exactWrite);
+                ? await rowScope.UpdateAsync(connection, transaction, info.Table, tracked.Key, changes, versionColumn, expectedVersion, ct,
+                    operation, exactWrite: exactWrite, referenceCheck: referenceCheck)
+                : rowScope.Update(connection, transaction, info.Table, tracked.Key, changes, versionColumn, expectedVersion,
+                    operation, exactWrite: exactWrite, referenceCheck: referenceCheck);
 
         }
         catch (Exception ex) when (NoteClass(ex, info))

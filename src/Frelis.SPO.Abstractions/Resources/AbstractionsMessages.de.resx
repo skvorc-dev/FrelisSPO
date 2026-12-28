@@ -89,6 +89,9 @@
   <data name="SchemaMissingIndex" xml:space="preserve">
     <value>Die Datenbank passt nicht zum Modell: Der Index '{1}' fehlt in der Tabelle '{0}'. Es wurde nichts geändert.</value>
   </data>
+  <data name="SchemaIndexKeyCollation" xml:space="preserve">
+    <value>Index „{1}“ der Tabelle „{0}“ hat für die Schlüsselspalte „{2}“ die Sortierung „{4}“. Die Spalte verwendet „{3}“.</value>
+  </data>
   <data name="SchemaIndexDiffers" xml:space="preserve">
     <value>Die Datenbank passt nicht zum Modell: Der Index '{1}' der Tabelle '{0}' hat andere Spalten, eine andere Eindeutigkeit oder eine andere Bedingung. Es wurde nichts geändert.</value>
   </data>

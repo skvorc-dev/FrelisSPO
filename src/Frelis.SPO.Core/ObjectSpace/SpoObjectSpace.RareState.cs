@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Frelis.SPO.Abstractions.Entities;
+using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.Metadata;
 
 namespace Frelis.SPO.Core.ObjectSpace;
@@ -23,6 +24,9 @@ internal sealed partial class SpoObjectSpace
         public int LinkedConnectionBorrowers;
         public List<StagedSecurityEvent>? StagedSecurityEvents;
         public FileWork? Files;
+        public SubjectPathPlan? SubjectPaths;
+        public Dictionary<Tracked, Dictionary<int, object?>>? SubjectReferenceChecks;
+        public SpoSerializationException? SubjectPathRetryFailure;
         public bool ForgotNew;
         public HashSet<MapKey>? DroppedForMark;
         public RowScope? RowElevatedScope;

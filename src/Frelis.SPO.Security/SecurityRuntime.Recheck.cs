@@ -39,6 +39,7 @@ internal sealed partial class SecurityRuntime
             throw SpoSecurityException.ContextDenied();
         cancellationToken.ThrowIfCancellationRequested();
         var tenantKey = context.TenantId ?? Guid.Empty;
+        var epoch = Interlocked.Read(ref observationEpoch);
         ISpoObjectSpace? other = null;
         // Card P1.F14.6: the version, the user and the rule tables are read without the context's own query filters and field accesses.
         using var elevated = PackageReads.Elevate(space);
@@ -59,12 +60,12 @@ internal sealed partial class SecurityRuntime
             // it holds for this ObjectSpace and stays out of what the instance shares.
             var shared = !(ReferenceEquals(reader, space) && space is Frelis.SPO.Core.ObjectSpace.SpoObjectSpace { InApplicationTransaction: true });
             if (shared)
-                Observe(tenantKey, stored);
+                Observe(tenantKey, stored, epoch);
 
             Guid? stamp = null;
             if (!Realm.IsExternal)
             {
-                var user = await ReadUserAsync(reader, tenantKey, context.UserKey!.Value, async, cancellationToken, shared).ConfigureAwait(false);
+                var user = await ReadUserAsync(reader, tenantKey, context.UserKey!.Value, async, cancellationToken, stored, epoch, shared).ConfigureAwait(false);
                 CheckNotExpired(context, user);
                 stamp = user!.Stamp; // Safe: CheckNotExpired throws for a missing user.
             }
@@ -92,7 +93,13 @@ internal sealed partial class SecurityRuntime
         }
         finally
         {
-            other?.Dispose();
+            if (async)
+            {
+                if (other is not null)
+                    await other.DisposeAsync().ConfigureAwait(false);
+            }
+            else
+                other?.Dispose();
         }
     }
 

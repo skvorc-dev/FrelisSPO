@@ -12,6 +12,8 @@ public static class PostgreSqlDataLayerExtensions
     /// <param name="connectionString">The connection string of the data source the layer builds.</param>
     /// <param name="configure">Sets the provider's options, for example the schema change counter; or null.</param>
     /// <returns><paramref name="options"/>, for chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="options"/> or <paramref name="connectionString"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="connectionString"/> is empty or whitespace.</exception>
     /// <remarks>
     /// The data source is built when the factory of ObjectSpaces is created and disposed with it. A malformed connection string is
     /// <c>SPO1132</c> there, which never shows the connection string. To share a data source, pass it with
@@ -31,6 +33,7 @@ public static class PostgreSqlDataLayerExtensions
     /// <param name="dataSource">The application's data source; FrankenSPO never disposes it.</param>
     /// <param name="configure">Sets the provider's options; or null.</param>
     /// <returns><paramref name="options"/>, for chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="options"/> or <paramref name="dataSource"/> is null.</exception>
     public static SpoDataLayerOptions UsePostgreSql(this SpoDataLayerOptions options, NpgsqlDataSource dataSource, Action<PostgreSqlProviderOptions>? configure = null)
     {
         ArgumentNullException.ThrowIfNull(options);

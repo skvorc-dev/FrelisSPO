@@ -77,9 +77,12 @@ internal static class AbstractionsMessages
         if (differences.Count == 1)
         {
             var only = differences[0];
+            if (only.ExpectedCollation is not null)
+                return IndexKeyCollationMismatch(only);
             return only.ActualType is not null ? UnsupportedColumnType(only) : SchemaMismatch(only.Kind, only.Table, only.Index ?? only.Column);
         }
-        var named = differences.Take(NamedDifferences).Select(d => d.ActualType is not null ? UnsupportedColumnType(d)
+        var named = differences.Take(NamedDifferences).Select(d => d.ExpectedCollation is not null ? IndexKeyCollationMismatch(d)
+            : d.ActualType is not null ? UnsupportedColumnType(d)
             : d.Kind == SpoSchemaMismatchKind.GeneratedLinkTableHasExtraColumns ? SchemaMismatch(d.Kind, d.Table, null)
             : (d.Index ?? d.Column) is { } part ? $"{d.Kind} {d.Table}.{part}" : $"{d.Kind} {d.Table}").ToList();
         if (differences.Count > NamedDifferences)
@@ -96,6 +99,10 @@ internal static class AbstractionsMessages
         }
         return string.Format(CultureInfo.CurrentUICulture, Get("SchemaMismatchMany"), differences.Count, string.Join("; ", named));
     }
+
+    private static string IndexKeyCollationMismatch(SpoSchemaDifference difference) =>
+        string.Format(CultureInfo.CurrentUICulture, Get("SchemaIndexKeyCollation"), difference.Table, difference.Index, difference.Column,
+            difference.ExpectedCollation, difference.ActualCollation ?? "—");
 
     private static string UnsupportedColumnType(SpoSchemaDifference difference) =>
         string.Format(CultureInfo.CurrentUICulture, Get("SchemaUnsupportedColumnType"), difference.Table, difference.Column,

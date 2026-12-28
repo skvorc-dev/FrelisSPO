@@ -4,6 +4,7 @@ using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Modules;
 using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Abstractions.Providers;
 using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Audit;
 using Frelis.SPO.Core.Model;
@@ -292,7 +293,10 @@ public abstract class RetentionPolicyTests(ProviderFixture fixture) : Conformanc
         var subjectId = Guid.NewGuid().ToString("D", CultureInfo.InvariantCulture);
         using (var tx = await conn.BeginTransactionAsync(CancellationToken.None))
         {
-            var v1 = await SubjectStateStore.SetStateAsync(true, model, conn, tx, tenantA, companyA, RetPolCustomer.SpoMetadata.Id.Value, subjectId, SubjectStateKind.Restricted, clock.GetUtcNow().UtcDateTime, "dpo-a", "dispute", CancellationToken.None);
+            var version = await SubjectStateStore.LockVersionAsync(true, model, conn, tx, () => new SpoSavepoint(1, 1), tenantA,
+                SpoLockMode.Exclusive, new SpoLockWait(TimeSpan.FromSeconds(10)), CancellationToken.None);
+            var v1 = await SubjectStateStore.SetStateAsync(true, model, conn, tx, tenantA, companyA, RetPolCustomer.SpoMetadata.Id.Value,
+                subjectId, SubjectStateKind.Restricted, version, clock.GetUtcNow().UtcDateTime, "dpo-a", "dispute", CancellationToken.None);
             Assert.Equal(1L, v1);
             await tx.CommitAsync(CancellationToken.None);
         }
@@ -304,8 +308,10 @@ public abstract class RetentionPolicyTests(ProviderFixture fixture) : Conformanc
 
         using (var tx = await conn.BeginTransactionAsync(CancellationToken.None))
         {
-            var lifted = await SubjectStateStore.LiftRestrictionAsync(true, model, conn, tx, tenantA, companyA, RetPolCustomer.SpoMetadata.Id.Value, subjectId, clock.GetUtcNow().UtcDateTime, "dpo-a", CancellationToken.None);
-            Assert.True(lifted);
+            var version = await SubjectStateStore.LockVersionAsync(true, model, conn, tx, () => new SpoSavepoint(1, 1), tenantA,
+                SpoLockMode.Exclusive, new SpoLockWait(TimeSpan.FromSeconds(10)), CancellationToken.None);
+            await SubjectStateStore.LiftRestrictionAsync(true, model, conn, tx, tenantA, companyA, RetPolCustomer.SpoMetadata.Id.Value,
+                subjectId, version, clock.GetUtcNow().UtcDateTime, "dpo-a", CancellationToken.None);
             await tx.CommitAsync(CancellationToken.None);
         }
 

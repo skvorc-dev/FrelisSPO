@@ -89,6 +89,9 @@
   <data name="SchemaMissingIndex" xml:space="preserve">
     <value>Baza podataka ne odgovara modelu: indeks '{1}' nedostaje u tablici '{0}'. Ništa nije promijenjeno.</value>
   </data>
+  <data name="SchemaIndexKeyCollation" xml:space="preserve">
+    <value>Indeks „{1}” tablice „{0}” za ključni stupac „{2}” koristi pravila razvrstavanja „{4}”. Stupac koristi „{3}”.</value>
+  </data>
   <data name="SchemaIndexDiffers" xml:space="preserve">
     <value>Baza podataka ne odgovara modelu: indeks '{1}' tablice '{0}' ima druge stupce, drugu jedinstvenost ili drugi uvjet. Ništa nije promijenjeno.</value>
   </data>

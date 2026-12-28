@@ -47,8 +47,10 @@ public sealed class SpoMiddleTierOptions
 
     /// <summary>Makes an entity reachable for the given operations.</summary>
     /// <typeparam name="T">An entity class of the served model.</typeparam>
-    /// <param name="access">The operations allowed; <see cref="SpoRemoteAccess.All"/> by default.</param>
+    /// <param name="access">The operations allowed. Defaults to <see cref="SpoRemoteAccess.All"/>.</param>
     /// <returns>These options, for chaining.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="access"/> is empty, contains unknown flags,
+    /// or enables search without read access.</exception>
     /// <remarks>Calling it again for the same class replaces its operations. A class that is not in the model is an error when the routes are mapped.</remarks>
     public SpoMiddleTierOptions Expose<T>(SpoRemoteAccess access = SpoRemoteAccess.All)
         where T : SPOLiteObject
@@ -69,6 +71,7 @@ public sealed class SpoMiddleTierOptions
     /// <param name="jsonContext">The application's source-generated JSON context that holds <typeparamref name="TArgs"/> and <typeparamref name="TResult"/>.</param>
     /// <param name="policy">The ASP.NET Core authorization policy a caller must satisfy; required.</param>
     /// <returns>These options, for chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="handler"/> or <paramref name="jsonContext"/> is null.</exception>
     /// <exception cref="ArgumentException">The name does not match the pattern, or is mapped already.</exception>
     /// <exception cref="SpoMiddleTierException">No policy (SPO1227), or an argument or result type that is or contains an entity class, or that the
     /// context does not hold (SPO1228).</exception>
@@ -103,6 +106,7 @@ public sealed class SpoMiddleTierOptions
     /// <param name="map">Called once per request after authentication; returns the identity, or null to refuse the request.</param>
     /// <returns>These options, for chaining.</returns>
     /// <remarks>Tenant and companies come only from here, never from a request field. Calling it again replaces the earlier function.</remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="map"/> is null.</exception>
     public SpoMiddleTierOptions MapIdentity(Func<ClaimsPrincipal, SpoRemoteIdentity?> map)
     {
         ArgumentNullException.ThrowIfNull(map);
@@ -123,6 +127,7 @@ public sealed class SpoMiddleTierOptions
     /// <param name="authenticate">Returns false to refuse the request, for example for a device the application does not trust.</param>
     /// <returns>These options, for chaining.</returns>
     /// <remarks>Calling it again replaces the earlier function.</remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="authenticate"/> is null.</exception>
     public SpoMiddleTierOptions UseRequestAuthenticator(Func<HttpContext, SpoRemoteIdentity, CancellationToken, ValueTask<bool>> authenticate)
     {
         ArgumentNullException.ThrowIfNull(authenticate);
@@ -149,6 +154,7 @@ public sealed class SpoMiddleTierOptions
     /// <para>The items decide what the server's rules allow, so the function is part of the application's trusted code. Calling it again replaces
     /// the earlier function.</para>
     /// </remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="items"/> is null.</exception>
     public SpoMiddleTierOptions UseContextItems(Func<SpoContextItemsRequest, CancellationToken, ValueTask> items)
     {
         ArgumentNullException.ThrowIfNull(items);
@@ -241,14 +247,15 @@ public sealed class SpoMiddleTierOptions
         set => maxCompanies = Positive(value);
     }
 
-    /// <summary>How long a request may run before it is cancelled; 30 seconds by default.</summary>
+    /// <summary>How long a request may run before it is cancelled. Defaults to 30 seconds.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is zero, negative or longer than one hour.</exception>
     public TimeSpan Timeout
     {
         get => timeout;
         set => timeout = value > TimeSpan.Zero && value <= TimeSpan.FromHours(1) ? value : throw new ArgumentOutOfRangeException(nameof(value));
     }
 
-    /// <summary>How long a commit's marker in the request log is kept; 24 hours by default.</summary>
+    /// <summary>How long commit and action markers are kept in the request log. Defaults to 24 hours.</summary>
     /// <remarks>
     /// Within this time a repeated request id answers from its marker instead of writing again, and <c>outcome</c> answers for it. A marker older
     /// than this (plus the hour a request id may run ahead of the server's clock) is purged on <see cref="RequestLogPurgeInterval"/>. A commit or action whose request id (a UUIDv7) is older than this is refused with
@@ -322,7 +329,7 @@ public sealed class SpoMiddleTierOptions
         set => maxFileTransfersPerUser = Positive(value);
     }
 
-    /// <summary>The largest content of one uploaded file; 128 MB by default. The limits of the model and its stores can only narrow it.</summary>
+    /// <summary>The largest content of one uploaded file; 128 MiB by default. The limits of the model and its stores can only narrow it.</summary>
     /// <exception cref="ArgumentOutOfRangeException">Not positive.</exception>
     public long MaxUploadBytes
     {
@@ -339,7 +346,7 @@ public sealed class SpoMiddleTierOptions
         set => maxPendingUploadsPerUser = Positive(value);
     }
 
-    /// <summary>The most bytes the uploads of one user that wait for a commit may hold together; 512 MB by default.</summary>
+    /// <summary>The most bytes the uploads of one user that wait for a commit may hold together; 512 MiB by default.</summary>
     /// <exception cref="ArgumentOutOfRangeException">Not positive.</exception>
     public long MaxPendingUploadBytesPerUser
     {

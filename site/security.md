@@ -1,7 +1,7 @@
 # Security
 
 <!-- spo-feature: security_rules -->
-Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.9`.
+Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.10`.
 
 `Frelis.SPO.Security` adds role-based access control, row-level criteria, protected fields, named operations, and sealed execution contexts to
 a Frelis SPO model. Every rule is enforced inside the ORM before SQL runs and inside every commit transaction; unsealed contexts are refused
@@ -33,7 +33,7 @@ var definition = new SpoModelBuilder()
         // Optional: how long a tenant's security version and user stamp are trusted before re-reading (default: 2 s).
         o.SecurityRefreshInterval(TimeSpan.FromSeconds(2));
 
-        // Optional: maximum compiled permission sets cached per process (default: 4096).
+        // Optional: bound for each of the permission and user caches (default: 4096).
         o.PermissionCacheSize(4096);
 
         // Protect sensitive fields in code (fail closed even before seeding).
@@ -59,9 +59,9 @@ var definition = new SpoModelBuilder()
 Create the security service once per data-layer factory:
 
 - **With `Frelis.SPO.Hosting`**: call `services.AddSpoSecurity()` alongside `services.AddSpo(...)`. This registers `ISpoSecurity` as a
-  singleton bound to the default data layer and wires `ISpoAuditAccess` (`SecurityAuditAccess`) so reading the audit trail needs the
+  singleton bound to the default data layer and wires `ISpoAuditAccess` through `SpoSecurity.CreateAuditAccess` so reading the audit trail needs the
   named operation `spo.audit.read`, and decrypting its protected values needs `spo.audit.decrypt`.
-- **Without Hosting**: call `var security = SpoSecurity.Create(definition, factory);`.
+- **Without Hosting**: call `var security = SpoSecurity.Create(definition, factory);`. Use `SpoSecurity.CreateAuditAccess(security)` to supply the audit access adapter.
 
 `UseSecurity` automatically registers the security module's tables (`spo_role`, `spo_role_implies`, `spo_access_rule`, `spo_protected_field`,
 `spo_member_grant`, `spo_operation_grant`, `spo_security_version`, and in built-in mode `spo_user`, `spo_user_role`, `spo_user_company`)
@@ -112,7 +112,7 @@ context = context.WithCompany(companyA);
   short-lived; close it when you end a user's access.
 - **Trust boundary**: `CreateContextAsync` requires the authenticated user key and its current security stamp. Built-in password, second-factor and passkey
   sign-in (since `0.1.0-alpha.6`, see [built-in sign-in](sign-in.md)) obtains a sealed context from verified credentials.
-- `RegenerateRecoveryCodesAsync` rotates the stamp and so refuses the context that asked. Since `0.1.0-alpha.7`: `RegenerateRecoveryCodesWithContextAsync` returns the codes together with a fresh context for the same user, tenant and company selection; if that context is refused after the commit its `Context` is null and the codes are still returned.
+- `RegenerateRecoveryCodesAsync` returns `SpoRecoveryCodesResult`. Regeneration rotates the stamp. The result carries the codes and a fresh context for the same user, tenant and company selection when available. If issuing the fresh context fails after the commit, the result still carries the codes and `Context` is null.
 
 #### What is built, and what the host still does
 
@@ -193,14 +193,14 @@ Passing `SpoExecutionContext.Create(...)`, a context sealed for a different mode
 
 ### Local application items
 
-`SpoSecurityOptions.UseContextItems` lets the application supply items when its local security service issues a context.
+`SpoSecurityOptions.ContextItems` lets the application supply items when its local security service issues a context.
 The synchronous callback runs once per issuance after the identity and initial company selection are validated.
 
 ```csharp
 builder.UseSecurity(o =>
 {
     o.ExternalIdentity();
-    o.UseContextItems((context, items) =>
+    o.ContextItems((context, items) =>
     {
         if (context.CurrentCompanyId is { } company)
             items.SetItem("app.company", company);
@@ -234,8 +234,7 @@ Exceeding either limit throws `SPO1395`. The errors omit item keys and values.
 - **Code roles**: declared via `o.Roles(...)` and seeded idempotently with `await security.SeedRolesAsync(tenantId, ct)` (also auto-seeded
   once per tenant on first async use). Code roles are immutable as data: attempts to edit, delete, or repoint their rules or implied edges
   are rejected (`SPO1301`–`SPO1303`). Role names differing only by case are refused at build time.
-- **Data roles**: roles stored only as rows of the security tables (`spo_role`, `spo_access_rule`, …). The permission check reads them, but
-  there is no public API yet to create or edit them: define roles in code, and assign them to users with `ISpoUserService.AssignRoleAsync`.
+- **Data roles**: managed at runtime with [`ISpoRoleService`](#administer-data-roles) in either identity mode.
 - **Rules** are purely additive (grants only, no deny rules); multiple rules for the same class and operation combine with logical OR.
 - **Row-level criteria**: stored as `SpoFilter` JSON with the rule. A rule whose criteria cannot be parsed or references a
   removed field grants nothing, is reported by `security.CheckRulesAsync(...)`, and emits `SpoTraceEvent.SecurityRuleBroken`.
@@ -268,6 +267,30 @@ Exceeding either limit throws `SPO1395`. The errors omit item keys and values.
   - `privacy.export`, `privacy.erase`, `privacy.restrict`, `privacy.policy` — the operations of [privacy requests](privacy-requests.md).
 
 ---
+
+### Administer data roles
+
+`AddSpoSecurity()` registers `ISpoRoleService`. Without dependency injection, use
+`SpoSecurity.CreateRoleService(definition)`. Open a local, persistent ObjectSpace for the caller and tenant.
+`GetRoles` lists role snapshots; `GetRole` looks up an exact name. To edit, keep the `Id` and `Version`
+from the snapshot and pass the whole edited record to `SaveRole`. Use a null `Id` to create a role.
+`SaveRole`, `DeleteRole`, and `SetFieldProtected` stage changes for the caller to commit. `DeleteRole` removes the role and its rules and links
+in both identity modes. With built-in identity it also removes the role’s stored user assignments. A stale version
+is a concurrency conflict: reload and review before retrying. An unchanged save writes nothing, and
+code-defined roles cannot be edited. Deletion also removes assignments to the data role.
+
+`Problems` describes unusable stored grants without exposing raw criteria. These grants are left untouched
+unless `SaveRole` is called with `removeProblems: true`; editing the `Problems` list itself has no effect.
+`GetProtectedFields` returns the field number even when it cannot resolve the field name.
+
+Nested and remote ObjectSpaces are not accepted. For a remote UI, register a [named server action](middle-tier.md#members-it-refuses):
+accept the edited role snapshot as the action input, resolve `ISpoRoleService` on the server, and call
+`SaveRoleAsync` with the action's local ObjectSpace and cancellation token. Let the action pipeline commit
+under the caller's identity; do not open a system ObjectSpace for this action.
+
+A security manager of the whole tenant may reactivate an account that holds `security.manage`; the right in one company is not enough.
+Only an administrator may touch an administrator's account.
+`ISpoUserService.RemoveCompany` uses the same rights as `AllowCompany`.
 
 ### Views
 
@@ -325,6 +348,7 @@ For example, `SpoUser.SecurityStamp` carries both exclusions so derived data sub
 - **Company on the change entry** (since `0.1.0-alpha.7`): a public `ISpoWriteGate` reads `change.CompanyId` (the target company) and `change.OriginalCompanyId` (the company before an update, delete, restore or purge) from the `SpoChangeEntry`. Both are null outside company mode and for a class without a company, and equal what the security package's own gate decides on.
 - **Pre-flight checks (`CanAsync`)**: call `await security.CanAsync(context, SpoOperations.Delete, typeof(Invoice), ct)` (or pass a loaded
   instance) to ask the same compiled permission set whether an operation is allowed before offering a command.
+  A read check on a derived class applies the grants of every class up to the root. When given an object, it applies each level's criteria too. The security-management grant follows the same security-class read rules as a query.
 
 ---
 
@@ -350,9 +374,11 @@ For example, `SpoUser.SecurityStamp` carries both exclusions so derived data sub
 ## Cache, refresh and commit re-check
 
 Compiled permission sets are immutable and cached per `(tenant, user, company, securityVersion, stamp/roles)`.
+`PermissionCacheSize` bounds the compiled sets and the built-in user observations separately. Both give recently used entries
+a second chance during eviction.
 
 - **Reads**: each process trusts its observed tenant `SpoSecurityVersion` and built-in user `SecurityStamp` for `SecurityRefreshInterval`
-  (default 2 seconds). Local commits that change security data evict the tenant's cache immediately through the security change sink.
+  (default 2 seconds). Local commits that change security data evict that tenant's permission sets and user observations immediately.
 - **Writes**: inside the transaction of every commit with work, before the write gate runs, and of every set statement (`ExecuteUpdate`, `ExecuteDelete`) and raw write, the runtime re-checks the tenant's stored
   `SpoSecurityVersion` (and user stamp in built-in mode) under a shared lock so a write never commits against stale rules.
   On a named data layer the security data is read on another connection without a lock: a rule changed in the last moments of the write can be missed.

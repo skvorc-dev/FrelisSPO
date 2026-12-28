@@ -12,6 +12,9 @@ namespace Frelis.SPO.Core.Data;
 /// </remarks>
 internal interface IRowLockConnection
 {
+    /// <summary>Whether the provider's write transaction already excludes every other writer.</summary>
+    bool WriteTransactionSerializesWriters => false;
+
     /// <summary>Reads the row with the given key and locks it in <paramref name="mode"/>; must run inside a transaction.</summary>
     /// <param name="table">The table; it needs a primary key.</param>
     /// <param name="key">The key: one value per primary-key column, in key order. It reaches the database as parameters.</param>

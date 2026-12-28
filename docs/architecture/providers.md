@@ -559,12 +559,16 @@ Schema.SpoNamingConvention.SnakeCase = 1 -> Schema.SpoNamingConvention
 Schema.SpoSchemaDifference
 Schema.SpoSchemaDifference.AcceptedTypes.get -> string?
 Schema.SpoSchemaDifference.AcceptedTypes.init -> void
+Schema.SpoSchemaDifference.ActualCollation.get -> string?
+Schema.SpoSchemaDifference.ActualCollation.init -> void
 Schema.SpoSchemaDifference.ActualType.get -> string?
 Schema.SpoSchemaDifference.ActualType.init -> void
 Schema.SpoSchemaDifference.Column.get -> string?
 Schema.SpoSchemaDifference.Column.init -> void
 Schema.SpoSchemaDifference.Deconstruct(out Schema.SpoSchemaMismatchKind Kind, out string! Table, out string? Column) -> void
 Schema.SpoSchemaDifference.Equals(Schema.SpoSchemaDifference other) -> bool
+Schema.SpoSchemaDifference.ExpectedCollation.get -> string?
+Schema.SpoSchemaDifference.ExpectedCollation.init -> void
 Schema.SpoSchemaDifference.Index.get -> string?
 Schema.SpoSchemaDifference.Index.init -> void
 Schema.SpoSchemaDifference.Kind.get -> Schema.SpoSchemaMismatchKind

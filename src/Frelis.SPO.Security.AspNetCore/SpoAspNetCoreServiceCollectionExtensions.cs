@@ -6,7 +6,7 @@ using Frelis.SPO.Hosting;
 namespace Frelis.SPO.Security.AspNetCore;
 
 /// <summary>
-/// Registers FrankenSPO's ASP.NET Core authentication hand-off (external identity mode, D-89, D-149, card P1.F14.13, and built-in mode).
+/// Registers the Frelis SPO ASP.NET Core authentication hand-off (external identity mode, D-89, D-149, card P1.F14.13, and built-in mode).
 /// </summary>
 /// <remarks>Experimental (D-64).</remarks>
 public static class SpoAspNetCoreServiceCollectionExtensions
@@ -38,11 +38,13 @@ public static class SpoAspNetCoreServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Adds the FrankenSPO authentication hand-off middleware to the ASP.NET Core request pipeline.
-    /// Place it after the host's <c>UseAuthentication()</c> and before endpoints that resolve <c>ISpoObjectSpace</c>.
+    /// Adds the Frelis SPO authentication hand-off middleware to the ASP.NET Core request pipeline.
+    /// Place it after the host's <c>UseAuthentication()</c> and before the request first resolves <c>ISpoObjectSpace</c>.
+    /// On success the middleware supplies the request's execution context and cancellation token to the scoped ObjectSpace.
     /// </summary>
     /// <param name="app">The application builder.</param>
     /// <returns><paramref name="app"/>, for chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="app"/> is null.</exception>
     public static IApplicationBuilder UseSpoAuthentication(this IApplicationBuilder app)
     {
         ArgumentNullException.ThrowIfNull(app);

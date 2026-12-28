@@ -432,8 +432,7 @@ internal sealed partial class SpoObjectSpace
                         connection,
                         transaction,
                         () => new SpoSavepoint(RunSavepointDepth, ++runSavepoints),
-                        Context,
-                        SystemReason,
+                        new SpoLockWait(block?.LockWait ?? model.LockWait), Context, SystemReason,
                         KeyTenant,
                         companyId,
                         info.Metadata,
@@ -502,7 +501,8 @@ internal sealed partial class SpoObjectSpace
                 await RunWriteAsync(async, async transaction =>
                 {
                     restricted = await SubjectRestriction.RestrictInTransactionAsync(
-                        async, model, connection, transaction, Context, SystemReason,
+                        async, model, connection, transaction, () => new SpoSavepoint(RunSavepointDepth, ++runSavepoints),
+                        new SpoLockWait(block?.LockWait ?? model.LockWait), Context, SystemReason,
                         KeyTenant, companyId, info.Metadata, rootEntityId, subjectKeyText, cleaned, ct);
                     return 0;
                 }, ct);
@@ -556,7 +556,8 @@ internal sealed partial class SpoObjectSpace
                 await RunWriteAsync(async, async transaction =>
                 {
                     lifted = await SubjectRestriction.LiftInTransactionAsync(
-                        async, model, connection, transaction, Context, SystemReason,
+                        async, model, connection, transaction, () => new SpoSavepoint(RunSavepointDepth, ++runSavepoints),
+                        new SpoLockWait(block?.LockWait ?? model.LockWait), Context, SystemReason,
                         KeyTenant, companyId, info.Metadata, rootEntityId, subjectKeyText, cleaned, ct);
                     return 0;
                 }, ct);
@@ -678,8 +679,7 @@ internal sealed partial class SpoObjectSpace
                 int batchErased = 0, batchSkippedChanged = 0, batchSkippedRestricted = 0;
                 await RunWriteAsync(async, async transaction =>
                 {
-                    // Read inside each batch's transaction: a restriction set while the run goes on counts too.
-                    var restrictedRows = await SubjectStateStore.ReadTenantStatesAsync(async, model, connection, KeyTenant, SubjectStateKind.Restricted, ct);
+                    var restrictedRows = await ReadRestrictedForWriteAsync(async, transaction, ct);
                     var restrictedSet = new HashSet<(string Entity, string SubjectKey)>();
                     foreach (var r in restrictedRows)
                         restrictedSet.Add((model.FindEntity(r.EntityId)?.Metadata.ClrName ?? r.EntityId.ToString("D"), r.SubjectKey));
@@ -705,6 +705,10 @@ internal sealed partial class SpoObjectSpace
             Leave(nested);
         }
     }
+
+    private ValueTask<List<SubjectStateRow>> ReadRestrictedForWriteAsync(bool async, ISpoTransaction transaction, CancellationToken ct)
+        => SubjectStateStore.ReadRestrictedForWriteAsync(async, model, connection, transaction,
+            () => new SpoSavepoint(RunSavepointDepth, ++runSavepoints), KeyTenant, new SpoLockWait(block?.LockWait ?? model.LockWait), ct);
 
     private void ForgetCleanTrackedAfterErase()
     {

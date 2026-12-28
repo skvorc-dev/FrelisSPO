@@ -7,7 +7,7 @@ namespace Frelis.SPO.Abstractions.Audit;
 /// </summary>
 /// <remarks>
 /// Fail closed: without a registered implementation, only a system ObjectSpace holds audit permissions. The security package
-/// provides <c>SecurityAuditAccess</c>, mapping <see cref="SpoAuditPermission"/> to the named operations
+/// provides <c>SpoSecurity.CreateAuditAccess</c>, mapping <see cref="SpoAuditPermission"/> to the named operations
 /// <c>spo.audit.read</c>, <c>spo.audit.decrypt</c> and <c>spo.impersonate</c>. Experimental (D-64).
 /// </remarks>
 public interface ISpoAuditAccess

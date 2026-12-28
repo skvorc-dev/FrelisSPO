@@ -46,14 +46,22 @@ public sealed class SpoEntityPermissions
     /// <summary>The protected fields of this class whose read or write is denied to the caller.</summary>
     public IReadOnlyList<SpoFieldPermission> ProtectedFields { get; }
 
-    /// <summary>Whether reading <paramref name="propertyName"/> is not denied by a protected-field restriction.</summary>
+    /// <summary>Checks the snapshot's protected-field read restrictions for a CLR property name.</summary>
+    /// <param name="propertyName">The field's CLR property name.</param>
+    /// <returns>True when the snapshot has no read restriction for the name, including a name absent from the snapshot.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="propertyName"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="propertyName"/> is empty.</exception>
     public bool CanReadField(string propertyName)
     {
         ArgumentException.ThrowIfNullOrEmpty(propertyName);
         return !byName.TryGetValue(propertyName, out var field) || !field.ReadDenied;
     }
 
-    /// <summary>Whether writing <paramref name="propertyName"/> is not denied by a protected-field restriction.</summary>
+    /// <summary>Checks the snapshot's protected-field write restrictions for a CLR property name.</summary>
+    /// <param name="propertyName">The field's CLR property name.</param>
+    /// <returns>True when the snapshot has no write restriction for the name, including a name absent from the snapshot.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="propertyName"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="propertyName"/> is empty.</exception>
     public bool CanWriteField(string propertyName)
     {
         ArgumentException.ThrowIfNullOrEmpty(propertyName);

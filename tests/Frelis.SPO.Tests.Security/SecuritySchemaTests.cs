@@ -409,7 +409,7 @@ public abstract class SecuritySchemaTests(ProviderFixture fixture) : Conformance
         var enrollment = await security.BeginTotpEnrollmentAsync(signedIn.Context!);
         var confirmed = await security.ConfirmTotpEnrollmentAsync(null, enrollment.Pending, TotpCode(enrollment));
         Assert.Equal(SpoSignInStatus.Succeeded, confirmed.Status);
-        var codes = await security.RegenerateRecoveryCodesWithContextAsync(confirmed.Context!);
+        var codes = await security.RegenerateRecoveryCodesAsync(confirmed.Context!);
 
         // spo_passkey.
         using var authenticator = new SoftwareAuthenticator();
@@ -622,6 +622,41 @@ public abstract class SecuritySchemaTests(ProviderFixture fixture) : Conformance
         Assert.Equal(encoded, persisted.PasswordHash);
         Assert.NotEqual(previous, persisted.SecurityStamp);
         Assert.Single(await check.Audit.Query().ToListAsync(), entry => entry.Kind == SpoAuditKind.PasswordChanged);
+    }
+
+    [ConformanceTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AServerCredentialChangeChecksExternalLoginsInTheCommitMode(bool async)
+    {
+        var definition = new SpoModelBuilder().UseSecurity(SpoPasswordPolicy.Default, options => options
+            .UserType<CredentialInvariantUser>().PasswordLogin(SpoPasswordLogin.DisabledWhenExternalLinked))
+            .AddModule<CredentialInvariantUserModule>().Define();
+        var checks = new List<bool>();
+        var provider = CommitFaultProvider.Wrap(NewProvider());
+        provider.OnQueryMode = (query, asynchronous) =>
+        {
+            if (query.Table.Name == "spo_user_login")
+                checks.Add(asynchronous);
+        };
+        using var factory = SpoDataLayers.Create(layers => layers.Default(definition, provider,
+            provider.HasConnectionSource ? null : Db.ConnectionString, o => o.AllowSystemObjectSpace = true));
+        await using var space = factory.CreateSystemObjectSpace("test credential validation");
+        var user = space.CreateObject<CredentialInvariantUser>();
+        user.UserName = "late-credential-check";
+        user.PasswordHash = PhcString.Write(65536, 3, new byte[16], Enumerable.Repeat((byte)1, 32).ToArray());
+        await space.CommitChangesAsync();
+        checks.Clear();
+
+        user.CredentialForServerSaving = PhcString.Write(65536, 3, new byte[16], new byte[32]);
+        user.DisplayName = "Updated";
+        if (async)
+            await space.CommitChangesAsync();
+        else
+            space.CommitChanges();
+
+        Assert.NotEmpty(checks);
+        Assert.All(checks, mode => Assert.Equal(async, mode));
     }
 
     [ConformanceTheory]

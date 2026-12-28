@@ -89,6 +89,9 @@
   <data name="SchemaMissingIndex" xml:space="preserve">
     <value>La base de datos no coincide con el modelo: falta el índice '{1}' en la tabla '{0}'. No se cambió nada.</value>
   </data>
+  <data name="SchemaIndexKeyCollation" xml:space="preserve">
+    <value>El índice «{1}» de la tabla «{0}» usa la intercalación «{4}» en la columna clave «{2}». La columna usa «{3}».</value>
+  </data>
   <data name="SchemaIndexDiffers" xml:space="preserve">
     <value>La base de datos no coincide con el modelo: el índice '{1}' de la tabla '{0}' tiene otras columnas, otra unicidad u otra condición. No se cambió nada.</value>
   </data>

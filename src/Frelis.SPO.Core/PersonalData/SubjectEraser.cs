@@ -24,6 +24,7 @@ internal static class SubjectEraser
         ISpoConnection connection,
         ISpoTransaction transaction,
         Func<SpoSavepoint> savepoint,
+        SpoLockWait wait,
         ISpoExecutionContext context,
         string? systemReason,
         Guid tenantId,
@@ -38,6 +39,8 @@ internal static class SubjectEraser
         Func<CancellationToken, ValueTask>? beforeAuditHook,
         CancellationToken cancellationToken)
     {
+        var version = await SubjectStateStore.LockVersionAsync(async, model, connection, transaction, savepoint,
+            tenantId, SpoLockMode.Exclusive, wait, cancellationToken).ConfigureAwait(false);
         var existing = await SubjectStateStore.FindStateBySubjectAsync(
             async,
             model,
@@ -63,6 +66,7 @@ internal static class SubjectEraser
             rootEntityId,
             subjectKeyText,
             SubjectStateKind.Erased,
+            version,
             erasedAt,
             actor,
             cleanedReason,

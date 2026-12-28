@@ -159,7 +159,7 @@ if table_problems:
 # marker "<!-- spo-feature: key, key -->" naming features (or provider:<key>), then the visible line "Available since `<version>`. Current
 # pre-release: `<newest tagged build>`." for the earliest 'since' of those keys, or "Planned, not released yet" when none of them is in a build. The tagged builds are listed here,
 # because a CI checkout may have no tags.
-TAGGED_RELEASES = ("0.1.0-alpha.1", "0.1.0-alpha.2", "0.1.0-alpha.3", "0.1.0-alpha.4.1", "0.1.0-alpha.4.2", "0.1.0-alpha.5", "0.1.0-alpha.6", "0.1.0-alpha.7", "0.1.0-alpha.8", "0.1.0-alpha.9")
+TAGGED_RELEASES = ("0.1.0-alpha.1", "0.1.0-alpha.2", "0.1.0-alpha.3", "0.1.0-alpha.4.1", "0.1.0-alpha.4.2", "0.1.0-alpha.5", "0.1.0-alpha.6", "0.1.0-alpha.7", "0.1.0-alpha.8", "0.1.0-alpha.9", "0.1.0-alpha.10")
 SITE_EXEMPT = {"index.md", "setup.md", "status.md", "comparison.md", "first-steps.md", "benchmarks.md"}
 RELEASED_STATUSES = ("implemented", "tested", "provider-verified", "release-ready", "experimental")
 feature_marker = re.compile(r"^<!-- spo-feature: ([a-z0-9_:, ]+) -->$")
@@ -210,7 +210,7 @@ if since_problems:
 fixture = root / "scripts/fixtures/since-negative"
 fixture_problems = check_since(json.loads((fixture / "features.json").read_text(encoding="utf-8")), fixture / "site")
 for expected_problem in ("site/no-line.md: the line under the marker", "site/no-marker.md: no '<!-- spo-feature", "site/wrong-line.md: the line under the marker must be 'Planned, not released yet'",
-                         "since.alpha_feature: 0.1.0-alpha.10 is not a tagged release", "since.unknown_feature: not a feature", "since.planned_feature: the status is planned"):
+                         "since.alpha_feature: 0.1.0-alpha.11 is not a tagged release", "since.unknown_feature: not a feature", "since.planned_feature: the status is planned"):
     if not any(problem.startswith(expected_problem) for problem in fixture_problems):
         raise SystemExit(f"The 'since' rule did not report '{expected_problem}' on {fixture.relative_to(root)}: {fixture_problems}")
 if any("good.md" in problem for problem in fixture_problems):

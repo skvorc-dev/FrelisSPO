@@ -19,6 +19,8 @@ public static class SpoMiddleTierServiceCollectionExtensions
     /// <param name="services">The service collection.</param>
     /// <param name="configure">Exposes entities, maps the identity and sets the limits.</param>
     /// <returns><paramref name="services"/>, for chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> or <paramref name="configure"/> is null.</exception>
+    /// <exception cref="ArgumentException">A middle-tier server was already registered on <paramref name="services"/>.</exception>
     /// <exception cref="SpoMiddleTierException"><see cref="SpoMiddleTierOptions.MapIdentity"/> was not called (SPO1202).</exception>
     /// <exception cref="ArgumentException"><c>AddSpoMiddleTier</c> was already called on <paramref name="services"/>: a server has one set of options, and a second call would not be applied.</exception>
     public static IServiceCollection AddSpoMiddleTier(this IServiceCollection services, Action<SpoMiddleTierOptions> configure)

@@ -28,6 +28,8 @@ public static class SpoMiddleTierEndpointRouteBuilderExtensions
     /// <param name="endpoints">The application's endpoints.</param>
     /// <param name="pattern">The base path; <c>/spo</c> by default.</param>
     /// <returns>The group of the routes, for the application's own conventions.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="endpoints"/> or <paramref name="pattern"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="pattern"/> is empty or whitespace.</exception>
     /// <exception cref="SpoMiddleTierException">No authentication scheme (SPO1201); anonymous access outside Development (SPO1203); an exposed
     /// class not in the model (SPO1204); an exposed class whose hierarchy root is security relevant (SPO1490); no <c>AddSpoMiddleTier</c> or no default data layer (SPO1205); a model without
     /// <c>UseMiddleTierRequestLog</c> (SPO1224); no cursor keys outside Development (SPO1229); named server actions without the authorization services, or naming a policy the default policy

@@ -643,6 +643,34 @@ public abstract class SecurityRuleTests(ProviderFixture fixture) : ConformanceTe
         Assert.Single(fleet.CriteriaOf(VehicleId, SpoOperations.Create));
     }
 
+    [ConformanceFact]
+    public async Task ReadQuestionsForDerivedRowsApplyEachBaseGrantAndItsCriteria()
+    {
+        using var env = await MakeAsync(SecurityCase.External, roles: r =>
+        {
+            r.Add("Test.DerivedOnly").Allow<RuleVehicle>(SpoOperations.Read);
+            r.Add("Test.DerivedAndBase").Allow<RuleAsset>(SpoOperations.Read, a => a.Name == "allowed")
+                .Allow<RuleVehicle>(SpoOperations.Read);
+        });
+        await using var setup = SystemSpace(env);
+        var allowed = setup.CreateObject<RuleVehicle>();
+        allowed.Name = "allowed";
+        var refused = setup.CreateObject<RuleVehicle>();
+        refused.Name = "refused";
+        await setup.CommitChangesAsync();
+
+        var derivedOnly = await ActorAsync(env, "Test.DerivedOnly");
+        Assert.False(await env.Security.CanAsync(derivedOnly, SpoOperations.Read, typeof(RuleVehicle)));
+        Assert.False(await env.Security.CanAsync(derivedOnly, SpoOperations.Read, allowed));
+
+        var derivedAndBase = await ActorAsync(env, "Test.DerivedAndBase");
+        Assert.True(await env.Security.CanAsync(derivedAndBase, SpoOperations.Read, typeof(RuleVehicle)));
+        Assert.True(await env.Security.CanAsync(derivedAndBase, SpoOperations.Read, allowed));
+        Assert.False(await env.Security.CanAsync(derivedAndBase, SpoOperations.Read, refused));
+        await using var reading = Open(env, derivedAndBase);
+        Assert.Equal(allowed.Id, Assert.Single(await reading.Query<RuleVehicle>().ToListAsync()).Id);
+    }
+
     // ---- rules defined in code ----
 
     [ConformanceTheory]

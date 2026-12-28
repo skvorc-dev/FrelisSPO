@@ -14,12 +14,14 @@ public static class SqlServerModelExtensions
 {
     /// <summary>Opens an ObjectSpace that works on the application's own connection and, if given, inside its transaction.</summary>
     /// <param name="model">A model built with <see cref="SqlServerProvider"/>.</param>
-    /// <param name="connection">An open connection; it stays the application's and is never closed by FrankenSPO.</param>
+    /// <param name="connection">An open connection; it stays the application's and is never closed by Frelis SPO.</param>
     /// <param name="transaction">The application's transaction on that connection, or null. Each commit is a savepoint in it; the application commits or rolls back.</param>
     /// <param name="context">The execution context, or null.</param>
-    /// <param name="schemaMode">How the schema is checked; the default checks and never creates. <c>Migrate</c> is refused.</param>
+    /// <param name="schemaMode">How the schema is checked. Null uses <see cref="SpoSchemaMode.RequireCurrent"/> for a model in that mode, and <see cref="SpoSchemaMode.CheckOnly"/> otherwise.</param>
     /// <returns>The ObjectSpace.</returns>
-    /// <exception cref="SpoApplicationConnectionException">The connection is not open, or the transaction belongs to another connection.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="model"/> or <paramref name="connection"/> is null.</exception>
+    /// <exception cref="SpoApplicationConnectionException">The connection is closed (<c>SPO1062</c>), or the transaction belongs to another connection or has ended (<c>SPO1063</c>).</exception>
+    /// <exception cref="ArgumentException">The model was built with a different provider, or <paramref name="schemaMode"/> is <see cref="SpoSchemaMode.Migrate"/>.</exception>
     /// <exception cref="SpoSqlServerActivationException">The server, the database or the connection's settings are refused.</exception>
     /// <remarks>
     /// The first open of a database in a schema mode checks the schema on this connection. Inside a transaction that check cannot be repeated

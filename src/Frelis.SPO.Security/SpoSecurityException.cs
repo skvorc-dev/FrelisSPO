@@ -200,6 +200,8 @@ public sealed class SpoSecurityException : Exception, Frelis.SPO.Core.Model.ISpo
     internal static SpoSecurityException WrongMode(bool external) =>
         new(ServiceMisuse, external ? SecurityMessages.WrongModeExternal : SecurityMessages.WrongModeBuiltIn);
 
+    internal static SpoSecurityException CodeRoleDenied() => new(CodeRoleLocked, SecurityMessages.CodeRoleLocked);
+
     internal static SpoSecurityException InvalidRoleDefinition(string detail) => new(RoleDefinitionInvalid, SecurityMessages.RoleDefinitionInvalid(detail));
 
     internal static SpoSecurityException RowsExcluded() => new(ServiceMisuse, SecurityMessages.RowsExcluded);
