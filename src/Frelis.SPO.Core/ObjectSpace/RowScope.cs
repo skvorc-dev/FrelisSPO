@@ -918,12 +918,14 @@ internal sealed class RowScope
     /// <param name="checkedAs">For the first statement of the write of a hierarchy object (card P1.F2b.13), its class: the statement carries the
     /// filters of that class and its ancestors; <paramref name="operation"/> then names the operation. Null for any other statement.</param>
     public int Update(ISpoConnection connection, ISpoTransaction transaction, SchemaTable table, SpoKeyValue key, IReadOnlyList<SpoColumnValue> changes,
-        string? versionColumn, long? expectedVersion, SpoOperation? operation = SpoOperation.Update, EntityInfo? checkedAs = null, SpoWriteOperation? exactWrite = null) =>
-        connection.Update(transaction, KeyedFor(table, operation, checkedAs, exactWrite), Key(table, key), changes, versionColumn, expectedVersion);
+        string? versionColumn, long? expectedVersion, SpoOperation? operation = SpoOperation.Update, EntityInfo? checkedAs = null,
+        SpoWriteOperation? exactWrite = null, SpoPredicate? referenceCheck = null) =>
+        connection.Update(transaction, KeyedFor(table, operation, checkedAs, exactWrite, referenceCheck), Key(table, key), changes, versionColumn, expectedVersion);
 
     public Task<int> UpdateAsync(ISpoConnection connection, ISpoTransaction transaction, SchemaTable table, SpoKeyValue key, IReadOnlyList<SpoColumnValue> changes,
-        string? versionColumn, long? expectedVersion, CancellationToken ct, SpoOperation? operation = SpoOperation.Update, EntityInfo? checkedAs = null, SpoWriteOperation? exactWrite = null) =>
-        connection.UpdateAsync(transaction, KeyedFor(table, operation, checkedAs, exactWrite), Key(table, key), changes, versionColumn, expectedVersion, ct);
+        string? versionColumn, long? expectedVersion, CancellationToken ct, SpoOperation? operation = SpoOperation.Update, EntityInfo? checkedAs = null,
+        SpoWriteOperation? exactWrite = null, SpoPredicate? referenceCheck = null) =>
+        connection.UpdateAsync(transaction, KeyedFor(table, operation, checkedAs, exactWrite, referenceCheck), Key(table, key), changes, versionColumn, expectedVersion, ct);
 
     public int Delete(ISpoConnection connection, ISpoTransaction transaction, SchemaTable table, SpoKeyValue key, string? versionColumn = null, long? expectedVersion = null,
         Guid? company = null, EntityInfo? checkedAs = null, bool scopeOnly = false, SpoWriteOperation? exactWrite = null) =>
@@ -934,8 +936,13 @@ internal sealed class RowScope
         connection.DeleteAsync(transaction, scopeOnly ? KeyedTable(table, null) : KeyedFor(table, SpoOperation.Delete, checkedAs, exactWrite), Key(table, key, company), versionColumn, expectedVersion, ct);
 
     // A statement of a hierarchy object that is not its first carries the scope alone (card P1.F2b.13); without a class the table's own answer.
-    private SchemaTable KeyedFor(SchemaTable table, SpoOperation? operation, EntityInfo? checkedAs, SpoWriteOperation? exactWrite) =>
-        checkedAs is null ? KeyedTable(table, operation, exactWrite) : operation is { } op ? KeyedWriteTable(table, op, checkedAs, exactWrite) : KeyedTable(table, null);
+    private SchemaTable KeyedFor(SchemaTable table, SpoOperation? operation, EntityInfo? checkedAs, SpoWriteOperation? exactWrite,
+        SpoPredicate? referenceCheck = null)
+    {
+        var keyed = checkedAs is null ? KeyedTable(table, operation, exactWrite)
+            : operation is { } op ? KeyedWriteTable(table, op, checkedAs, exactWrite) : KeyedTable(table, null);
+        return referenceCheck is null ? keyed : WithTypeFilter(keyed, referenceCheck);
+    }
 
     /// <summary>
     /// The counter request of a sequential number for the stored tables (D-87): the tenant goes with it, so the counter row is the

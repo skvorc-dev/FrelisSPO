@@ -54,7 +54,7 @@ internal sealed partial class SpoObjectSpace
             Checkpoint(ct);
             var ownerCompany = owner.Info.Table.CompanyColumn is null ? Guid.Empty : await CompanyOfAsync(async, owner.Info, owner.Entity, 0, ct) ?? Guid.Empty;
             var fileCompany = file.Info.Table.CompanyColumn is null ? Guid.Empty : await CompanyOfAsync(async, file.Info, file.Entity, 0, ct) ?? Guid.Empty;
-            var slot = await SlotOfAsync(async, owner, property.Protection, property.SubjectPath, property.Association.Name, ownerCompany, ct);
+            var slot = await SlotOfAsync(async, owner, property.Protection, property.SubjectPath, property.Association.Name, ownerCompany, ct, checkFirstReference: true);
             var id = ((SpoFileBase)file.Entity).Id;
             StagedContent encrypted;
             using (var key = await chain.GetActiveKeyAsync(async, connection, transaction, () => new SpoSavepoint(RunSavepointDepth, ++runSavepoints), scope,
