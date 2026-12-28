@@ -260,13 +260,18 @@ internal sealed partial class SpoObjectSpace : ISearchHasher
     /// </summary>
     private ValueTask ResealDownstreamAsync(bool async, ISpoTransaction transaction, List<Tracked> writes, CancellationToken ct)
     {
-        if (remote is not null || !(model.HasProtectedFields || model.HasProtectedContent) || !model.SubjectPaths.HasDownstream || writes.Count == 0)
+        if (remote is not null || !model.SubjectPaths.HasDownstream || DownstreamReseals(writes) is not { } triggers)
             return ValueTask.CompletedTask;
+        return ResealDownstreamCoreAsync(async, transaction, triggers, ct);
+    }
 
+    // Both discovery and writing use the same changed persistent reference, including those involved only in file reseals.
+    private List<(Tracked Middle, DownstreamResealEntry Entry)>? DownstreamReseals(IEnumerable<Tracked> rows)
+    {
         List<(Tracked Middle, DownstreamResealEntry Entry)>? triggers = null;
-        foreach (var tracked in writes)
+        foreach (var tracked in rows)
         {
-            if (!tracked.Entity.SpoHasChanges)
+            if (tracked.IsNew || tracked.SkipsDatabase || RowGoes(tracked) || !tracked.Entity.SpoHasChanges)
                 continue;
             var fields = model.SubjectPaths.DownstreamOf(RootOf(tracked.Info.Metadata));
             if (fields.Count == 0)
@@ -281,7 +286,7 @@ internal sealed partial class SpoObjectSpace : ISearchHasher
                         (triggers ??= []).Add((tracked, entry));
             }
         }
-        return triggers is null ? ValueTask.CompletedTask : ResealDownstreamCoreAsync(async, transaction, triggers, ct);
+        return triggers;
     }
 
     private async ValueTask ResealDownstreamCoreAsync(
@@ -301,7 +306,8 @@ internal sealed partial class SpoObjectSpace : ISearchHasher
             foreach (var (middle, entry) in triggers)
             {
                 var middleKey = middle.Key.ValueAt(0);
-                var newSubject = await ResolveForwardSubjectAsync(async, middle.Info, middleKey, middle.Entity, entry.Path, entry.Hops, entry.HopIndex, ct);
+                var newSubject = await SubjectOfAsync(async, middle, entry.Path, entry.Hops[entry.HopIndex].Association.Name, ct,
+                    sealing: true, firstHop: entry.HopIndex);
                 if (entry.HopIndex == 1)
                 {
                     var match = new SpoComparisonPredicate(entry.Hops[0].ForeignKeyColumn, SpoComparisonOperator.Equal, middleKey);
@@ -374,49 +380,6 @@ internal sealed partial class SpoObjectSpace : ISearchHasher
             (info, key) = (target, next);
         }
         return KeyStore.Slot.Purpose(KeyKind.Unattributed, company);
-    }
-
-    // Walks forward from a changed middle row along hops[startHop..^1] to find the new data subject, with a cycle guard.
-    private async ValueTask<(EntityId Class, object Key, bool CompanyOwned)?> ResolveForwardSubjectAsync(
-        bool async,
-        EntityInfo currentInfo,
-        object currentKey,
-        SPOLiteObject? currentEntity,
-        IReadOnlyList<int> path,
-        IReadOnlyList<SubjectPathHop> hops,
-        int startHop,
-        CancellationToken ct)
-    {
-        var visited = new HashSet<(EntityId Root, string KeyText)> { (RootOf(currentInfo.Metadata), BoundData.RowKeyText(currentKey)) };
-        for (var hop = startHop; hop < hops.Count; hop++)
-        {
-            object? nextKey;
-            if (currentEntity is not null)
-            {
-                var prop = currentInfo.Metadata.Properties.FirstOrDefault(p => p.Number == path[hop]);
-                if (prop?.GetValue is not { } read)
-                    return null;
-                nextKey = read(currentEntity);
-            }
-            else
-            {
-                nextKey = (await QueryForeignKeyAsync(async, currentInfo, currentKey, hops[hop].ForeignKeyColumn, ct)).Value;
-            }
-            if (nextKey is null)
-                return null;
-
-            var target = hops[hop].Target;
-            if (hop == hops.Count - 1)
-                return (RootOf(target.Metadata), nextKey, target.Table.CompanyColumn is not null);
-
-            if (!visited.Add((RootOf(target.Metadata), BoundData.RowKeyText(nextKey))))
-                return null;
-
-            currentEntity = map.TryGetValue((target.Identity, new SpoKeyValue(nextKey)), out var held) ? held.Entity : null;
-            currentInfo = target;
-            currentKey = nextKey;
-        }
-        return null;
     }
 
     private async ValueTask<(bool Found, object? Value)> QueryForeignKeyAsync(bool async, EntityInfo info, object rowKey, string fkColumn,
