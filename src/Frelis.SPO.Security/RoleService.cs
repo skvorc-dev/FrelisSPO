@@ -302,7 +302,8 @@ internal sealed class RoleService(SecurityRealm realm, RuleModel model, IReadOnl
             rows = await ReadRowsAsync(space, id, async, token).ConfigureAwait(false);
             incoming = await CurrentAsync(space, space.Query<SpoRoleImplies>().Where(e => e.ImpliedRoleId == id && e.RoleId != id),
                 e => e.ImpliedRoleId == id && e.RoleId != id, async, token).ConfigureAwait(false);
-            assignments = await CurrentAsync(space, space.Query<SpoUserRole>().Where(r => r.RoleId == id), r => r.RoleId == id, async, token).ConfigureAwait(false);
+            assignments = realm.IsExternal ? [] : await CurrentAsync(space,
+                space.Query<SpoUserRole>().Where(r => r.RoleId == id), r => r.RoleId == id, async, token).ConfigureAwait(false);
         }
         token.ThrowIfCancellationRequested();
         foreach (var row in rows.Rules.Cast<SPOLiteObject>().Concat(rows.Fields).Concat(rows.Operations).Concat(rows.Edges).Concat(incoming).Concat(assignments))

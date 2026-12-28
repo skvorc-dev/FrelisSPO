@@ -41,7 +41,9 @@ each stored intermediate row and holds it stable until that transaction ends. Th
 intermediate row across fields and files. This also applies when the audit trail records an old value after a clear or delete.
 Saves of unrelated fields do not read or lock intermediate rows.
 
-Changing a reference along the path also moves downstream personal values to their new subject. A move of such values to an
+Changing a reference along the path also moves downstream personal values and files to their new subject. The move locks the
+stored intermediate rows on the destination path before writing and uses the same resolved subject as the audit trail and any
+value edited in the same save. A move of such values to an
 erased subject fails with `SPO1481` and rolls back the reference change. A conflicting edit to a downstream value during the
 move raises `SPO1017` and also rolls back the move. Already erased downstream values and files stay erased and require no
 new key.

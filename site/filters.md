@@ -29,7 +29,8 @@ Supported operators:
 - Reference key comparison: `x.Customer == null` or comparing a reference's key.
 - `[SpoAlias]` properties: boolean ones only. The text form below also takes the supported value aliases.
 
-Filters and plain LINQ convert local `DateTime` comparison values to UTC and refuse `DateTimeKind.Unspecified` with `SPO1013`. In plain LINQ, `default` still finds the [unknown times](existing-databases.md) of adopted audit columns. Saving a `DateTime` requires a UTC value.
+Filters and plain LINQ convert local `DateTime` values to UTC for comparisons and list membership. A list is deduplicated after
+conversion, and an element with `DateTimeKind.Unspecified` is refused with `SPO1013`. In plain LINQ, `default` still finds the [unknown times](existing-databases.md) of adopted audit columns. Saving a `DateTime` requires a UTC value.
 
 Expressions outside this subset fail closed with `SpoQueryNotSupportedException` (`SPO1013`). The message says that the saved filter cannot hold it; a query's own `Where` may accept it, as it does for a value alias in a comparison.
 

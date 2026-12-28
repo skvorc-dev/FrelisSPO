@@ -17,7 +17,7 @@ internal sealed partial class SpoObjectSpace
 
     private readonly record struct SubjectMiddleRow(EntityInfo Info, SpoKeyValue Key);
 
-    private readonly record struct SubjectPathUse(Tracked Holder, IReadOnlyList<int> Path, bool Original);
+    private readonly record struct SubjectPathUse(Tracked Holder, IReadOnlyList<int> Path, bool Original, int FirstHop = 0);
 
     private sealed class SubjectPathPlan
     {
@@ -45,6 +45,10 @@ internal sealed partial class SpoObjectSpace
         if (model.AuditTable is not null && model.HasProtectedFields && model.SubjectPaths.HasDownstream)
             foreach (var (owner, column, original) in AuditedSubjectPaths())
                 await PlanAsync(owner, column.SubjectPath!, column.Property.ClrName, original);
+        if (model.SubjectPaths.HasDownstream && DownstreamReseals(PendingSnapshot()) is { } downstream)
+            foreach (var (middle, entry) in downstream)
+                if (entry.Path.Count - entry.HopIndex > 1)
+                    await PlanAsync(middle, entry.Path, entry.Hops[entry.HopIndex].Association.Name, original: false, firstHop: entry.HopIndex);
         if (SubjectPlan is not { Rows.Count: > 0 } plan)
             return;
 
@@ -68,32 +72,34 @@ internal sealed partial class SpoObjectSpace
             }
         }
 
-        async ValueTask PlanAsync(Tracked owner, IReadOnlyList<int> path, string member, bool original)
+        async ValueTask PlanAsync(Tracked owner, IReadOnlyList<int> path, string member, bool original, int firstHop = 0)
         {
             var planning = (rare ??= new()).SubjectPaths ??= new();
-            if (planning.Paths.Add(new(owner, path, original)))
-                await SubjectOfAsync(async, owner, path, member, ct, sealing: true, original: original, plan: planning);
+            if (planning.Paths.Add(new(owner, path, original, firstHop)))
+                await SubjectOfAsync(async, owner, path, member, ct, sealing: true, original: original, plan: planning, firstHop: firstHop);
         }
     }
 
     // Attribution uses only tenant- and company-scoped foreign keys. A persisted intermediate is read under a save-long lock, even if its
     // object was loaded earlier. Use the staged foreign key only when this save writes it. Nothing read here reaches a tracked object.
     private async ValueTask<(EntityId Class, object Key, bool CompanyOwned)?> SubjectOfAsync(bool async, Tracked tracked,
-        IReadOnlyList<int>? subjectPath, string member, CancellationToken ct, bool sealing, bool original = false, SubjectPathPlan? plan = null)
+        IReadOnlyList<int>? subjectPath, string member, CancellationToken ct, bool sealing, bool original = false,
+        SubjectPathPlan? plan = null, int firstHop = 0)
     {
         if (subjectPath is not { } path)
             return null;
-        if (sealing && path.Count > 1 && plan is null && SubjectPlan?.Paths.Contains(new(tracked, path, original)) != true)
+        var hasMiddleRows = path.Count - firstHop > 1;
+        if (sealing && hasMiddleRows && plan is null && SubjectPlan?.Paths.Contains(new(tracked, path, original, firstHop)) != true)
             throw new InvalidOperationException("The subject path was not included in this save's lock plan.");
         var info = tracked.Info;
         var rowKey = tracked.Key.ValueAt(0);
         Tracked? held = tracked;
         if (path.Count == 0)
             return (RootOf(info.Metadata), rowKey, info.Table.CompanyColumn is not null);
-        HashSet<(EntityId Root, string KeyText)>? visited = path.Count > 1
+        HashSet<(EntityId Root, string KeyText)>? visited = hasMiddleRows
             ? [(RootOf(info.Metadata), BoundData.RowKeyText(rowKey))]
             : null;
-        for (var hop = 0; hop < path.Count; hop++)
+        for (var hop = firstHop; hop < path.Count; hop++)
         {
             var number = path[hop];
             var column = info.FindColumnByNumber(number);
@@ -108,7 +114,7 @@ internal sealed partial class SpoObjectSpace
             var slot = entity is null ? -1 : info.Slots(entity)[column];
             var readable = entity is not null && (slot < 0 || !IsUnread(entity, slot));
             object? key;
-            if (sealing && hop > 0)
+            if (sealing && hop > firstHop)
             {
                 var participates = held is { Forgotten: false, SkipsDatabase: false };
                 var insertedHere = !original && participates && held!.IsNew && !IsInsertedInBlock(held.Entity);
@@ -176,7 +182,7 @@ internal sealed partial class SpoObjectSpace
                         plan.FirstKeys.Add(first, stored);
                     }
                 }
-                else if (sealing && path.Count > 1)
+                else if (sealing && hasMiddleRows)
                 {
                     if (!SubjectPlan!.FirstKeys.TryGetValue(first, out stored))
                         throw new InvalidOperationException("The holder's stored reference was not included in this save's lock plan.");
