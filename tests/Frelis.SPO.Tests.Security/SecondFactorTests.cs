@@ -9,6 +9,7 @@ using Frelis.SPO.Core.Diagnostics;
 using Frelis.SPO.Core.Migrations;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.ObjectSpace;
+using Frelis.SPO.Core.Query;
 using Frelis.SPO.Security;
 using Frelis.SPO.Security.Passwords;
 using Frelis.SPO.Tests.Conformance;
@@ -197,6 +198,70 @@ public abstract class SecondFactorTests(ProviderFixture fixture) : ConformanceTe
     }
 
     [ConformanceFact]
+    public Task AnInitiallyRequiredEnrollmentStillFollowsPasswordReplacement() => CheckPasswordThenEnrollmentAsync(raiseAfterSignIn: false);
+
+    [ConformanceFact]
+    public Task AnEnrollmentRequiredAfterSignInStillFollowsPasswordReplacement() => CheckPasswordThenEnrollmentAsync(raiseAfterSignIn: true);
+
+    private async Task CheckPasswordThenEnrollmentAsync(bool raiseAfterSignIn)
+    {
+        var clock = new Clock();
+        using var keys = new TenantKeys();
+        using var setup = Create(clock, keys, raiseAfterSignIn ? SpoMfaRequirement.Optional : SpoMfaRequirement.Required);
+        await AddUser(setup, "member", replace: true);
+        var pending = Pending(await setup.Security.SignInWithPasswordAsync(null, "member", Password), SpoSignInStatus.PasswordChangeRequired);
+        if (raiseAfterSignIn)
+            await SetMfaRequirementAsync(setup, SpoMfaRequirement.Required);
+
+        var enrollmentPending = Pending(await setup.Security.CompletePasswordChangeAsync(null, pending, Replacement), SpoSignInStatus.EnrollmentRequired);
+        var enrollment = await setup.Security.BeginRequiredTotpEnrollmentAsync(null, enrollmentPending);
+        var completed = await setup.Security.ConfirmTotpEnrollmentAsync(null, enrollment.Pending, Code(enrollment, clock));
+
+        Assert.Equal(SpoSignInStatus.Succeeded, completed.Status);
+        Assert.NotNull(completed.Context);
+    }
+
+    [ConformanceFact]
+    public async Task AStrongerSecondFactorPolicyLeavesAPasswordChangeContinuationUnused()
+    {
+        var clock = new Clock();
+        using var keys = new TenantKeys();
+        using var setup = Create(clock, keys, SpoMfaRequirement.Off);
+        await SetMfaRequirementAsync(setup, SpoMfaRequirement.Optional);
+        var key = await AddUser(setup, "member");
+        await EnrollOptional(setup, clock, "member");
+        await SetMfaRequirementAsync(setup, SpoMfaRequirement.Off);
+        await using (var manage = setup.Open())
+        {
+            var user = Assert.IsType<SpoUser>(await manage.GetObjectByKeyAsync<SpoUser>(key));
+            await setup.Users.SetPasswordAsync(manage, user, Password, mustChangePassword: true);
+            await manage.CommitChangesAsync();
+        }
+        var pending = Pending(await setup.Security.SignInWithPasswordAsync(null, "member", Password), SpoSignInStatus.PasswordChangeRequired);
+
+        await SetMfaRequirementAsync(setup, SpoMfaRequirement.Required);
+        var refused = await setup.Security.CompletePasswordChangeAsync(null, pending, Replacement);
+        Assert.Equal(SpoSignInStatus.Failed, refused.Status);
+        Assert.Null(refused.Context);
+        Assert.Null(refused.Pending);
+        for (var attempt = 0; attempt < ChallengeStore.MaximumAttempts; attempt++)
+            Assert.Equal(SpoSignInStatus.Failed, (await setup.Security.CompletePasswordChangeAsync(null, pending, "short")).Status);
+
+        await SetMfaRequirementAsync(setup, SpoMfaRequirement.Off);
+        var completed = await setup.Security.CompletePasswordChangeAsync(null, pending, Replacement);
+        Assert.Equal(SpoSignInStatus.Succeeded, completed.Status);
+    }
+
+    private static async Task SetMfaRequirementAsync(Setup setup, SpoMfaRequirement requirement)
+    {
+        await using var space = setup.Open();
+        var settings = await space.Query<SpoSecuritySettings>().FirstOrDefaultAsync() ?? space.CreateObject<SpoSecuritySettings>();
+        settings.Tenant = Guid.Empty;
+        settings.MfaRequirement = requirement;
+        await space.CommitChangesAsync();
+    }
+
+    [ConformanceFact]
     public async Task TheSameAuthenticatorStepAndTheImmediatelyOlderStepCannotBeReplayed()
     {
         var clock = new Clock();
@@ -285,7 +350,7 @@ public abstract class SecondFactorTests(ProviderFixture fixture) : ConformanceTe
         using var setup = Create(clock, keys, SpoMfaRequirement.Optional, audit: true);
         var memberId = await AddUser(setup, "member");
         var (_, context) = await EnrollOptional(setup, clock, "member");
-        var codes = await setup.Security.RegenerateRecoveryCodesAsync(context);
+        var codes = (await setup.Security.RegenerateRecoveryCodesAsync(context)).Codes;
         List<Guid> before;
         await using (var read = setup.Open())
             before = [.. read.Query<SpoRecoveryCode>().Where(row => row.UserId == memberId).Select(row => row.Id).ToList().Order()];
@@ -357,7 +422,7 @@ public abstract class SecondFactorTests(ProviderFixture fixture) : ConformanceTe
         await using (var read = setup.Open())
             Assert.Empty(read.Query<SpoRecoveryCode>().Where(row => row.UserId == memberId).ToList());
         exclude.Clear();
-        var codes = await setup.Security.RegenerateRecoveryCodesAsync(context);
+        var codes = (await setup.Security.RegenerateRecoveryCodesAsync(context)).Codes;
 
         // Using a code must save its row, with the challenge's consumption.
         var pending = Pending(await setup.Security.SignInWithPasswordAsync(null, "member", Password), SpoSignInStatus.SecondFactorRequired);
@@ -379,7 +444,7 @@ public abstract class SecondFactorTests(ProviderFixture fixture) : ConformanceTe
         using var setup = Create(clock, keys, SpoMfaRequirement.Optional);
         var memberId = await AddUser(setup, "member");
         var (_, context) = await EnrollOptional(setup, clock, "member");
-        var codes = await setup.Security.RegenerateRecoveryCodesAsync(context);
+        var codes = (await setup.Security.RegenerateRecoveryCodesAsync(context)).Codes;
         Assert.Equal(10, codes.Count);
         List<(Guid Id, string Digest)> Stored()
         {
@@ -423,7 +488,7 @@ public abstract class SecondFactorTests(ProviderFixture fixture) : ConformanceTe
         var (_, context) = await EnrollOptional(setup, clock, "member");
         var before = Volatile.Read(ref raised);
 
-        Assert.Equal(10, (await setup.Security.RegenerateRecoveryCodesAsync(context)).Count);
+        Assert.Equal(10, (await setup.Security.RegenerateRecoveryCodesAsync(context)).Codes.Count);
 
         Assert.Equal(1, Volatile.Read(ref raised) - before);
     }
@@ -437,7 +502,7 @@ public abstract class SecondFactorTests(ProviderFixture fixture) : ConformanceTe
         await AddUser(setup, "member");
         var (_, context) = await EnrollOptional(setup, clock, "member");
 
-        var result = await setup.Security.RegenerateRecoveryCodesWithContextAsync(context);
+        var result = await setup.Security.RegenerateRecoveryCodesAsync(context);
 
         Assert.Equal(10, result.Codes.Count);
         var fresh = Assert.IsType<SpoSecurityContext>(result.Context);
@@ -446,7 +511,7 @@ public abstract class SecondFactorTests(ProviderFixture fixture) : ConformanceTe
         Assert.Equal(context.CurrentCompanyId, fresh.CurrentCompanyId);
         Assert.NotEqual(context.SecurityStamp, fresh.SecurityStamp);
         await Assert.ThrowsAsync<SpoSecurityException>(() => setup.Security.RegenerateRecoveryCodesAsync(context));
-        Assert.Equal(10, (await setup.Security.RegenerateRecoveryCodesWithContextAsync(fresh)).Codes.Count);
+        Assert.Equal(10, (await setup.Security.RegenerateRecoveryCodesAsync(fresh)).Codes.Count);
     }
 
     [ConformanceFact]
@@ -466,7 +531,7 @@ public abstract class SecondFactorTests(ProviderFixture fixture) : ConformanceTe
         var (_, context) = await EnrollOptional(setup, clock, "member");
         failAt = opened + 2;
 
-        var result = await setup.Security.RegenerateRecoveryCodesWithContextAsync(context);
+        var result = await setup.Security.RegenerateRecoveryCodesAsync(context);
 
         Assert.True(opened >= failAt);
         Assert.Equal(10, result.Codes.Count);
@@ -495,7 +560,7 @@ public abstract class SecondFactorTests(ProviderFixture fixture) : ConformanceTe
         var (_, context) = await EnrollOptional(setup, clock, "member");
         deactivateAt = opened + 2;
 
-        var result = await setup.Security.RegenerateRecoveryCodesWithContextAsync(context);
+        var result = await setup.Security.RegenerateRecoveryCodesAsync(context);
 
         Assert.Equal(10, result.Codes.Count);
         Assert.Null(result.Context);
@@ -512,7 +577,7 @@ public abstract class SecondFactorTests(ProviderFixture fixture) : ConformanceTe
         using var setup = Create(clock, keys, SpoMfaRequirement.Optional);
         var memberId = await AddUser(setup, "member");
         var (_, context) = await EnrollOptional(setup, clock, "member");
-        var codes = await setup.Security.RegenerateRecoveryCodesAsync(context);
+        var codes = (await setup.Security.RegenerateRecoveryCodesAsync(context)).Codes;
 
         var service = new SecondFactorService(setup.Realm);
         await using var first = setup.Factory.CreateSystemObjectSpace("test recovery use one");
@@ -564,14 +629,14 @@ public abstract class SecondFactorTests(ProviderFixture fixture) : ConformanceTe
         using var other = Create(clock, keys, SpoMfaRequirement.Optional);
         await AddUser(primary, "member");
         var (enrollment, context) = await EnrollOptional(primary, clock, "member");
-        var old = await primary.Security.RegenerateRecoveryCodesAsync(context);
+        var old = (await primary.Security.RegenerateRecoveryCodesAsync(context)).Codes;
         Assert.Equal(10, old.Count);
         Assert.Equal(10, old.Distinct(StringComparer.Ordinal).Count());
 
         clock.Advance(TimeSpan.FromSeconds(30));
         var proof = Pending(await primary.Security.SignInWithPasswordAsync(null, "member", Password), SpoSignInStatus.SecondFactorRequired);
         var signedIn = await primary.Security.CompleteWithTotpAsync(null, proof, Code(enrollment, clock));
-        var codes = await primary.Security.RegenerateRecoveryCodesAsync(Assert.IsType<SpoSecurityContext>(signedIn.Context));
+        var codes = (await primary.Security.RegenerateRecoveryCodesAsync(Assert.IsType<SpoSecurityContext>(signedIn.Context))).Codes;
         var pending = Pending(await primary.Security.SignInWithPasswordAsync(null, "member", Password), SpoSignInStatus.SecondFactorRequired);
         Assert.Equal(SpoSignInStatus.Failed, (await primary.Security.CompleteWithRecoveryCodeAsync(null, pending, old[0])).Status);
         var typed = codes[0].Insert(5, "-").ToLowerInvariant();
@@ -644,7 +709,7 @@ public abstract class SecondFactorTests(ProviderFixture fixture) : ConformanceTe
         clock.Advance(TimeSpan.FromSeconds(30));
         Assert.Equal(SpoSignInStatus.Failed, (await setup.Security.CompleteWithTotpAsync(null, pending, Code(enrollment, clock))).Status);
         Assert.Equal(10, (await setup.Security.RegenerateRecoveryCodesAsync(await setup.Security.CreateContextAsync(null, context.UserKey!.Value,
-            await StampAsync(setup, context.UserKey!.Value)))).Count);
+            await StampAsync(setup, context.UserKey!.Value)))).Codes.Count);
         await using var read = setup.Open();
         Assert.Equal(5, read.Query<SpoUserState>().Single().FailedAttempts);
     }
@@ -749,7 +814,7 @@ public abstract class SecondFactorTests(ProviderFixture fixture) : ConformanceTe
         using var setup = Create(clock, keys, SpoMfaRequirement.Optional, trace: trace);
         await AddUser(setup, "member");
         var (enrollment, context) = await EnrollOptional(setup, clock, "member");
-        var codes = await setup.Security.RegenerateRecoveryCodesAsync(context);
+        var codes = (await setup.Security.RegenerateRecoveryCodesAsync(context)).Codes;
         var pending = Pending(await setup.Security.SignInWithPasswordAsync(null, "member", Password), SpoSignInStatus.SecondFactorRequired);
         Assert.Equal(SpoSignInStatus.Succeeded, (await setup.Security.CompleteWithRecoveryCodeAsync(null, pending, codes[0])).Status);
 
@@ -836,7 +901,7 @@ public abstract class SecondFactorTests(ProviderFixture fixture) : ConformanceTe
             before = [.. read.Query<SpoRecoveryCode>().Where(row => row.UserId == memberId).Select(row => row.Id).ToList()];
         fail = true;
 
-        var codes = await setup.Security.RegenerateRecoveryCodesAsync(context);
+        var codes = (await setup.Security.RegenerateRecoveryCodesAsync(context)).Codes;
 
         fail = false;
         Assert.Equal(10, codes.Count);

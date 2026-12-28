@@ -1,7 +1,7 @@
 # Migrations
 
 <!-- spo-feature: schema_migrations -->
-Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.9`.
+Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.10`.
 
 This page covers how to scaffold the next migration from the model, two checks an application runs in its own tests, and how a stream
 declares its oldest supported version. The
@@ -84,6 +84,8 @@ scaffolding, see the [tooling guide](tooling.md#scaffold-source-from-an-existing
 `SpoMigrationScaffolder` compares the model with the snapshot you committed with the last migration and writes the next one: a C#
 class in the authoring form, the SQL script of the same steps for your provider, and the new snapshot. Nothing runs: an administrator
 reviews the script, you commit the class and the snapshot, and `Migrate` applies it.
+`WriteFiles` creates the output directory when it has files to write. A temporary `.spo-scaffold-*` folder may remain if cleanup fails.
+A completed write still returns the published paths. A failed write still reports its original error.
 
 ```csharp
 var previous = File.Exists("Migrations/M0001_Initial.snapshot.json") ? File.ReadAllText("Migrations/M0001_Initial.snapshot.json") : null;

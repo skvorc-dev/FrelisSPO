@@ -1,7 +1,7 @@
 # Indexes and string lengths
 
 <!-- spo-feature: declared_indexes, max_length -->
-Available since `0.1.0-alpha.3`. Current pre-release: `0.1.0-alpha.9`.
+Available since `0.1.0-alpha.3`. Current pre-release: `0.1.0-alpha.10`.
 
 > **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
 
@@ -61,6 +61,15 @@ Not built: descending columns, expressions, included columns, full-text indexes.
 ## How the schema check treats indexes
 
 `CreateOrCheck` creates the indexes with the tables. `CheckOnly`, the check after `Migrate` and the replay check require every index of the model by name, with its columns in order, its uniqueness and its condition. A missing index is `MissingIndex`, one with another shape `IndexDiffers`; both name the index. An index the model does not know is no difference: a database may have more indexes than the model.
+
+An index key inherits its column's collation. A comparison or sort with an explicit collation can use the index only
+when the database considers the collations compatible. Check the execution plan when the choice affects a frequent query.
+
+SQLite and PostgreSQL compare each model index key with the collation of its existing column. An index that inherits the
+column's collation passes, including on an externally managed table. A different key collation is `IndexDiffers`.
+The difference identifies the index and key column, reports the column's collation as `ExpectedCollation`, and reports
+the index key's collation as `ActualCollation`. `CheckOnly` reports the difference without changing the database.
+SQL Server checks the physical column's collation, which also applies to an ordinary index key.
 
 Source: `SchemaIndexTests`, `DeclaredIndexTests`.
 

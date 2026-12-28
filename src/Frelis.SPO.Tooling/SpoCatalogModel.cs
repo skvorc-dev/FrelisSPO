@@ -8,6 +8,9 @@ namespace Frelis.SPO.Tooling;
 public sealed class SpoCatalogModel
 {
     /// <summary>Creates a catalog with deterministic ordering of its tables and views.</summary>
+    /// <param name="tables">The table definitions to copy into the catalog.</param>
+    /// <param name="views">The view definitions to copy into the catalog.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="tables"/> or <paramref name="views"/> is null.</exception>
     public SpoCatalogModel(IReadOnlyList<SpoCatalogTable> tables, IReadOnlyList<SpoCatalogView> views)
     {
         ArgumentNullException.ThrowIfNull(tables);

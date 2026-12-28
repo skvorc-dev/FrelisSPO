@@ -23,6 +23,7 @@ What each build added, all experimental:
 | `0.1.0-alpha.7` | [Templates](tooling.md), [scaffolding](existing-databases.md) from an existing database, [migration scripts](migrations.md) for administrators, wider [read auditing](audit.md), sign-in with built-in users in [ASP.NET Core](security.md), [trimming and Native AOT](aot.md), a contract for [providers](provider-guide.md) |
 | `0.1.0-alpha.8` | [Existing tables with orphan references](existing-databases.md#associations-on-an-existing-schema), [packaged provider conformance tests](provider-guide.md#run-conformance-tests), and fixes to queries and value storage |
 | `0.1.0-alpha.9` | API names for the first preview, [audit entries](audit.md#written-audit-kinds) for migrations, number series and encryption keys, indexes used by more filters, and fixes to audit, personal data, security and concurrent saves |
+| `0.1.0-alpha.10` | [Roles managed at run time](security.md#administer-data-roles) through a service, names of the security API for the first preview, and fixes to [personal data](personal-data.md) whose references change |
 
 ## Feature status values
 

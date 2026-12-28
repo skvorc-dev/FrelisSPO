@@ -441,6 +441,7 @@ public abstract class CommitRetryTests : ConformanceTests
     {
         internal Action? BeforeCommit { get; set; }
         internal Action? AfterCommit { get; set; }
+        internal Func<IBulkConnection, ISpoTransaction, BulkCommand, CancellationToken, Task>? BeforeBulkAsync { get; set; }
 
         public string Name => inner.Name;
 
@@ -452,17 +453,27 @@ public abstract class CommitRetryTests : ConformanceTests
 
         public bool HasConnectionSource => inner.HasConnectionSource;
 
-        public ISpoConnection Open() => new Connection(inner.Open(), onBegin, onQuery, BeforeCommit, AfterCommit);
+        public ISpoConnection Open() => new Connection(inner.Open(), onBegin, onQuery, BeforeCommit, AfterCommit, BeforeBulkAsync);
 
-        public ISpoConnection Open(string connectionString) => new Connection(inner.Open(connectionString), onBegin, onQuery, BeforeCommit, AfterCommit);
+        public ISpoConnection Open(string connectionString) => new Connection(inner.Open(connectionString), onBegin, onQuery, BeforeCommit, AfterCommit, BeforeBulkAsync);
     }
 
     internal sealed class MicrosecondWriteFaultProvider(ISpoProvider inner, Action onBegin, Action<SpoQuery>? onQuery = null) : WriteFaultProvider(inner, onBegin, onQuery), IMicrosecondTimestamps;
 
-    private sealed class Connection(ISpoConnection inner, Action onBegin, Action<SpoQuery>? onQuery, Action? beforeCommit, Action? afterCommit)
-        : ISpoConnection, IBulkConnection, IRawWriteConnection, ISqlDialectProvider
+    private sealed class Connection(ISpoConnection inner, Action onBegin, Action<SpoQuery>? onQuery, Action? beforeCommit, Action? afterCommit,
+        Func<IBulkConnection, ISpoTransaction, BulkCommand, CancellationToken, Task>? beforeBulkAsync)
+        : ISpoConnection, IBulkConnection, IRawWriteConnection, ISqlDialectProvider, IRowLockConnection
     {
         public ISqlDialect Dialect => ((ISqlDialectProvider)inner).Dialect;
+
+        private IRowLockConnection Locks => (IRowLockConnection)inner;
+        bool IRowLockConnection.WriteTransactionSerializesWriters => Locks.WriteTransactionSerializesWriters;
+
+        public IReadOnlyList<object?>? ReadRowLocked(SchemaTable table, SpoKeyValue key, SpoLockMode mode, SpoLockWait wait) =>
+            Locks.ReadRowLocked(table, key, mode, wait);
+
+        public Task<IReadOnlyList<object?>?> ReadRowLockedAsync(SchemaTable table, SpoKeyValue key, SpoLockMode mode, SpoLockWait wait,
+            CancellationToken cancellationToken) => Locks.ReadRowLockedAsync(table, key, mode, wait, cancellationToken);
 
         public void EnsureSchema(SchemaModel model, SpoSchemaMode mode) => inner.EnsureSchema(model, mode);
 
@@ -548,8 +559,14 @@ public abstract class CommitRetryTests : ConformanceTests
 
         public int ExecuteBulk(ISpoTransaction transaction, BulkCommand command) => ((IBulkConnection)inner).ExecuteBulk(Unwrap(transaction), command);
 
-        public Task<int> ExecuteBulkAsync(ISpoTransaction transaction, BulkCommand command, CancellationToken cancellationToken) =>
-            ((IBulkConnection)inner).ExecuteBulkAsync(Unwrap(transaction), command, cancellationToken);
+        public async Task<int> ExecuteBulkAsync(ISpoTransaction transaction, BulkCommand command, CancellationToken cancellationToken)
+        {
+            var bulk = (IBulkConnection)inner;
+            var actual = Unwrap(transaction);
+            if (beforeBulkAsync is not null)
+                await beforeBulkAsync(bulk, actual, command, cancellationToken);
+            return await bulk.ExecuteBulkAsync(actual, command, cancellationToken);
+        }
 
         public BulkOutcome ExecuteBulkReturning(ISpoTransaction transaction, BulkCommand command, int keep) => ((IBulkConnection)inner).ExecuteBulkReturning(Unwrap(transaction), command, keep);
 

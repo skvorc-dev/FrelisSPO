@@ -162,6 +162,26 @@ public sealed class PostgreSqlSchemaCheckOnceTests(PostgreSqlFixture fixture) : 
     }
 
     [ConformanceFact]
+    public void IndexKeyCollationChangedOutsideIsFoundAfterACheckedOpen()
+    {
+        var builder = new SpoModelBuilder().AddModule<DxTaggedModule>().CheckSchemaOnEveryOpen();
+        OpenAndClose(builder.Build(NewProvider()));
+        var model = builder.UseSchemaMode(SpoSchemaMode.CheckOnly).Build(NewProvider());
+        OpenAndClose(model);
+        OpenAndClose(model);
+        Assert.Equal(1, model.CheckedSchemaCount);
+
+        Db.Execute("""
+            DROP INDEX "ix_DxTagged_Label";
+            CREATE INDEX "ix_DxTagged_Label" ON "DxTagged" ("Label" COLLATE "POSIX");
+            """);
+
+        var error = Assert.Throws<SpoSchemaMismatchException>(() => OpenAndClose(model));
+        Assert.Contains(error.Differences, difference => difference is
+            { Kind: SpoSchemaMismatchKind.IndexDiffers, Index: "ix_DxTagged_Label", Column: "Label" });
+    }
+
+    [ConformanceFact]
     public void TableDroppedAndRecreatedEquallyIsCheckedAgain()
     {
         Db.Execute(AccountDdl);

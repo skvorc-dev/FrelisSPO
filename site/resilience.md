@@ -1,7 +1,7 @@
 # Retries and transient errors
 
 <!-- spo-feature: connection_resilience -->
-Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.9`.
+Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.10`.
 
 **Experimental.** The API may still change before the developer preview.
 

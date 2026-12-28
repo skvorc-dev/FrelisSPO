@@ -1,7 +1,9 @@
+using System.Linq.Expressions;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Modules;
 using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.Query;
@@ -23,6 +25,7 @@ public sealed class DispatchModule : ISpoModule
 public abstract class DateTimeTextUtcTests(ProviderFixture fixture) : ConformanceTests(fixture)
 {
     private static readonly DateTime Instant = new(2026, 12, 31, 23, 30, 15, DateTimeKind.Utc);
+    private readonly bool remote = fixture.IsRemote;
     private readonly FakeTime _time = new(new DateTimeOffset(Instant.AddTicks(123_4560), TimeSpan.Zero));
 
     private ISpoObjectSpace Open(
@@ -128,6 +131,102 @@ public abstract class DateTimeTextUtcTests(ProviderFixture fixture) : Conformanc
         Assert.Equal(new DateTime(2026, 12, 31, 23, 59, 59, DateTimeKind.Utc).AddTicks(9_999_990), later[0]);
         Assert.Equal(new DateTime(2027, 1, 1, 0, 0, 0, DateTimeKind.Utc), later[1]);
         Assert.Equal(2, later.Count);
+    }
+
+    [ConformanceTheory]
+    [InlineData(SpoDateTimeFormat.Ticks)]
+    [InlineData(SpoDateTimeFormat.TextUtc)]
+    public void ALocalTimeInASavedFilterMatchesThePlainQuery(SpoDateTimeFormat format)
+    {
+        // These are the two occurrences of 02:30 when Central Europe leaves daylight saving time.
+        var firstUtc = new DateTime(2026, 10, 25, 0, 30, 0, DateTimeKind.Utc);
+        var secondUtc = firstUtc.AddHours(1);
+        Guid firstId;
+        Guid secondId;
+        using (var seed = Open(format))
+        {
+            var first = seed.CreateObject<Dispatch>();
+            first.Due = firstUtc;
+            firstId = first.Id;
+            var second = seed.CreateObject<Dispatch>();
+            second.Due = secondUtc;
+            secondId = second.Id;
+            seed.CommitChanges();
+        }
+
+        using var space = Open(format);
+        var cutoff = firstUtc;
+        Expression<Func<Dispatch, bool>> predicate = dispatch => dispatch.Due == cutoff;
+        Guid Read() => Assert.Single(space.Query<Dispatch>().Where(predicate).Select(dispatch => dispatch.Id));
+        Assert.Equal(firstId, Read());
+        Assert.Equal(firstId, space.FindObject(predicate)!.Id);
+        var ordered = space.Query<Dispatch>().Where(dispatch => dispatch.Due >= cutoff).OrderBy(dispatch => dispatch.Due);
+        var page = ordered.ToPageAfter(null, 1);
+        Assert.Equal(firstId, Assert.Single(page.Items).Id);
+        Assert.NotNull(page.NextCursor);
+        cutoff = firstUtc.ToLocalTime();
+        Assert.Equal(secondId, Assert.Single(ordered.ToPageAfter(page.NextCursor, 1).Items).Id);
+
+        foreach (var (instant, expectedId) in new[] { (secondUtc, secondId), (firstUtc, firstId) })
+        {
+            cutoff = instant.ToLocalTime();
+            Assert.Equal(expectedId, Read());
+            Assert.Equal(expectedId, space.FindObject(predicate)!.Id);
+            var saved = SpoFilter.FromJson<Dispatch>(SpoFilter.FromLambda(predicate).ToJson());
+            Assert.Equal(expectedId, Assert.Single(space.Query<Dispatch>().Where(saved).Select(dispatch => dispatch.Id)));
+            var list = new[] { cutoff };
+            Assert.Equal(expectedId, Assert.Single(space.Query<Dispatch>().Where(dispatch => list.Contains(dispatch.Due)).Select(dispatch => dispatch.Id)));
+        }
+
+        if (!remote)
+        {
+            var replacement = secondUtc.AddMinutes(1);
+            Assert.Equal(1, space.Query<Dispatch>().Where(predicate).ExecuteUpdate(set => set.Set(dispatch => dispatch.Due, replacement)));
+            Assert.Equal(firstId, Assert.Single(space.Query<Dispatch>().Where(dispatch => dispatch.Due == replacement).Select(dispatch => dispatch.Id)));
+        }
+    }
+
+    [ConformanceTheory]
+    [InlineData(SpoDateTimeFormat.Ticks)]
+    [InlineData(SpoDateTimeFormat.TextUtc)]
+    public void AnUnspecifiedTimeIsRefusedWhenReboundToAQueryOrFind(SpoDateTimeFormat format)
+    {
+        using var space = Open(format);
+        var cutoff = Instant;
+        Expression<Func<Dispatch, bool>> predicate = dispatch => dispatch.Due == cutoff;
+        var query = space.Query<Dispatch>().Where(predicate);
+        Assert.Empty(query.ToList());
+        Assert.Null(space.FindObject(predicate));
+
+        cutoff = DateTime.SpecifyKind(Instant, DateTimeKind.Unspecified);
+        var queryError = Assert.Throws<SpoQueryNotSupportedException>(() => query.ToList());
+        var findError = Assert.Throws<SpoQueryNotSupportedException>(() => space.FindObject(predicate));
+        Assert.Equal(("SPO1013", nameof(Dispatch.Due)), (queryError.Code, queryError.Operator));
+        Assert.Equal(("SPO1013", nameof(Dispatch.Due)), (findError.Code, findError.Operator));
+    }
+
+    [ConformanceTheory]
+    [InlineData(SpoDateTimeFormat.Ticks)]
+    [InlineData(SpoDateTimeFormat.TextUtc)]
+    public void DateTimeMembershipNormalizesBeforeRemovingEqualTicks(SpoDateTimeFormat format)
+    {
+        var local = DateTime.SpecifyKind(Instant, DateTimeKind.Local);
+        var expected = new[] { Instant, local.ToUniversalTime() }.Distinct().Order().ToArray();
+        using (var seed = Open(format))
+        {
+            foreach (var due in expected.Append(Instant.AddDays(2)))
+                seed.CreateObject<Dispatch>().Due = due;
+            seed.CommitChanges();
+        }
+
+        using var space = Open(format);
+        DateTime[] values = [Instant, local];
+        var query = space.Query<Dispatch>().Where(dispatch => values.Contains(dispatch.Due)).OrderBy(dispatch => dispatch.Due);
+        Assert.Equal(expected, query.Select(dispatch => dispatch.Due).ToList());
+
+        values = [Instant, DateTime.SpecifyKind(Instant, DateTimeKind.Unspecified)];
+        var error = Assert.Throws<SpoQueryNotSupportedException>(() => query.ToList());
+        Assert.Equal(("SPO1013", nameof(Dispatch.Due)), (error.Code, error.Operator));
     }
 
     [ConformanceFact]

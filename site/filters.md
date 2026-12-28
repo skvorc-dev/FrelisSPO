@@ -1,7 +1,7 @@
 # Filters and global query filters
 
 <!-- spo-feature: global_query_filters -->
-Available since `0.1.0-alpha.3`. Current pre-release: `0.1.0-alpha.9`.
+Available since `0.1.0-alpha.3`. Current pre-release: `0.1.0-alpha.10`.
 
 > **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
 
@@ -25,9 +25,12 @@ Supported operators:
 - Comparisons: `==`, `!=`, `<`, `<=`, `>`, `>=` on numbers, `string`, `bool`, `Guid`, `DateOnly`, `TimeOnly`, `DateTime`, `DateTimeOffset`, `decimal`, enums, and `byte[]`. `Guid` and `byte[]` take `==` and `!=` only.
 - Null checks: `x.Note == null`, `x.Note != null`, `x.Customer == null`.
 - String matching: `StartsWith`, `EndsWith`, `Contains` (literal ordinal matching; `%`, `_` and `\` match themselves).
-- Set membership: `allowedValues.Contains(x.Status)` on `string`, `Guid`, `int`, `long`, `bool`, `decimal`, `double`, `DateOnly`, `TimeOnly`, `DateTime`, `DateTimeOffset` and enum fields, also their nullable forms (an empty set renders `FALSE`, never `IN ()`; `null` in the list matches a null field). The values follow the rules of a single comparison: a local `DateTime` becomes UTC and one of kind `Unspecified` is `SPO1013`, a `DateTimeOffset` compares by instant. A list of `byte[]` stays a query's own.
+- Set membership: `allowedValues.Contains(x.Status)` on `string`, `Guid`, `int`, `long`, `bool`, `decimal`, `double`, `DateOnly`, `TimeOnly`, `DateTime`, `DateTimeOffset` and enum fields, also their nullable forms (an empty set renders `FALSE`, never `IN ()`; `null` in the list matches a null field). Lists follow the same time rules as single comparisons, and a `DateTimeOffset` compares by instant. A list of `byte[]` stays a query's own.
 - Reference key comparison: `x.Customer == null` or comparing a reference's key.
 - `[SpoAlias]` properties: boolean ones only. The text form below also takes the supported value aliases.
+
+Filters and plain LINQ convert local `DateTime` values to UTC for comparisons and list membership. A list is deduplicated after
+conversion, and an element with `DateTimeKind.Unspecified` is refused with `SPO1013`. In plain LINQ, `default` still finds the [unknown times](existing-databases.md) of adopted audit columns. Saving a `DateTime` requires a UTC value.
 
 Expressions outside this subset fail closed with `SpoQueryNotSupportedException` (`SPO1013`). The message says that the saved filter cannot hold it; a query's own `Where` may accept it, as it does for a value alias in a comparison.
 

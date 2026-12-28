@@ -110,9 +110,13 @@ members only with a default implementation.
 
 ## Experimental
 
-- Local security context items add `SpoSecurityOptions.UseContextItems`, `SpoSecurityContextItems.SetItem<T>`,
+- Local security context items add `SpoSecurityOptions.ContextItems`, `SpoSecurityContextItems.SetItem<T>`,
   and the `ISpoSecurity.CreateContext` overload for initial company selection. The interface overload has a default
   implementation for existing implementers. See [local application items](../site/security.md#local-application-items).
+- Before preview.1, the security API uses `SpoSecurity.CreateAuditAccess(ISpoSecurity)` to create the audit adapter.
+  `ISpoSecurity.RegenerateRecoveryCodesAsync` returns `SpoRecoveryCodesResult` with the codes and a fresh context when available.
+  Optional sign-in methods on custom `ISpoSecurity` implementations default to faulted tasks with `NotSupportedException`.
+  Applications set `SpoUser.UserName`. The save maintains `SpoUser.NormalizedUserName`, whose setter is not public any more (`protected internal`, for the generated code of derived user classes).
 
 **Administrator and design-time tooling**
 
@@ -244,6 +248,8 @@ New in the 0.1.0-alpha builds and not yet proven by a consumer.
 - `SpoBaseObjectOptions.KeepSuppliedAuditTimes()` and `SpoBaseObjectOptions.KeepsSuppliedAuditTimes` (`Frelis.SPO.Abstractions.Entities`): a model setting that keeps the `CreatedAt`/`ModifiedAt` the application supplies on save, for imports and sync. No new error codes.
 - `SpoEnumFormat.TextPascalCase` (`Frelis.SPO.Abstractions.Schema`), `SpoEnumFormatAttribute` (`Frelis.SPO.Abstractions.Metadata`, `[SpoEnumFormat(...)]`), `PropertyMetadata.EnumFormat` and the generator diagnostic `SPO0039`: a PascalCase text enum and a per-property enum format override. No new error codes; an unknown stored name keeps `SPO1019`.
 - `SpoModelBuilder.UseSquashPoint` (`Frelis.SPO.Core.Model`), `SpoMigrationState.BelowOldestSupported`, `SpoMigrationStateKind.BelowOldestSupported`, `SpoMigrationStateException.BelowOldestSupportedCode` and `SpoMigrationStateException.OldestSupported`, code `SPO1066`, and `SpoMigrationVerifier.ReplayMatchesModel` (`Frelis.SPO.Core.Model`): squash points and the replay-equals-create helper (migrations.md).
+- SQLite and PostgreSQL report index-key collation drift as `IndexDiffers`. The difference includes the affected `Column`
+  and the additive `ExpectedCollation` and `ActualCollation` properties on `SpoSchemaDifference`.
 - `SpoSchemaDifference` (`Frelis.SPO.Abstractions.Schema`) and the `SpoSchemaMismatchException` constructor and `Differences` property that list every difference of one check, in model order. The first difference stays available as `Kind`, `Table` and `Column`; no new error codes.
 - `ISpoRowReader`, `ISpoRowWriter` (`Frelis.SPO.Abstractions.Data`, hidden from IntelliSense), `SpoValueException.NullInNotNullCode` (`Frelis.SPO.Core.Data`, code `SPO1075`) and the `ReadBase`/`WriteBase` hooks of the entity base classes: typed row readers and writers by slot, without boxing. Providers implement the interfaces; new members arrive only with default implementations.
 - Execution context, final shape: `ISpoExecutionContext` has `TenantId` (`Guid?`), `CurrentCompanyId` (`Guid?`), `ActiveCompanyIds` (`IReadOnlySet<Guid>`, includes the current company), `UserId`, `Roles` (`IReadOnlySet<string>`, ordinal), `IsSystem`, `SecurityVersion` and `TryGetItem<T>`. `SpoExecutionContext.Create(Action<SpoExecutionContextBuilder>)` builds an immutable copy; `SpoExecutionContextBuilder` has `TenantId`, `CurrentCompanyId`, `ActiveCompanyIds`, `UserId`, `Roles`, `SecurityVersion` and `SetItem<T>`, and no way to set `IsSystem`. `SpoExecutionContextException` (`Code`, `Kind`, `Member`) and `SpoExecutionContextKind`, new codes `SPO1144`–`SPO1147`, thrown when an ObjectSpace is created with a context that misses the tenant or company its model's mode needs, or that claims `IsSystem` outside the factory's system ObjectSpace.

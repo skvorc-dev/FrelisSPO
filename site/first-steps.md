@@ -38,8 +38,8 @@ If you are building the example without the template, create a .NET 10 console p
 ```bash
 dotnet new console -n Shop -f net10.0
 cd Shop
-dotnet add package Frelis.SPO.Core --version 0.1.0-alpha.9 --no-restore
-dotnet add package Frelis.SPO.Provider.SQLite --version 0.1.0-alpha.9 --no-restore
+dotnet add package Frelis.SPO.Core --version 0.1.0-alpha.10 --no-restore
+dotnet add package Frelis.SPO.Provider.SQLite --version 0.1.0-alpha.10 --no-restore
 dotnet restore --source /path/to/local/feed --source https://api.nuget.org/v3/index.json
 ```
 
