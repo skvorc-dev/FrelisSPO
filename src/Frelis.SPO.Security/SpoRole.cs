@@ -26,7 +26,7 @@ internal partial class SpoRole : SPOBaseObject
     /// <summary>Whether the role is defined in code and seeded into the tenant, so that code wins over a data edit.</summary>
     [SpoField(3)] public bool IsCodeDefined { get => field; set => SetPropertyValue(nameof(IsCodeDefined), ref field, value); }
 
-    /// <summary>The hash of the code definition of a code-defined role, or null for a role made as data.</summary>
+    /// <summary>The hash of the code definition of a code-defined role. For a role made as data: null, or a new marker for each change of its grants, so that such a change takes part in the concurrency check of the role row.</summary>
     [SpoField(4), SpoMaxLength(64), SpoSecretFieldExemption("Non-secret digest of the code-defined role configuration.")] public string? CodeHash { get => field; set => SetPropertyValue(nameof(CodeHash), ref field, value); }
 
     /// <inheritdoc />

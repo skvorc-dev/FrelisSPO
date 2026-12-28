@@ -110,16 +110,16 @@ internal sealed partial class SpoObjectSpace
                     auditColumns = columns;
                     command = command with { Returning = columns.Names };
                 }
-                await CheckBulkProcessingRestrictionsAsync(async, info, operation, command, useCache: true, ct);
+                await CheckBulkProcessingRestrictionsAsync(async, info, operation, command, transaction: null, ct);
                 Checkpoint(ct); // a statement boundary (D-81)
                 TraceAs(set is null ? SpoTraceOperation.Delete : SpoTraceOperation.Update, info);
                 try
                 {
                     // What depends on stored data is asked inside the statement's transaction, on what is stored there now.
-                    async Task CheckStoredAsync()
+                    async Task CheckStoredAsync(ISpoTransaction transaction)
                     {
+                        await CheckBulkProcessingRestrictionsAsync(async, info, operation, command, transaction, ct);
                         await CheckBulkReferencesAsync(async, info, references, ct);
-                        await CheckBulkProcessingRestrictionsAsync(async, info, operation, command, useCache: false, ct);
                         // The questions above are queries; what follows is the statement itself again.
                         TraceAs(set is null ? SpoTraceOperation.Delete : SpoTraceOperation.Update, info);
                     }
@@ -548,12 +548,12 @@ internal sealed partial class SpoObjectSpace
     }
 
     private Task<int> RunBulkAsync(bool async, IBulkConnection bulk, EntityInfo info, BulkCommand command, BulkAuditPlan? audit,
-        (List<string> Names, int Key, int Version, int Company, int Owner)? auditColumns, int decidedOn, Func<Task> checkStored, CancellationToken ct) =>
+        (List<string> Names, int Key, int Version, int Company, int Owner)? auditColumns, int decidedOn, Func<ISpoTransaction, Task> checkStored, CancellationToken ct) =>
         RunWriteAsync(async, async transaction =>
         {
             if (decidedOn != securityAnswersForgotten)
                 throw new RulesChangedException();
-            await checkStored();
+            await checkStored(transaction);
             var outcome = new BulkOutcome(0, []);
             int affected;
             try
@@ -726,61 +726,40 @@ internal sealed partial class SpoObjectSpace
     }
 
     private async ValueTask CheckBulkProcessingRestrictionsAsync(bool async, EntityInfo info, SpoWriteOperation operation,
-        BulkCommand command, bool useCache, CancellationToken ct)
+        BulkCommand command, ISpoTransaction? transaction, CancellationToken ct)
     {
         if (model.SubjectStateTable is null || (IsSystem && CurrentRestrictionOverrideReason is not null))
             return;
 
-        // The cached answer can refuse early. The write transaction reads stored state again before any affected row or link changes.
-        IReadOnlyList<SubjectStateRow> restricted = useCache
+        var index = model.SubjectPaths;
+        var subjectTypes = index.BulkSubjectsOf(RootOf(info.Metadata));
+        var restrictedLinks = command.Before.Any(item => index.CanRestrictBulkLink(item.Table));
+        if (subjectTypes is null && !restrictedLinks)
+            return;
+
+        // The cache can refuse early. The decisive read holds the subject-state guard through the write transaction.
+        IReadOnlyList<SubjectStateRow> restricted = transaction is null
             ? (await model.SubjectStateCache.GetAsync(async, model, connection, KeyTenant, ct)).Restricted
-            : await SubjectStateStore.ReadTenantStatesAsync(async, model, connection, KeyTenant, SubjectStateKind.Restricted, ct);
+            : await ReadRestrictedForWriteAsync(async, transaction, ct);
         if (restricted.Count == 0)
             return;
 
-        CheckBulkRestrictions(info, operation, restricted);
+        if (subjectTypes is not null)
+            CheckBulkRestrictions(info, operation, restricted, subjectTypes);
         // The link questions are statements of their own, so they run once: in the transaction, where the answer decides.
-        if (!useCache)
+        if (restrictedLinks && transaction is not null)
             await CheckBulkLinkRestrictionsAsync(async, info, operation, command, restricted, ct);
     }
 
     // A bulk statement does not load rows. When a restricted person owns rows of this entity type, refuse the statement.
-    private void CheckBulkRestrictions(EntityInfo info, SpoWriteOperation operation, IReadOnlyList<SubjectStateRow> restricted)
+    private void CheckBulkRestrictions(EntityInfo info, SpoWriteOperation operation, IReadOnlyList<SubjectStateRow> restricted,
+        IReadOnlySet<Guid> subjectTypes)
     {
-        var holderRootId = RootOf(info.Metadata).Value;
-        var seenRoots = new HashSet<Guid>();
         foreach (var row in restricted)
-        {
-            if (!seenRoots.Add(row.EntityId))
-                continue;
-            var matches = row.EntityId == holderRootId;
-            if (!matches)
-            {
-                foreach (var entry in model.SubjectPaths.MembershipOf(new EntityId(row.EntityId)))
-                {
-                    if (RootOf(entry.Holder.Metadata).Value == holderRootId)
-                    {
-                        matches = true;
-                        break;
-                    }
-                }
-            }
-            if (!matches && Files.FileOwnership.IsFile(new EntityId(holderRootId)))
-            {
-                foreach (var fileOwner in model.SubjectPaths.FileOwnersOf(new EntityId(row.EntityId)))
-                {
-                    if (fileOwner.FileRootId.Value == holderRootId)
-                    {
-                        matches = true;
-                        break;
-                    }
-                }
-            }
-            if (matches)
+            if (subjectTypes.Contains(row.EntityId))
             {
                 var subjectName = model.FindEntity(row.EntityId)?.Metadata.ClrName ?? row.EntityId.ToString("D");
                 throw new SpoSubjectRestrictedException(info.Metadata.ClrName, operation, subjectName);
             }
-        }
     }
 }

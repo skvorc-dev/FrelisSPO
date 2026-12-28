@@ -2587,6 +2587,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                     if (running is null)
                         FinishReadAuditTransaction(transaction, auditCommitted);
                     EndCommitReadAuditTransaction();
+                    if (rare is not null)
+                        rare.SubjectPaths = null;
                     ReleaseSealedContent(); // card P1.F5d.11
                     // Without a commit, disposing rolls the transaction back. After a failed commit the driver may fail again; the
                     // uncertain-commit exception is the one that matters.
@@ -2785,6 +2787,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             EndExclusion();
             generatedKeys = null;
             commitMarker = null;
+            if (rare is not null)
+                rare.SubjectPathRetryFailure = null;
             writeInfo = null;
             writeEntity = null;
             writeMoved = StampedColumns.None;

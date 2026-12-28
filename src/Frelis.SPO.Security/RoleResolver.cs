@@ -32,7 +32,7 @@ internal sealed class RoleResolver(SecurityRealm realm, ISpoObjectSpaceFactory f
         if (!realm.Admits(context))
             throw SpoSecurityException.ContextDenied();
         var scope = context.TenantId is { } tenant ? SpoTenantScope.ForTenant(tenant) : default;
-        using var space = factory.CreateSystemObjectSpace(Reason, scope);
+        await using var space = factory.CreateSystemObjectSpace(Reason, scope);
         var resolved = await ResolveInAsync(space, context, companyId, cancellationToken).ConfigureAwait(false);
         foreach (var name in resolved.UnknownNames)
             TraceUnknown(trace, name);

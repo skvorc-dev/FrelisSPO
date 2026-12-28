@@ -25,4 +25,9 @@ internal interface ISpoSpaceWriteGate : ISpoWriteGate
     /// <param name="originalCompanyId">The row's original company on update/delete/restore/purge in company mode, or null on insert or non-company-owned classes.</param>
     /// <returns><see cref="SpoGateResult.Allow"/>, or <see cref="SpoGateResult.Deny(string, Abstractions.Exceptions.SpoDenialExplanation)"/>.</returns>
     SpoGateResult Check(SpoChangeEntry change, ISpoExecutionContext context, ISpoObjectSpace space, Guid? companyId, Guid? originalCompanyId);
+
+    /// <summary>Checks an asynchronous commit, allowing the gate to read through its ObjectSpace asynchronously.</summary>
+    ValueTask<SpoGateResult> CheckAsync(SpoChangeEntry change, ISpoExecutionContext context, ISpoObjectSpace space, Guid? companyId,
+        Guid? originalCompanyId, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(Check(change, context, space, companyId, originalCompanyId));
 }

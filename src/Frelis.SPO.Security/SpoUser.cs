@@ -25,8 +25,8 @@ public partial class SpoUser : SPOBaseObject
     /// <summary>The name the user signs in with, as the application wrote it. At most 250 characters.</summary>
     [SpoField(1), SpoMaxLength(250)] public string UserName { get => field; set => SetPropertyValue(nameof(UserName), ref field, value); } = "";
 
-    /// <summary>The name in its comparison form (Unicode form C, upper-cased with the invariant rules); unique per tenant.</summary>
-    [SpoField(2), SpoMaxLength(250)] public string NormalizedUserName { get => field; set => SetPropertyValue(nameof(NormalizedUserName), ref field, value); } = "";
+    /// <summary>The name in its comparison form (Unicode form C, upper-cased with the invariant rules); unique per tenant. The save maintains it from <see cref="UserName"/>; do not set it.</summary>
+    [SpoField(2), SpoMaxLength(250)] public string NormalizedUserName { get => field; protected internal set => SetPropertyValue(nameof(NormalizedUserName), ref field, value); } = "";
 
     /// <summary>The name shown to people, or null. At most 250 characters.</summary>
     [SpoField(3), SpoMaxLength(250)] public string? DisplayName { get => field; set => SetPropertyValue(nameof(DisplayName), ref field, value); }

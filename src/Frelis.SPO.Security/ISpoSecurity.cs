@@ -11,6 +11,7 @@ namespace Frelis.SPO.Security;
 /// <para>Built-in context creation refuses an administrator's lock, an inactive user and a stale stamp; the temporary lockout after failed
 /// passwords blocks new password sign-ins only. Password and host-verified external sign-in return a sealed context or a continuation for
 /// the required next step.</para>
+/// <para>On custom implementations, default sign-in methods return faulted tasks with <see cref="NotSupportedException"/>.</para>
 /// </remarks>
 public interface ISpoSecurity
 {
@@ -29,7 +30,7 @@ public interface ISpoSecurity
     /// <exception cref="SpoSecurityException">The identity is invalid (SPO1296), a company is not allowed (SPO1297), or the model uses built-in users (SPO1299).</exception>
     /// <remarks>A decorator of this interface must forward this overload to the inner service. The default implementation calls
     /// <see cref="CreateContext(SpoExternalIdentity)"/> and then selects the companies, which makes a new context without the
-    /// application items of <see cref="SpoSecurityOptions.UseContextItems"/>.</remarks>
+    /// application items of <see cref="SpoSecurityOptions.ContextItems"/>.</remarks>
     SpoSecurityContext CreateContext(SpoExternalIdentity identity, Guid? companyId, IEnumerable<Guid>? activeCompanyIds = null) =>
         CreateContext(identity).WithInitialCompanies(companyId, activeCompanyIds);
 
@@ -48,51 +49,47 @@ public interface ISpoSecurity
 
     /// <summary>Checks the supplied built-in user name and password, and returns the next sign-in stage.</summary>
     Task<SpoSignInResult> SignInWithPasswordAsync(Guid? tenantId, string userName, string password, CancellationToken cancellationToken = default) =>
-        Task.FromException<SpoSignInResult>(SpoSecurityException.WrongMode(external: true));
+        Task.FromException<SpoSignInResult>(new NotSupportedException());
 
     /// <summary>Signs in using a provider and subject already authenticated by the application.</summary>
     /// <remarks>The host must verify the provider's assertion before calling. The provider and subject name an already linked built-in user.</remarks>
     Task<SpoSignInResult> SignInWithExternalAsync(Guid? tenantId, string provider, string subjectId, CancellationToken cancellationToken = default) =>
-        Task.FromException<SpoSignInResult>(SpoSecurityException.WrongMode(external: true));
+        Task.FromException<SpoSignInResult>(new NotSupportedException());
 
     /// <summary>Replaces the password using a short-lived sign-in continuation for that user and tenant.</summary>
     Task<SpoSignInResult> CompletePasswordChangeAsync(Guid? tenantId, SpoPendingHandle pending, string newPassword,
         CancellationToken cancellationToken = default) =>
-        Task.FromException<SpoSignInResult>(SpoSecurityException.WrongMode(external: true));
+        Task.FromException<SpoSignInResult>(new NotSupportedException());
 
     /// <summary>Starts authenticator enrollment for the signed-in user of this context.</summary>
     Task<SpoAuthenticatorEnrollment> BeginTotpEnrollmentAsync(SpoSecurityContext context, CancellationToken cancellationToken = default) =>
-        Task.FromException<SpoAuthenticatorEnrollment>(SpoSecurityException.WrongMode(external: true));
+        Task.FromException<SpoAuthenticatorEnrollment>(new NotSupportedException());
 
     /// <summary>Starts authenticator enrollment after sign-in requires it.</summary>
     Task<SpoAuthenticatorEnrollment> BeginRequiredTotpEnrollmentAsync(Guid? tenantId, SpoPendingHandle pending,
         CancellationToken cancellationToken = default) =>
-        Task.FromException<SpoAuthenticatorEnrollment>(SpoSecurityException.WrongMode(external: true));
+        Task.FromException<SpoAuthenticatorEnrollment>(new NotSupportedException());
 
     /// <summary>Confirms enrollment by accepting the first authenticator code and continues sign-in.</summary>
     Task<SpoSignInResult> ConfirmTotpEnrollmentAsync(Guid? tenantId, SpoPendingHandle pending, string code, CancellationToken cancellationToken = default) =>
-        Task.FromException<SpoSignInResult>(SpoSecurityException.WrongMode(external: true));
+        Task.FromException<SpoSignInResult>(new NotSupportedException());
 
     /// <summary>Verifies an authenticator code for a pending second factor.</summary>
     Task<SpoSignInResult> CompleteWithTotpAsync(Guid? tenantId, SpoPendingHandle pending, string code, CancellationToken cancellationToken = default) =>
-        Task.FromException<SpoSignInResult>(SpoSecurityException.WrongMode(external: true));
+        Task.FromException<SpoSignInResult>(new NotSupportedException());
 
     /// <summary>Consumes a recovery code for a pending second factor.</summary>
     Task<SpoSignInResult> CompleteWithRecoveryCodeAsync(Guid? tenantId, SpoPendingHandle pending, string code, CancellationToken cancellationToken = default) =>
-        Task.FromException<SpoSignInResult>(SpoSecurityException.WrongMode(external: true));
+        Task.FromException<SpoSignInResult>(new NotSupportedException());
 
-    /// <summary>Replaces all recovery codes for the signed-in user. Keep the returned codes private.</summary>
-    Task<IReadOnlyList<string>> RegenerateRecoveryCodesAsync(SpoSecurityContext context, CancellationToken cancellationToken = default) =>
-        Task.FromException<IReadOnlyList<string>>(SpoSecurityException.WrongMode(external: true));
-
-    /// <summary>Replaces all recovery codes for the signed-in user and returns a context that is valid after the security stamp changed.</summary>
+    /// <summary>Replaces all recovery codes for the signed-in user and returns the codes and a fresh context when available.</summary>
     /// <remarks>
-    /// <para>The same change as <see cref="RegenerateRecoveryCodesAsync"/>, which rotates the stamp and so refuses the context that was passed in. The result carries the codes
-    /// and a fresh admitted context for the same user, tenant and company selection. If the new context is refused or cannot be created although the codes were committed, the
-    /// codes still reach the caller and <see cref="SpoRecoveryCodesResult.Context"/> is null: let the user sign in again. Keep the codes private.</para>
+    /// Regeneration rotates the security stamp. The result carries the codes and a fresh context for the same user, tenant and company selection.
+    /// If context issuance is refused or fails after the codes commit, the result still contains the codes and <see cref="SpoRecoveryCodesResult.Context"/>
+    /// is null. Keep the codes private and ask the user to sign in again when the context is null.
     /// </remarks>
-    Task<SpoRecoveryCodesResult> RegenerateRecoveryCodesWithContextAsync(SpoSecurityContext context, CancellationToken cancellationToken = default) =>
-        Task.FromException<SpoRecoveryCodesResult>(SpoSecurityException.WrongMode(external: true));
+    Task<SpoRecoveryCodesResult> RegenerateRecoveryCodesAsync(SpoSecurityContext context, CancellationToken cancellationToken = default) =>
+        Task.FromException<SpoRecoveryCodesResult>(new NotSupportedException());
 
     /// <summary>Starts registration of a passkey for the user in this sealed context.</summary>
     Task<SpoPasskeyRequest> BeginPasskeyRegistrationAsync(SpoSecurityContext context, CancellationToken cancellationToken = default) =>

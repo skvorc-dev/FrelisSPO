@@ -27,6 +27,7 @@ public sealed class SpoAuthenticationOptions
     /// </summary>
     /// <param name="map">Returns the external identity for the request, or <see langword="null"/> to reject the request as 403 Forbidden.</param>
     /// <returns>This options instance, for chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="map"/> is null.</exception>
     public SpoAuthenticationOptions ExternalIdentity(Func<ClaimsPrincipal, SpoExternalIdentity?> map)
     {
         ArgumentNullException.ThrowIfNull(map);
@@ -42,7 +43,8 @@ public sealed class SpoAuthenticationOptions
     /// <param name="map">Returns the identity for the request, or <see langword="null"/> to reject the request as 401 Unauthorized
     /// (for example <see cref="SpoBuiltInIdentity.FromPrincipal"/>).</param>
     /// <returns>This options instance, for chaining.</returns>
-    /// <remarks>Configure exactly one of <see cref="ExternalIdentity"/> and this method; <c>AddSpoAuthentication</c> refuses both or neither.</remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="map"/> is null.</exception>
+    /// <remarks><c>AddSpoAuthentication</c> requires exactly one identity mapper. Use this method for built-in identities.</remarks>
     public SpoAuthenticationOptions BuiltInIdentity(Func<ClaimsPrincipal, SpoBuiltInIdentity?> map)
     {
         ArgumentNullException.ThrowIfNull(map);
@@ -55,6 +57,8 @@ public sealed class SpoAuthenticationOptions
     /// </summary>
     /// <param name="selector">Returns the current company id for the request, or <see langword="null"/>.</param>
     /// <returns>This options instance, for chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="selector"/> is null.</exception>
+    /// <remarks>In external identity mode, the default selection is the identity's sole allowed company when it has exactly one.</remarks>
     public SpoAuthenticationOptions SelectCompany(Func<HttpContext, Guid?> selector)
     {
         ArgumentNullException.ThrowIfNull(selector);
@@ -63,10 +67,12 @@ public sealed class SpoAuthenticationOptions
     }
 
     /// <summary>
-    /// Selects the active companies for reads in company mode (each validated against <see cref="SpoExternalIdentity.AllowedCompanyIds"/>).
+    /// Selects the active companies for reads in company mode. Each is validated against
+    /// <see cref="SpoExternalIdentity.AllowedCompanyIds"/> or the built-in user's stored companies.
     /// </summary>
-    /// <param name="selector">Returns the active company ids for the request, or <see langword="null"/> to use only the current company.</param>
+    /// <param name="selector">Returns the active company ids for the request. An empty list or <see langword="null"/> uses the default scope.</param>
     /// <returns>This options instance, for chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="selector"/> is null.</exception>
     public SpoAuthenticationOptions SelectActiveCompanies(Func<HttpContext, IReadOnlyList<Guid>?> selector)
     {
         ArgumentNullException.ThrowIfNull(selector);

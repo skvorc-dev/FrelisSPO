@@ -51,10 +51,7 @@ internal sealed partial class SignInService
         }, cancellationToken: ct)).ConfigureAwait(false);
     }
 
-    internal async Task<IReadOnlyList<string>> RegenerateRecoveryAsync(SpoSecurityContext context, CancellationToken ct) =>
-        (await RegenerateAsync(context, ct).ConfigureAwait(false)).Codes;
-
-    internal async Task<SpoRecoveryCodesResult> RegenerateRecoveryWithContextAsync(SpoSecurityContext context, CancellationToken ct)
+    internal async Task<SpoRecoveryCodesResult> RegenerateRecoveryAsync(SpoSecurityContext context, CancellationToken ct)
     {
         var (codes, stamp) = await RegenerateAsync(context, ct).ConfigureAwait(false);
         // The codes are committed: from here the caller's cancellation cannot turn them into an exception, because they are shown once.

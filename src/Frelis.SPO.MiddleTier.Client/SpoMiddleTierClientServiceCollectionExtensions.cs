@@ -17,11 +17,17 @@ public static class SpoMiddleTierClientServiceCollectionExtensions
     /// <param name="model">The model the server serves: the same modules, so that the model fingerprints match exactly.</param>
     /// <param name="configure">Sets the base address and the token callbacks.</param>
     /// <returns>The service collection.</returns>
-    /// <exception cref="SpoMiddleTierClientException">The options are not valid: no absolute base address, <c>http</c> without <c>AllowInsecureHttp</c>, a base address that is not <c>http</c> or <c>https</c>, a handler chain that follows redirects, a non-positive <c>MaxResponseBytes</c> or <c>Timeout</c> or a negative <c>SessionCacheDuration</c> (<c>SPO1240</c>).</exception>
-    /// <exception cref="ArgumentException"><c>AddSpoMiddleTierClient</c> was already called on <paramref name="services"/>: a second call would be ignored silently, so it is refused.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/>, <paramref name="model"/> or <paramref name="configure"/> is null.</exception>
+    /// <exception cref="SpoMiddleTierClientException">
+    /// Invalid client options (<c>SPO1240</c>). See <see cref="SpoMiddleTierClientOptions.BaseAddress"/>,
+    /// <see cref="SpoMiddleTierClientOptions.Handler"/>, <see cref="SpoMiddleTierClientOptions.MaxResponseBytes"/>,
+    /// <see cref="SpoMiddleTierClientOptions.Timeout"/>, <see cref="SpoMiddleTierClientOptions.FileTimeout"/>
+    /// and <see cref="SpoMiddleTierClientOptions.SessionCacheDuration"/>.
+    /// </exception>
+    /// <exception cref="ArgumentException">A middle-tier client was already registered on <paramref name="services"/>.</exception>
     /// <remarks>
     /// The factory is scoped: resolve it from the scope of the user it works for, which is the circuit in Blazor Server. A desktop application resolves it
-    /// once. Nothing is sent before the first ObjectSpace is created.
+    /// once. Registration performs no network calls.
     /// </remarks>
     public static IServiceCollection AddSpoMiddleTierClient(this IServiceCollection services, SpoModelDefinition model, Action<SpoMiddleTierClientOptions> configure)
     {

@@ -9,10 +9,15 @@ namespace Frelis.SPO.Core.Schema;
 
 /// <summary>An index as a database catalog describes it: its key columns in order, whether it is unique, and the text of its condition.</summary>
 /// <param name="Name">The index name.</param>
-/// <param name="Columns">The key columns, in order. An expression in the key leaves the list shorter than the index, so it never matches.</param>
+/// <param name="Columns">The key columns, in order. An empty name stands for an expression key.</param>
 /// <param name="IsUnique">Whether the index is unique.</param>
 /// <param name="Condition">The condition as the catalog stores it, or null when the index covers every row.</param>
-internal sealed record ActualIndex(string Name, IReadOnlyList<string> Columns, bool IsUnique, string? Condition);
+internal sealed record ActualIndex(string Name, IReadOnlyList<string> Columns, bool IsUnique, string? Condition)
+{
+    internal IReadOnlyList<IndexKeyCollationDifference> CollationDifferences { get; init; } = [];
+}
+
+internal readonly record struct IndexKeyCollationDifference(string Column, string Expected, string? Actual);
 
 /// <summary>Renders the condition of an index and compares the indexes of a model table with those a catalog reports (D-130).</summary>
 /// <remarks>
@@ -102,7 +107,7 @@ internal static class SchemaIndexCheck
         }
     }
 
-    /// <summary>Adds one difference per index of <paramref name="table"/> that is missing or has another shape, in model order.</summary>
+    /// <summary>Adds missing indexes, index shape differences and index-key collation differences in model order.</summary>
     /// <param name="table">The model table.</param>
     /// <param name="actual">The indexes the catalog reports for the table.</param>
     /// <param name="expectedCondition">The condition the dialect creates the index with, as SQL, or null for none.</param>
@@ -123,6 +128,14 @@ internal static class SchemaIndexCheck
             else if (found.IsUnique != index.IsUnique || !found.Columns.SequenceEqual(index.Columns, names)
                 || !string.Equals(Normalize(found.Condition), Normalize(expectedCondition(index)), StringComparison.Ordinal))
                 differences.Add(new SpoSchemaDifference(SpoSchemaMismatchKind.IndexDiffers, table.Name) { Index = index.Name });
+            else
+                foreach (var key in found.CollationDifferences)
+                    differences.Add(new SpoSchemaDifference(SpoSchemaMismatchKind.IndexDiffers, table.Name, key.Column)
+                    {
+                        Index = index.Name,
+                        ExpectedCollation = key.Expected,
+                        ActualCollation = key.Actual,
+                    });
         }
     }
 }

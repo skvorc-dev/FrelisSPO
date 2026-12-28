@@ -10,6 +10,8 @@ public static class SqlServerDataLayerExtensions
     /// <param name="connectionString">The connection string. Multiple active result sets must be off.</param>
     /// <param name="configure">Sets the provider's options, for example the connection hook; or null.</param>
     /// <returns><paramref name="options"/>, for chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="options"/> or <paramref name="connectionString"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="connectionString"/> is empty or whitespace.</exception>
     /// <remarks>The provider is made when the factory of ObjectSpaces is created; a malformed connection string is <c>SPO1132</c> there.</remarks>
     public static SpoDataLayerOptions UseSqlServer(this SpoDataLayerOptions options, string connectionString, Action<SqlServerProviderOptions>? configure = null)
     {

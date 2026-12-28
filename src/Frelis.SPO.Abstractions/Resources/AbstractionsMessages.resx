@@ -89,6 +89,9 @@
   <data name="SchemaMissingIndex" xml:space="preserve">
     <value>The database does not match the model: index '{1}' is missing on table '{0}'. Nothing was changed.</value>
   </data>
+  <data name="SchemaIndexKeyCollation" xml:space="preserve">
+    <value>Index '{1}' on table '{0}' has collation '{4}' on key column '{2}'. The column uses '{3}'.</value>
+  </data>
   <data name="SchemaIndexDiffers" xml:space="preserve">
     <value>The database does not match the model: index '{1}' of table '{0}' has different columns, uniqueness or condition. Nothing was changed.</value>
   </data>

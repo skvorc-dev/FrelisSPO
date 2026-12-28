@@ -58,6 +58,7 @@ const Frelis.SPO.Security.SpoSecurityException.CompanyNotAllowed = "SPO1297" -> 
 const Frelis.SPO.Security.SpoSecurityException.ContextRefused = "SPO1298" -> string!
 const Frelis.SPO.Security.SpoSecurityException.IdentityInvalid = "SPO1296" -> string!
 const Frelis.SPO.Security.SpoSecurityException.ServiceMisuse = "SPO1299" -> string!
+static Frelis.SPO.Security.SpoSecurity.CreateAuditAccess(Frelis.SPO.Security.ISpoSecurity! security) -> Frelis.SPO.Abstractions.Audit.ISpoAuditAccess!
 static Frelis.SPO.Security.SpoSecurity.Create(Frelis.SPO.Core.Model.SpoModelDefinition! definition, Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpaceFactory? factory = null) -> Frelis.SPO.Security.ISpoSecurity!
 Frelis.SPO.Security.ISpoSecurity.SeedRolesAsync(System.Guid? tenantId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 Frelis.SPO.Security.SpoRoleDefinition
@@ -132,9 +133,6 @@ Frelis.SPO.Security.SpoExternalIdentity.CompanyRoles.get -> System.Collections.G
 Frelis.SPO.Security.SpoExternalIdentity.CompanyRoles.init -> void
 const Frelis.SPO.Security.SpoSecurityException.AssignmentUserImmutable = "SPO1346" -> string!
 const Frelis.SPO.Security.SpoSecurityException.SecurityVersionInvalid = "SPO1347" -> string!
-Frelis.SPO.Security.SecurityAuditAccess
-Frelis.SPO.Security.SecurityAuditAccess.IsAllowedAsync(Frelis.SPO.Abstractions.ObjectSpace.ISpoExecutionContext! context, Frelis.SPO.Abstractions.Audit.SpoAuditPermission permission, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
-Frelis.SPO.Security.SecurityAuditAccess.SecurityAuditAccess(Frelis.SPO.Security.ISpoSecurity! security) -> void
 Frelis.SPO.Security.SecurityServiceCollectionExtensions
 static Frelis.SPO.Security.SecurityServiceCollectionExtensions.AddSpoSecurity(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 Frelis.SPO.Security.SpoSecurityOperations
@@ -149,7 +147,7 @@ const Frelis.SPO.Security.SpoSecurityOperations.SecurityManage = "security.manag
 Frelis.SPO.Security.ISpoSecurity.CanAsync(Frelis.SPO.Security.SpoSecurityContext! context, Frelis.SPO.Security.SpoOperations operation, Frelis.SPO.Abstractions.Entities.SPOLiteObject! obj, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
 Frelis.SPO.Security.ISpoSecurity.CanAsync(Frelis.SPO.Security.SpoSecurityContext! context, Frelis.SPO.Security.SpoOperations operation, System.Type! entityType, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
 Frelis.SPO.Security.ISpoSecurity.CreateContext(Frelis.SPO.Security.SpoExternalIdentity! identity, System.Guid? companyId, System.Collections.Generic.IEnumerable<System.Guid>? activeCompanyIds = null) -> Frelis.SPO.Security.SpoSecurityContext!
-Frelis.SPO.Security.SpoSecurityOptions.UseContextItems(System.Action<Frelis.SPO.Security.SpoSecurityContext!, Frelis.SPO.Security.SpoSecurityContextItems!>! configure) -> Frelis.SPO.Security.SpoSecurityOptions!
+Frelis.SPO.Security.SpoSecurityOptions.ContextItems(System.Action<Frelis.SPO.Security.SpoSecurityContext!, Frelis.SPO.Security.SpoSecurityContextItems!>! configure) -> Frelis.SPO.Security.SpoSecurityOptions!
 Frelis.SPO.Security.SpoSecurityContextItems
 Frelis.SPO.Security.SpoSecurityContextItems.SetItem<T>(string! key, T value) -> void
 const Frelis.SPO.Security.SpoSecurityException.ContextItemInvalid = "SPO1394" -> string!
@@ -239,7 +237,7 @@ Frelis.SPO.Security.ISpoSecurity.BeginTotpEnrollmentAsync(Frelis.SPO.Security.Sp
 Frelis.SPO.Security.ISpoSecurity.CompleteWithRecoveryCodeAsync(System.Guid? tenantId, Frelis.SPO.Security.SpoPendingHandle! pending, string! code, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Frelis.SPO.Security.SpoSignInResult!>!
 Frelis.SPO.Security.ISpoSecurity.CompleteWithTotpAsync(System.Guid? tenantId, Frelis.SPO.Security.SpoPendingHandle! pending, string! code, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Frelis.SPO.Security.SpoSignInResult!>!
 Frelis.SPO.Security.ISpoSecurity.ConfirmTotpEnrollmentAsync(System.Guid? tenantId, Frelis.SPO.Security.SpoPendingHandle! pending, string! code, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Frelis.SPO.Security.SpoSignInResult!>!
-Frelis.SPO.Security.ISpoSecurity.RegenerateRecoveryCodesAsync(Frelis.SPO.Security.SpoSecurityContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<string!>!>!
+Frelis.SPO.Security.ISpoSecurity.RegenerateRecoveryCodesAsync(Frelis.SPO.Security.SpoSecurityContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Frelis.SPO.Security.SpoRecoveryCodesResult!>!
 Frelis.SPO.Security.SpoAuthenticatorEnrollment
 Frelis.SPO.Security.SpoAuthenticatorEnrollment.ExpiresUtc.get -> System.DateTime
 Frelis.SPO.Security.SpoAuthenticatorEnrollment.Pending.get -> Frelis.SPO.Security.SpoPendingHandle!
@@ -278,10 +276,122 @@ Frelis.SPO.Security.SpoPasskeyRegistrationResult.Registered.get -> bool
 Frelis.SPO.Security.SpoPasskeyRegistrationResult.SignIn.get -> Frelis.SPO.Security.SpoSignInResult!
 Frelis.SPO.Security.SpoSignInFailureReason.SessionRefused = 2 -> Frelis.SPO.Security.SpoSignInFailureReason
 Frelis.SPO.Security.SpoSecurityContext.SecurityStamp.get -> System.Guid?
-Frelis.SPO.Security.ISpoSecurity.RegenerateRecoveryCodesWithContextAsync(Frelis.SPO.Security.SpoSecurityContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Frelis.SPO.Security.SpoRecoveryCodesResult!>!
 Frelis.SPO.Security.SpoRecoveryCodesResult
 Frelis.SPO.Security.SpoRecoveryCodesResult.Codes.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Frelis.SPO.Security.SpoRecoveryCodesResult.Context.get -> Frelis.SPO.Security.SpoSecurityContext?
 Frelis.SPO.Security.SpoRoleDefinition.AllowView<TView>(System.Linq.Expressions.Expression<System.Func<TView!, bool>!>? criteria = null) -> Frelis.SPO.Security.SpoRoleDefinition!
 Frelis.SPO.Security.SpoRuleProblemKind.ViewRuleNotAllowed = 6 -> Frelis.SPO.Security.SpoRuleProblemKind
 const Frelis.SPO.Security.SpoSecurityException.RuleViewNotAllowed = "SPO1650" -> string!
+Frelis.SPO.Security.ISpoRoleService
+Frelis.SPO.Security.ISpoRoleService.GetRoles(Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space) -> System.Collections.Generic.IReadOnlyList<Frelis.SPO.Security.SpoRoleData!>!
+Frelis.SPO.Security.ISpoRoleService.GetRolesAsync(Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Frelis.SPO.Security.SpoRoleData!>!>!
+Frelis.SPO.Security.ISpoRoleService.GetRole(Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space, string! name) -> Frelis.SPO.Security.SpoRoleData?
+Frelis.SPO.Security.ISpoRoleService.GetRoleAsync(Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space, string! name, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Frelis.SPO.Security.SpoRoleData?>!
+Frelis.SPO.Security.ISpoRoleService.SaveRole(Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space, Frelis.SPO.Security.SpoRoleData! role, bool removeProblems = false) -> System.Guid
+Frelis.SPO.Security.ISpoRoleService.SaveRoleAsync(Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space, Frelis.SPO.Security.SpoRoleData! role, bool removeProblems = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Guid>!
+Frelis.SPO.Security.ISpoRoleService.DeleteRole(Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space, string! name) -> void
+Frelis.SPO.Security.ISpoRoleService.DeleteRoleAsync(Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space, string! name, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Frelis.SPO.Security.ISpoRoleService.GetProtectedFields(Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space) -> System.Collections.Generic.IReadOnlyList<Frelis.SPO.Security.SpoProtectedFieldInfo!>!
+Frelis.SPO.Security.ISpoRoleService.GetProtectedFieldsAsync(Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Frelis.SPO.Security.SpoProtectedFieldInfo!>!>!
+Frelis.SPO.Security.ISpoRoleService.SetFieldProtected(Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space, Frelis.SPO.Abstractions.Metadata.EntityId entity, string! field, bool isProtected) -> void
+Frelis.SPO.Security.ISpoRoleService.SetFieldProtectedAsync(Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space, Frelis.SPO.Abstractions.Metadata.EntityId entity, string! field, bool isProtected, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Frelis.SPO.Security.ISpoUserService.Activate(Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space, Frelis.SPO.Security.SpoUser! user) -> void
+Frelis.SPO.Security.ISpoUserService.ActivateAsync(Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space, Frelis.SPO.Security.SpoUser! user, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Frelis.SPO.Security.ISpoUserService.RemoveCompany(Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space, Frelis.SPO.Security.SpoUser! user, System.Guid company) -> void
+Frelis.SPO.Security.ISpoUserService.RemoveCompanyAsync(Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace! space, Frelis.SPO.Security.SpoUser! user, System.Guid company, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+static Frelis.SPO.Security.SpoSecurity.CreateRoleService(Frelis.SPO.Core.Model.SpoModelDefinition! definition) -> Frelis.SPO.Security.ISpoRoleService!
+Frelis.SPO.Security.SpoRoleData
+Frelis.SPO.Security.SpoRoleData.SpoRoleData() -> void
+Frelis.SPO.Security.SpoRoleData.<Clone>$() -> Frelis.SPO.Security.SpoRoleData!
+Frelis.SPO.Security.SpoRoleData.Equals(Frelis.SPO.Security.SpoRoleData? other) -> bool
+override Frelis.SPO.Security.SpoRoleData.Equals(object? obj) -> bool
+override Frelis.SPO.Security.SpoRoleData.GetHashCode() -> int
+override Frelis.SPO.Security.SpoRoleData.ToString() -> string!
+static Frelis.SPO.Security.SpoRoleData.operator ==(Frelis.SPO.Security.SpoRoleData? left, Frelis.SPO.Security.SpoRoleData? right) -> bool
+static Frelis.SPO.Security.SpoRoleData.operator !=(Frelis.SPO.Security.SpoRoleData? left, Frelis.SPO.Security.SpoRoleData? right) -> bool
+Frelis.SPO.Security.SpoRoleData.Id.get -> System.Guid?
+Frelis.SPO.Security.SpoRoleData.Id.init -> void
+Frelis.SPO.Security.SpoRoleData.Version.get -> int
+Frelis.SPO.Security.SpoRoleData.Version.init -> void
+Frelis.SPO.Security.SpoRoleData.Name.get -> string!
+Frelis.SPO.Security.SpoRoleData.Name.init -> void
+Frelis.SPO.Security.SpoRoleData.IsAdministrative.get -> bool
+Frelis.SPO.Security.SpoRoleData.IsAdministrative.init -> void
+Frelis.SPO.Security.SpoRoleData.IsCodeDefined.get -> bool
+Frelis.SPO.Security.SpoRoleData.IsCodeDefined.init -> void
+Frelis.SPO.Security.SpoRoleData.Implies.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Frelis.SPO.Security.SpoRoleData.Implies.init -> void
+Frelis.SPO.Security.SpoRoleData.Rules.get -> System.Collections.Generic.IReadOnlyList<Frelis.SPO.Security.SpoRoleRule!>!
+Frelis.SPO.Security.SpoRoleData.Rules.init -> void
+Frelis.SPO.Security.SpoRoleData.Fields.get -> System.Collections.Generic.IReadOnlyList<Frelis.SPO.Security.SpoRoleField!>!
+Frelis.SPO.Security.SpoRoleData.Fields.init -> void
+Frelis.SPO.Security.SpoRoleData.Operations.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Frelis.SPO.Security.SpoRoleData.Operations.init -> void
+Frelis.SPO.Security.SpoRoleData.Problems.get -> System.Collections.Generic.IReadOnlyList<Frelis.SPO.Security.SpoRoleProblem!>!
+Frelis.SPO.Security.SpoRoleData.Problems.init -> void
+Frelis.SPO.Security.SpoRoleRule
+Frelis.SPO.Security.SpoRoleRule.SpoRoleRule(Frelis.SPO.Abstractions.Metadata.EntityId Entity, Frelis.SPO.Security.SpoOperations Operations, Frelis.SPO.Abstractions.Query.SpoFilter? Criteria) -> void
+Frelis.SPO.Security.SpoRoleRule.<Clone>$() -> Frelis.SPO.Security.SpoRoleRule!
+Frelis.SPO.Security.SpoRoleRule.Deconstruct(out Frelis.SPO.Abstractions.Metadata.EntityId Entity, out Frelis.SPO.Security.SpoOperations Operations, out Frelis.SPO.Abstractions.Query.SpoFilter? Criteria) -> void
+Frelis.SPO.Security.SpoRoleRule.Equals(Frelis.SPO.Security.SpoRoleRule? other) -> bool
+override Frelis.SPO.Security.SpoRoleRule.Equals(object? obj) -> bool
+override Frelis.SPO.Security.SpoRoleRule.GetHashCode() -> int
+override Frelis.SPO.Security.SpoRoleRule.ToString() -> string!
+static Frelis.SPO.Security.SpoRoleRule.operator ==(Frelis.SPO.Security.SpoRoleRule? left, Frelis.SPO.Security.SpoRoleRule? right) -> bool
+static Frelis.SPO.Security.SpoRoleRule.operator !=(Frelis.SPO.Security.SpoRoleRule? left, Frelis.SPO.Security.SpoRoleRule? right) -> bool
+Frelis.SPO.Security.SpoRoleRule.Entity.get -> Frelis.SPO.Abstractions.Metadata.EntityId
+Frelis.SPO.Security.SpoRoleRule.Entity.init -> void
+Frelis.SPO.Security.SpoRoleRule.Operations.get -> Frelis.SPO.Security.SpoOperations
+Frelis.SPO.Security.SpoRoleRule.Operations.init -> void
+Frelis.SPO.Security.SpoRoleRule.Criteria.get -> Frelis.SPO.Abstractions.Query.SpoFilter?
+Frelis.SPO.Security.SpoRoleRule.Criteria.init -> void
+Frelis.SPO.Security.SpoRoleField
+Frelis.SPO.Security.SpoRoleField.SpoRoleField(Frelis.SPO.Abstractions.Metadata.EntityId Entity, string! Field, Frelis.SPO.Security.SpoOperations Operations) -> void
+Frelis.SPO.Security.SpoRoleField.<Clone>$() -> Frelis.SPO.Security.SpoRoleField!
+Frelis.SPO.Security.SpoRoleField.Deconstruct(out Frelis.SPO.Abstractions.Metadata.EntityId Entity, out string! Field, out Frelis.SPO.Security.SpoOperations Operations) -> void
+Frelis.SPO.Security.SpoRoleField.Equals(Frelis.SPO.Security.SpoRoleField? other) -> bool
+override Frelis.SPO.Security.SpoRoleField.Equals(object? obj) -> bool
+override Frelis.SPO.Security.SpoRoleField.GetHashCode() -> int
+override Frelis.SPO.Security.SpoRoleField.ToString() -> string!
+static Frelis.SPO.Security.SpoRoleField.operator ==(Frelis.SPO.Security.SpoRoleField? left, Frelis.SPO.Security.SpoRoleField? right) -> bool
+static Frelis.SPO.Security.SpoRoleField.operator !=(Frelis.SPO.Security.SpoRoleField? left, Frelis.SPO.Security.SpoRoleField? right) -> bool
+Frelis.SPO.Security.SpoRoleField.Entity.get -> Frelis.SPO.Abstractions.Metadata.EntityId
+Frelis.SPO.Security.SpoRoleField.Entity.init -> void
+Frelis.SPO.Security.SpoRoleField.Operations.get -> Frelis.SPO.Security.SpoOperations
+Frelis.SPO.Security.SpoRoleField.Operations.init -> void
+Frelis.SPO.Security.SpoRoleField.Field.get -> string!
+Frelis.SPO.Security.SpoRoleField.Field.init -> void
+Frelis.SPO.Security.SpoProtectedFieldInfo
+Frelis.SPO.Security.SpoProtectedFieldInfo.SpoProtectedFieldInfo(Frelis.SPO.Abstractions.Metadata.EntityId Entity, int FieldNumber, string? Field) -> void
+Frelis.SPO.Security.SpoProtectedFieldInfo.<Clone>$() -> Frelis.SPO.Security.SpoProtectedFieldInfo!
+Frelis.SPO.Security.SpoProtectedFieldInfo.Deconstruct(out Frelis.SPO.Abstractions.Metadata.EntityId Entity, out int FieldNumber, out string? Field) -> void
+Frelis.SPO.Security.SpoProtectedFieldInfo.Equals(Frelis.SPO.Security.SpoProtectedFieldInfo? other) -> bool
+override Frelis.SPO.Security.SpoProtectedFieldInfo.Equals(object? obj) -> bool
+override Frelis.SPO.Security.SpoProtectedFieldInfo.GetHashCode() -> int
+override Frelis.SPO.Security.SpoProtectedFieldInfo.ToString() -> string!
+static Frelis.SPO.Security.SpoProtectedFieldInfo.operator ==(Frelis.SPO.Security.SpoProtectedFieldInfo? left, Frelis.SPO.Security.SpoProtectedFieldInfo? right) -> bool
+static Frelis.SPO.Security.SpoProtectedFieldInfo.operator !=(Frelis.SPO.Security.SpoProtectedFieldInfo? left, Frelis.SPO.Security.SpoProtectedFieldInfo? right) -> bool
+Frelis.SPO.Security.SpoProtectedFieldInfo.Entity.get -> Frelis.SPO.Abstractions.Metadata.EntityId
+Frelis.SPO.Security.SpoProtectedFieldInfo.Entity.init -> void
+Frelis.SPO.Security.SpoProtectedFieldInfo.FieldNumber.get -> int
+Frelis.SPO.Security.SpoProtectedFieldInfo.FieldNumber.init -> void
+Frelis.SPO.Security.SpoProtectedFieldInfo.Field.get -> string?
+Frelis.SPO.Security.SpoProtectedFieldInfo.Field.init -> void
+Frelis.SPO.Security.SpoRoleProblem
+Frelis.SPO.Security.SpoRoleProblem.SpoRoleProblem(Frelis.SPO.Security.SpoRuleProblemKind Kind, Frelis.SPO.Abstractions.Metadata.EntityId? Entity = null, int? FieldNumber = null, string? Operation = null) -> void
+Frelis.SPO.Security.SpoRoleProblem.<Clone>$() -> Frelis.SPO.Security.SpoRoleProblem!
+Frelis.SPO.Security.SpoRoleProblem.Deconstruct(out Frelis.SPO.Security.SpoRuleProblemKind Kind, out Frelis.SPO.Abstractions.Metadata.EntityId? Entity, out int? FieldNumber, out string? Operation) -> void
+Frelis.SPO.Security.SpoRoleProblem.Equals(Frelis.SPO.Security.SpoRoleProblem? other) -> bool
+override Frelis.SPO.Security.SpoRoleProblem.Equals(object? obj) -> bool
+override Frelis.SPO.Security.SpoRoleProblem.GetHashCode() -> int
+override Frelis.SPO.Security.SpoRoleProblem.ToString() -> string!
+static Frelis.SPO.Security.SpoRoleProblem.operator ==(Frelis.SPO.Security.SpoRoleProblem? left, Frelis.SPO.Security.SpoRoleProblem? right) -> bool
+static Frelis.SPO.Security.SpoRoleProblem.operator !=(Frelis.SPO.Security.SpoRoleProblem? left, Frelis.SPO.Security.SpoRoleProblem? right) -> bool
+Frelis.SPO.Security.SpoRoleProblem.Kind.get -> Frelis.SPO.Security.SpoRuleProblemKind
+Frelis.SPO.Security.SpoRoleProblem.Kind.init -> void
+Frelis.SPO.Security.SpoRoleProblem.Entity.get -> Frelis.SPO.Abstractions.Metadata.EntityId?
+Frelis.SPO.Security.SpoRoleProblem.Entity.init -> void
+Frelis.SPO.Security.SpoRoleProblem.FieldNumber.get -> int?
+Frelis.SPO.Security.SpoRoleProblem.FieldNumber.init -> void
+Frelis.SPO.Security.SpoRoleProblem.Operation.get -> string?
+Frelis.SPO.Security.SpoRoleProblem.Operation.init -> void

@@ -10,6 +10,7 @@ public sealed class SpoMiddleTierObjectSpaceOptions
     /// The companies to work for, the current one first, each from the list the server's identity allows; empty outside company mode.
     /// The options take a read-only snapshot in the same order when assigned.
     /// </summary>
+    /// <exception cref="ArgumentNullException">The assigned list is null.</exception>
     public IReadOnlyList<Guid> CompanyIds
     {
         get;

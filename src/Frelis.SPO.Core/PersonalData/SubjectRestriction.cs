@@ -24,6 +24,8 @@ internal static class SubjectRestriction
         SpoModel model,
         ISpoConnection connection,
         ISpoTransaction transaction,
+        Func<SpoSavepoint> savepoint,
+        SpoLockWait wait,
         ISpoExecutionContext context,
         string? systemReason,
         Guid tenantId,
@@ -34,6 +36,8 @@ internal static class SubjectRestriction
         string cleanedReason,
         CancellationToken cancellationToken)
     {
+        var version = await SubjectStateStore.LockVersionAsync(async, model, connection, transaction, savepoint,
+            tenantId, SpoLockMode.Exclusive, wait, cancellationToken).ConfigureAwait(false);
         var existing = await SubjectStateStore.FindStateBySubjectAsync(
             async, model, connection, tenantId, rootEntityId, subjectKeyText, cancellationToken).ConfigureAwait(false);
         if (existing is { State: SubjectStateKind.Erased })
@@ -46,7 +50,7 @@ internal static class SubjectRestriction
 
         await SubjectStateStore.SetStateAsync(
             async, model, connection, transaction, tenantId, companyId, rootEntityId, subjectKeyText,
-            SubjectStateKind.Restricted, now, actor, cleanedReason, cancellationToken).ConfigureAwait(false);
+            SubjectStateKind.Restricted, version, now, actor, cleanedReason, cancellationToken).ConfigureAwait(false);
 
         await AuditWriter.WriteAdminEntryAsync(
             async, model, connection, transaction, context, systemReason,
@@ -61,6 +65,8 @@ internal static class SubjectRestriction
         SpoModel model,
         ISpoConnection connection,
         ISpoTransaction transaction,
+        Func<SpoSavepoint> savepoint,
+        SpoLockWait wait,
         ISpoExecutionContext context,
         string? systemReason,
         Guid tenantId,
@@ -71,6 +77,8 @@ internal static class SubjectRestriction
         string cleanedReason,
         CancellationToken cancellationToken)
     {
+        var version = await SubjectStateStore.LockVersionAsync(async, model, connection, transaction, savepoint,
+            tenantId, SpoLockMode.Exclusive, wait, cancellationToken).ConfigureAwait(false);
         var existing = await SubjectStateStore.FindStateBySubjectAsync(
             async, model, connection, tenantId, rootEntityId, subjectKeyText, cancellationToken).ConfigureAwait(false);
         if (existing is null || existing.State != SubjectStateKind.Restricted)
@@ -79,11 +87,9 @@ internal static class SubjectRestriction
         var now = TruncateToMicroseconds(model.TimeProvider.GetUtcNow().UtcDateTime);
         var actor = Truncate(AuditEntryBuilder.ActorOf(context, systemReason), PersonalDataTables.ActorMaxLength);
 
-        var lifted = await SubjectStateStore.LiftRestrictionAsync(
+        await SubjectStateStore.LiftRestrictionAsync(
             async, model, connection, transaction, tenantId, existing.CompanyId, rootEntityId, subjectKeyText,
-            now, actor, cancellationToken).ConfigureAwait(false);
-        if (!lifted)
-            return false;
+            version, now, actor, cancellationToken).ConfigureAwait(false);
 
         await AuditWriter.WriteAdminEntryAsync(
             async, model, connection, transaction, context, systemReason,

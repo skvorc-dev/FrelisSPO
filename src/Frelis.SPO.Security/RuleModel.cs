@@ -126,6 +126,8 @@ internal sealed class RuleModel
     internal Guid? IdOf(Type type) =>
         type.FullName is { } name && byName.TryGetValue(name.Replace('+', '.'), out var id) ? id : null;
 
+    internal EntityMetadata? MetadataOf(Guid entityId) => byId.GetValueOrDefault(entityId);
+
     /// <summary>The class itself, then its base types up to the root of its hierarchy.</summary>
     internal IEnumerable<Guid> AncestorsOrSelf(Guid entityId)
     {
@@ -155,12 +157,6 @@ internal sealed class RuleModel
                     return (id, property.Number);
         return null;
     }
-
-    /// <summary>
-    /// Whether the field is confidential and so protected without a row of its own. The marker attribute <c>[SpoPrivacy]</c> belongs to step F15 and does
-    /// not exist yet, so nothing is confidential today; this is the one place that step switches on.
-    /// </summary>
-    internal static bool IsConfidential(Guid entityId, int fieldNumber) => false;
 
     /// <summary>Whether a class or one of its base types has a persistent property with this number.</summary>
     internal bool HasField(Guid entityId, int number)

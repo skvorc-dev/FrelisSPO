@@ -12,7 +12,7 @@ public static class PostgreSqlModelExtensions
 {
     /// <summary>Opens an ObjectSpace on a connection (and transaction) the application owns, for a gradual switch from existing data access.</summary>
     /// <param name="model">A model built with <see cref="PostgreSqlProvider"/>.</param>
-    /// <param name="connection">The application's open connection. FrankenSPO never opens, closes or disposes it, and it stays usable after the ObjectSpace is disposed.</param>
+    /// <param name="connection">The application's open connection. Frelis SPO never opens, closes or disposes it, and it stays usable after the ObjectSpace is disposed.</param>
     /// <param name="transaction">
     /// The application's open transaction on <paramref name="connection"/>, or null. With a transaction, reads and saves run inside it: a save is a
     /// savepoint (released on success, rolled back to on failure, which also clears the aborted state a failed statement leaves), and nothing is
@@ -25,6 +25,7 @@ public static class PostgreSqlModelExtensions
     /// create the tables in an empty database (inside the application's transaction if it has one); <see cref="SpoSchemaMode.Migrate"/> is refused.
     /// </param>
     /// <returns>An ObjectSpace; disposing it leaves the connection and the transaction open.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="model"/> or <paramref name="connection"/> is null.</exception>
     /// <exception cref="SpoApplicationConnectionException">The connection is closed (SPO1062), or the transaction is not this connection's or no longer active (SPO1063).</exception>
     /// <exception cref="ArgumentException">The model was not built with the PostgreSQL provider, or <paramref name="schemaMode"/> is <see cref="SpoSchemaMode.Migrate"/>.</exception>
     /// <remarks>

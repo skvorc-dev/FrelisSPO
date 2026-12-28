@@ -25,7 +25,8 @@ public sealed class SqliteProviderOptions
     /// writing) before it fails with <see cref="Frelis.SPO.Abstractions.Exceptions.SpoLockTimeoutException"/> (SPO1113). The default is
     /// 5 seconds. A commit waits for the write lock as long as the model's <c>UseLockWait</c>, not this value.
     /// </summary>
-    /// <value>Zero fails at once. The maximum is about 24 days. The provider uses whole milliseconds.</value>
+    /// <value>Zero fails at once. The provider uses whole milliseconds.</value>
+    /// <exception cref="ArgumentOutOfRangeException">The value is negative or exceeds <see cref="int.MaxValue"/> milliseconds.</exception>
     /// <remarks>Experimental (D-64). It applies to connections the provider opens; a connection the application passes in keeps its own.</remarks>
     public TimeSpan BusyTimeout
     {
@@ -44,6 +45,7 @@ public sealed class SqliteProviderOptions
     /// loss or an operating-system crash (never the consistency of the file, and a crash of the application alone loses nothing).
     /// </summary>
     /// <remarks>Experimental (D-64). It applies to every connection the provider opens, including in-memory ones, where it has no effect.</remarks>
+    /// <exception cref="ArgumentOutOfRangeException">The mode is undefined.</exception>
     public SqliteSynchronousMode SynchronousMode
     {
         get;
@@ -59,20 +61,18 @@ public sealed class SqliteProviderOptions
     internal Action<SqliteConnection>? ConnectionOpened { get; private set; }
 
     /// <summary>
-    /// Runs <paramref name="hook"/> on every connection the provider opens, right after it is opened and before any FrankenSPO SQL
-    /// (D-57). Use it to register SQL functions and collations that the application's schema needs, such as an index on
-    /// <c>app_lower(Name)</c>. A later call replaces an earlier one.
+    /// Runs <paramref name="hook"/> after the provider opens a connection or first prepares an application-owned connection.
+    /// Use it to register SQL functions and collations required by the schema, such as an index on <c>app_lower(Name)</c>.
+    /// A later call replaces an earlier one.
     /// </summary>
-    /// <param name="hook">The hook. It runs once per connection, including the one that CheckOnly uses.</param>
+    /// <param name="hook">The hook, also used for connections opened in <c>CheckOnly</c> mode.</param>
     /// <returns>This object, for chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="hook"/> is null.</exception>
     /// <remarks>
-    /// In a data layer, and for <c>OpenObjectSpace(connectionString)</c> of a model (D-196), the provider keeps a small pool of ready
-    /// connections (audit finding 6), so the hook runs once for each physical connection, not once for each ObjectSpace; a hook that captures per-request state when it runs would leak that state
-    /// into the next ObjectSpace, so read such state inside the registered function at call time. Connections opened with
-    /// <see cref="SqliteProvider.Open(string)"/> or passed in by the application are not pooled and run it once per open as before.
-    /// The hook is a trust boundary: it runs application code on the connection with full access to it, and FrankenSPO does not
-    /// check what it registers. If the hook throws, the connection is disposed and the open fails with
-    /// <see cref="SpoConnectionHookException"/> (SPO1023), which keeps the hook's exception as its inner exception.
+    /// The hook runs once per connection object, including connections pooled for reuse across ObjectSpaces. Read per-request state
+    /// inside a registered function when it is called. The hook runs with full access to the connection.
+    /// A hook failure throws <see cref="SpoConnectionHookException"/> (<c>SPO1023</c>) with the original exception as its inner exception.
+    /// The provider disposes connections it opened on failure. The application owns connections it supplied.
     /// </remarks>
     public SqliteProviderOptions OnConnectionOpened(Action<SqliteConnection> hook)
     {

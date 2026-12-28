@@ -13,16 +13,16 @@ internal sealed partial class SpoObjectSpace
     /// <summary>
     /// The transient error of a failed commit attempt that may be tried again, or null. Called from an exception filter, so it changes
     /// nothing. Never inside a transaction block, on a connection this ObjectSpace cannot replace (the application's, or one it was
-    /// handed), for a server apply, after an uncertain commit or once the call was cancelled. A lock error is never a transient one.
+    /// handed), for a server apply, after an uncertain commit or once the call was cancelled. A changed subject path can require another attempt before it has written any values.
     /// </summary>
-    private SpoTransientException? RetryableCommitFailure(Exception failure, bool uncertain, CancellationToken ct)
+    private Exception? RetryableCommitFailure(Exception failure, bool uncertain, CancellationToken ct)
     {
         if (model.TransientRetry is null || uncertain || block is not null || serverApply is not null || !CanReplaceConnection
             || opened is IApplicationTransactionConnection { InApplicationTransaction: true }
             || ct.IsCancellationRequested || Volatile.Read(ref cancelRequested) != 0)
             return null;
-        if (failure is SpoTransientException transient)
-            return transient;
+        if (failure is SpoTransientException || ReferenceEquals(failure, rare?.SubjectPathRetryFailure))
+            return failure;
         if (failure is SpoTransientLockException or SpoLockConflictException || OpenedDialect is not { } dialect || dialect.MapLockError(failure) is not null)
             return null;
         return dialect.MapTransientError(failure) as SpoTransientException;
@@ -71,7 +71,7 @@ internal sealed partial class SpoObjectSpace
     /// Reports the retry (counter, warning event, span event; code and type only, never driver text), discards the failed connection and
     /// waits for the back-off on the model's clock. The cancellation of the call ends the wait. The next attempt opens a new connection.
     /// </summary>
-    private async ValueTask BeginNextCommitAttemptAsync(bool async, SpoTransientException transient, int retry, TimeSpan delay, SpoTraceSink? traceSink,
+    private async ValueTask BeginNextCommitAttemptAsync(bool async, Exception transient, int retry, TimeSpan delay, SpoTraceSink? traceSink,
         CancellationToken ct)
     {
         var policy = model.TransientRetry!; // Safe: RetryableCommitFailure let the failure through only with a policy.

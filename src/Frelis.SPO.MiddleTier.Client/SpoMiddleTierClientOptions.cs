@@ -9,13 +9,20 @@ namespace Frelis.SPO.MiddleTier.Client;
 /// </remarks>
 public sealed class SpoMiddleTierClientOptions
 {
-    /// <summary>The address of the server's middle-tier route, for example <c>https://erp.example.com/spo/</c>. Required, absolute, <c>https</c>.</summary>
+    /// <summary>The address of the server's middle-tier route, for example <c>https://erp.example.com/spo/</c>. Required and absolute. Use HTTPS unless <see cref="AllowInsecureHttp"/> is enabled.</summary>
     public Uri? BaseAddress { get; set; }
 
-    /// <summary>Gives the bearer token of the signed-in user for one request, asynchronously; null sends no <c>Authorization</c> header.</summary>
+    /// <summary>
+    /// Supplies the bearer token for an asynchronous request. If the callback is unset, the client uses <see cref="AccessTokenSync"/>.
+    /// A callback that returns null omits the <c>Authorization</c> header.
+    /// </summary>
     public Func<IServiceProvider, CancellationToken, ValueTask<string?>>? AccessToken { get; set; }
 
-    /// <summary>Gives the bearer token for a synchronous call (desktop). Without it a synchronous call is <c>SPO1241</c>, never sync-over-async.</summary>
+    /// <summary>
+    /// Supplies the bearer token for a synchronous request and for asynchronous requests when <see cref="AccessToken"/> is unset.
+    /// When both callbacks are unset, the client sends requests without an <c>Authorization</c> header. A synchronous request
+    /// with only <see cref="AccessToken"/> configured is refused with <c>SPO1241</c>.
+    /// </summary>
     public Func<IServiceProvider, string?>? AccessTokenSync { get; set; }
 
     /// <summary>
@@ -27,19 +34,19 @@ public sealed class SpoMiddleTierClientOptions
     /// </summary>
     public HttpMessageHandler? Handler { get; set; }
 
-    /// <summary>Allows an <c>http</c> base address, for development against a local server only. Default false: it is a startup error otherwise.</summary>
+    /// <summary>Allows an HTTP base address for development. Defaults to false. Registration rejects HTTP with <c>SPO1240</c> when this option is disabled.</summary>
     public bool AllowInsecureHttp { get; set; }
 
     /// <summary>The most bytes the client reads from one answer, after decompression, for success and error statuses. Default 16 MiB; must be positive.</summary>
     public long MaxResponseBytes { get; set; } = 16L * 1024 * 1024;
 
-    /// <summary>How long one ObjectSpace factory reuses the server's answer to <c>session</c> for the same token and companies. Default 2 minutes; zero turns it off.</summary>
+    /// <summary>How long one ObjectSpace factory reuses the server's answer to <c>session</c> for the same token and companies. Defaults to 2 minutes. Zero disables the cache. Negative values are invalid.</summary>
     public TimeSpan SessionCacheDuration { get; set; } = TimeSpan.FromMinutes(2);
 
     /// <summary>The longest one request may take before it is cancelled. Default 100 seconds; must be positive.</summary>
     public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(100);
 
-    /// <summary>The longest the transfer of one file's content may take, from the request to its last byte; 10 minutes by default.</summary>
+    /// <summary>The longest the transfer of one file's content may take, from the request to its last byte. Defaults to 10 minutes. Must be positive and at most one day.</summary>
     /// <remarks>It runs while the caller holds the stream, so a stream read slowly or kept open ends with it.</remarks>
     public TimeSpan FileTimeout { get; set; } = TimeSpan.FromMinutes(10);
 

@@ -1,4 +1,5 @@
 using Frelis.SPO.Abstractions.Metadata;
+using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Files;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.ObjectSpace;
@@ -18,20 +19,30 @@ internal sealed class SubjectPathIndex
     private readonly Dictionary<EntityId, IReadOnlyList<SubjectFileOwner>> fileOwnersBySubject;
     private readonly Dictionary<EntityId, IReadOnlyList<IncomingReference>> incomingBySubject;
     private readonly Dictionary<EntityId, IReadOnlyList<DownstreamFieldEntry>> downstreamByMiddle;
+    private readonly Dictionary<EntityId, HashSet<Guid>> bulkSubjectsByHolder;
+    private readonly HashSet<SchemaTable> restrictedLinkTables;
 
     private SubjectPathIndex(
         Dictionary<EntityId, IReadOnlyList<SubjectPathEntry>> entriesBySubject,
         Dictionary<EntityId, IReadOnlyList<SubjectPathEntry>> membershipBySubject,
         Dictionary<EntityId, IReadOnlyList<SubjectFileOwner>> fileOwnersBySubject,
         Dictionary<EntityId, IReadOnlyList<IncomingReference>> incomingBySubject,
-        Dictionary<EntityId, IReadOnlyList<DownstreamFieldEntry>> downstreamByMiddle)
+        Dictionary<EntityId, IReadOnlyList<DownstreamFieldEntry>> downstreamByMiddle,
+        Dictionary<EntityId, HashSet<Guid>> bulkSubjectsByHolder,
+        HashSet<SchemaTable> restrictedLinkTables)
     {
         this.entriesBySubject = entriesBySubject;
         this.membershipBySubject = membershipBySubject;
         this.fileOwnersBySubject = fileOwnersBySubject;
         this.incomingBySubject = incomingBySubject;
         this.downstreamByMiddle = downstreamByMiddle;
+        this.bulkSubjectsByHolder = bulkSubjectsByHolder;
+        this.restrictedLinkTables = restrictedLinkTables;
     }
+
+    public IReadOnlySet<Guid>? BulkSubjectsOf(EntityId holderRoot) => bulkSubjectsByHolder.GetValueOrDefault(holderRoot);
+
+    public bool CanRestrictBulkLink(SchemaTable link) => restrictedLinkTables.Contains(link);
 
     /// <summary>Exportable personal-data path entries targeting <paramref name="subjectRoot"/>, sorted by holder CLR name then path text.</summary>
     public IReadOnlyList<SubjectPathEntry> EntriesOf(EntityId subjectRoot) =>
@@ -359,7 +370,32 @@ internal sealed class SubjectPathIndex
             downstreamByMiddle[middleRoot] = fields;
         }
 
-        return new SubjectPathIndex(entriesBySubject, membershipBySubject, fileOwnersBySubject, incomingBySubject, downstreamByMiddle);
+        var bulkSubjects = new Dictionary<EntityId, HashSet<Guid>>();
+        foreach (var subject in model.Entities)
+            if (subject.IsDataSubject)
+            {
+                var root = RootIdOf(subject, byId);
+                AddBulkSubject(root, root);
+            }
+        foreach (var (subject, entries) in membershipBySubject)
+            foreach (var entry in entries)
+                AddBulkSubject(RootIdOf(entry.Holder.Metadata, byId), subject);
+        // Link restrictions use the direct subject and path membership. Ordinary file ownership adds bulk row restrictions only.
+        var linkTables = model.Links.Where(link => bulkSubjects.ContainsKey(RootIdOf(link.First, byId))
+            || bulkSubjects.ContainsKey(RootIdOf(link.Second, byId))).Select(link => link.Table).ToHashSet();
+        foreach (var (subject, owners) in fileOwnersBySubject)
+            foreach (var owner in owners)
+                AddBulkSubject(owner.FileRootId, subject);
+
+        return new SubjectPathIndex(entriesBySubject, membershipBySubject, fileOwnersBySubject, incomingBySubject,
+            downstreamByMiddle, bulkSubjects, linkTables);
+
+        void AddBulkSubject(EntityId holder, EntityId subject)
+        {
+            if (!bulkSubjects.TryGetValue(holder, out var subjects))
+                bulkSubjects[holder] = subjects = [];
+            subjects.Add(subject.Value);
+        }
     }
 
     private static ResolvedPath? ResolvePath(SpoModel model, EntityInfo holder, IReadOnlyList<int> path, Dictionary<EntityId, EntityMetadata> byId)

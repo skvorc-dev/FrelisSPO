@@ -86,12 +86,24 @@ internal sealed class UserService(SecurityRealm realm) : ISpoUserService
         SetRoleAsync(space, user, roleName, company, remove: true, true, cancellationToken).AsTask();
 
     public void AllowCompany(ISpoObjectSpace space, SpoUser user, Guid company) =>
-        AllowCompanyCoreAsync(space, user, company, false, default).GetAwaiter().GetResult();
+        SetCompanyAsync(space, user, company, remove: false, false, default).GetAwaiter().GetResult();
 
     public Task AllowCompanyAsync(ISpoObjectSpace space, SpoUser user, Guid company, CancellationToken cancellationToken = default) =>
-        AllowCompanyCoreAsync(space, user, company, true, cancellationToken).AsTask();
+        SetCompanyAsync(space, user, company, remove: false, true, cancellationToken).AsTask();
 
-    private enum UserAccess { Lock, Unlock, Deactivate }
+    public void Activate(ISpoObjectSpace space, SpoUser user) =>
+        SetAccessAsync(space, user, UserAccess.Activate, false, default).GetAwaiter().GetResult();
+
+    public Task ActivateAsync(ISpoObjectSpace space, SpoUser user, CancellationToken cancellationToken = default) =>
+        SetAccessAsync(space, user, UserAccess.Activate, true, cancellationToken).AsTask();
+
+    public void RemoveCompany(ISpoObjectSpace space, SpoUser user, Guid company) =>
+        SetCompanyAsync(space, user, company, remove: true, false, default).GetAwaiter().GetResult();
+
+    public Task RemoveCompanyAsync(ISpoObjectSpace space, SpoUser user, Guid company, CancellationToken cancellationToken = default) =>
+        SetCompanyAsync(space, user, company, remove: true, true, cancellationToken).AsTask();
+
+    private enum UserAccess { Lock, Unlock, Deactivate, Activate }
 
     private SpoObjectSpace CheckSpace(ISpoObjectSpace space)
     {
@@ -359,7 +371,8 @@ internal sealed class UserService(SecurityRealm realm) : ISpoUserService
                 SecurityVersions.PrepareLock(user, null);
                 break;
             case UserAccess.Deactivate:
-                user.IsActive = false;
+            case UserAccess.Activate:
+                user.IsActive = access == UserAccess.Activate;
                 break;
         }
     }
@@ -407,28 +420,32 @@ internal sealed class UserService(SecurityRealm realm) : ISpoUserService
             throw SpoSecurityException.UserServiceSpace();
     }
 
-    private async ValueTask AllowCompanyCoreAsync(ISpoObjectSpace space, SpoUser user, Guid company, bool async, CancellationToken cancellationToken)
+    private async ValueTask SetCompanyAsync(ISpoObjectSpace space, SpoUser user, Guid company, bool remove, bool async, CancellationToken cancellationToken)
     {
         var local = CheckUser(space, user);
         CheckCompany(local, company);
         await SecurityDataRules.RequireAsync(space, user, company, async, cancellationToken).ConfigureAwait(false);
-        var exists = space.ModifiedObjects.OfType<SpoUserCompany>().Any(row => row.UserId == user.Id && row.Company == company && !space.IsObjectToDelete(row));
-        if (!exists && !space.IsNewObject(user))
+        var link = space.ModifiedObjects.OfType<SpoUserCompany>().FirstOrDefault(row => row.UserId == user.Id && row.Company == company);
+        if (link is null && !space.IsNewObject(user))
         {
             using var elevated = PackageReads.Elevate(space);
-            var prior = await FirstAsync(space.Query<SpoUserCompany>().Where(row => row.UserId == user.Id && row.Company == company), async,
+            link = await FirstAsync(space.Query<SpoUserCompany>().Where(row => row.UserId == user.Id && row.Company == company), async,
                 cancellationToken).ConfigureAwait(false);
-            if (prior is not null && space.IsObjectToDelete(prior))
-                throw SpoSecurityException.UserServiceSpace();
-            exists = prior is not null;
         }
         cancellationToken.ThrowIfCancellationRequested();
-        if (!exists)
+        if (remove)
         {
-            var allowed = space.CreateObject<SpoUserCompany>();
-            allowed.User = user;
-            allowed.Company = company;
+            if (link is not null && !space.IsObjectToDelete(link))
+                space.Delete(link);
         }
+        else if (link is null)
+        {
+            link = space.CreateObject<SpoUserCompany>();
+            link.User = user;
+            link.Company = company;
+        }
+        else if (space.IsObjectToDelete(link))
+            throw SpoSecurityException.UserServiceSpace();
     }
 
     private static void CheckCompany(SpoObjectSpace space, Guid company)

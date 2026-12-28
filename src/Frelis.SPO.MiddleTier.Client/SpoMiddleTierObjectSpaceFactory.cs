@@ -29,16 +29,23 @@ public sealed class SpoMiddleTierObjectSpaceFactory : ISpoObjectSpaceFactory
         cache = new SessionCache(core.Options.SessionCacheDuration, core.Clock);
     }
 
-    /// <inheritdoc />
+    /// <summary>The empty list of named data layers. A client uses the server configured at registration.</summary>
     public IReadOnlyList<string> DataLayers => [];
 
 #pragma warning disable RS0026 // as ISpoObjectSpaceFactory: the data layer is optional on both forms and no call is ambiguous
     /// <summary>Creates an ObjectSpace for the caller without companies (a model without company mode); synchronous.</summary>
     /// <param name="dataLayer">Must be null: a client has no named data layers.</param>
     /// <returns>A new remote ObjectSpace.</returns>
+    /// <exception cref="SpoObjectSpaceException">A named data layer was supplied (<c>SPO1216</c>) or the host requires asynchronous calls (<c>SPO1091</c>).</exception>
     public ISpoObjectSpace CreateObjectSpace(string? dataLayer = null) => Open(new SpoMiddleTierObjectSpaceOptions(), dataLayer);
 
-    /// <inheritdoc />
+    /// <summary>Creates a remote ObjectSpace for the caller without selecting companies.</summary>
+    /// <param name="options">The ObjectSpace options. The server supplies the execution context.</param>
+    /// <param name="dataLayer">The default layer, specified as null.</param>
+    /// <returns>A new remote ObjectSpace.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="options"/> is null.</exception>
+    /// <exception cref="SpoObjectSpaceException">A named data layer or a caller-provided execution context was supplied
+    /// (<c>SPO1216</c>), or the host requires asynchronous calls (<c>SPO1091</c>).</exception>
     public ISpoObjectSpace CreateObjectSpace(SpoObjectSpaceOptions options, string? dataLayer = null)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -59,6 +66,8 @@ public sealed class SpoMiddleTierObjectSpaceFactory : ISpoObjectSpaceFactory
     /// <param name="context">The execution context the ObjectSpace keeps.</param>
     /// <param name="dataLayer">Must be null: a client has no named data layers.</param>
     /// <returns>A new non-persistent ObjectSpace.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="context"/> is null.</exception>
+    /// <exception cref="SpoObjectSpaceException">A named data layer was supplied (<c>SPO1216</c>).</exception>
     public ISpoObjectSpace CreateNonPersistentObjectSpace(ISpoExecutionContext context, string? dataLayer = null)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -71,6 +80,9 @@ public sealed class SpoMiddleTierObjectSpaceFactory : ISpoObjectSpaceFactory
     /// <summary>Creates an ObjectSpace for the companies in <paramref name="options"/>; synchronous (desktop; <c>SPO1091</c> on a browser or a phone).</summary>
     /// <param name="options">The companies and ObjectSpace options.</param>
     /// <returns>A new remote ObjectSpace.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="options"/> is null.</exception>
+    /// <exception cref="SpoObjectSpaceException">A caller-provided execution context was supplied (<c>SPO1216</c>)
+    /// or the host requires asynchronous calls (<c>SPO1091</c>).</exception>
     public ISpoObjectSpace CreateObjectSpace(SpoMiddleTierObjectSpaceOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -81,6 +93,7 @@ public sealed class SpoMiddleTierObjectSpaceFactory : ISpoObjectSpaceFactory
     /// <param name="options">The companies (from the list the server's identity allows) and ObjectSpace options; null for none.</param>
     /// <param name="cancellationToken">Cancels the session call.</param>
     /// <returns>A new remote ObjectSpace.</returns>
+    /// <exception cref="SpoObjectSpaceException">A caller-provided execution context was supplied (<c>SPO1216</c>).</exception>
     public async ValueTask<ISpoObjectSpace> CreateObjectSpaceAsync(SpoMiddleTierObjectSpaceOptions? options = null, CancellationToken cancellationToken = default)
     {
         options ??= new SpoMiddleTierObjectSpaceOptions();
@@ -91,7 +104,10 @@ public sealed class SpoMiddleTierObjectSpaceFactory : ISpoObjectSpaceFactory
     /// <summary>Asks the server what became of a commit whose answer was lost, by the <see cref="Frelis.SPO.Core.ObjectSpace.SpoCommitUncertainException.RequestId"/> of the exception.</summary>
     /// <param name="requestId">The request ID.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
-    /// <returns>Whether the commit happened. An ID the server has never seen is voided, so the answer is final: that commit can no longer happen.</returns>
+    /// <returns>Whether the commit happened. An unseen request still within the request log retention period can be
+    /// voided by this call, after which that request cannot commit.</returns>
+    /// <exception cref="SpoMiddleTierClientException">The server refused the request, for example when the request ID has
+    /// expired and its outcome is unavailable (<c>SPO1239</c>).</exception>
     public async ValueTask<SpoCommitOutcome> GetCommitOutcomeAsync(Guid requestId, CancellationToken cancellationToken = default)
     {
         var outcome = await Operations([]).OutcomeAsync(true, requestId, cancellationToken).ConfigureAwait(false);
@@ -110,8 +126,9 @@ public sealed class SpoMiddleTierObjectSpaceFactory : ISpoObjectSpaceFactory
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>
     /// A snapshot of the caller's permissions per exposed class, protected fields, and named operations at the tenant's security version.
-    /// Cached per user and company selection until a response from any route carries a newer security version, another company or token is requested,
-    /// or a <c>401</c>/<c>403</c> arrives.
+    /// Cached for the bearer token and company selection within the current factory. A response carrying a different
+    /// security version, a <c>401</c> or <c>403</c> response, or a request for permissions under another token or company
+    /// selection clears that snapshot.
     /// </returns>
     /// <remarks>
     /// Experimental (D-64). The snapshot is a hint for the user interface, never a security boundary: the server still decides every request, row, and field.
@@ -124,6 +141,7 @@ public sealed class SpoMiddleTierObjectSpaceFactory : ISpoObjectSpaceFactory
     /// <param name="cancellationToken">Cancels the check.</param>
     /// <returns>Available when the server answers <c>200</c>. <c>SPO1244</c> when it cannot be reached (or answers something that is not the ping); <c>SPO1352</c> when it answers <c>503</c>, the server up and its database down.</returns>
     /// <exception cref="OperationCanceledException">The token was cancelled.</exception>
+    /// <exception cref="SpoObjectSpaceException">A named data layer was supplied (<c>SPO1216</c>).</exception>
     /// <remarks>
     /// The result is shared with the monitor: a check in flight is joined, and a started monitor takes the result as a real call. It holds the code only, no address
     /// or message. The check is bounded by <see cref="SpoAvailabilityOptions.CheckTimeout"/> of <see cref="SpoMiddleTierClientOptions.Availability"/>.
@@ -138,6 +156,7 @@ public sealed class SpoMiddleTierObjectSpaceFactory : ISpoObjectSpaceFactory
     /// <summary>The availability monitor of the server (card P1.F26.44, D-185); one per client, shared by every scope.</summary>
     /// <param name="dataLayer">Must be null: a client has no named data layers.</param>
     /// <returns>The monitor. It does nothing until <see cref="ISpoAvailabilityMonitor.Start"/>. A client app starts while the server is down: start the monitor and it reports the retries and the state. Real calls feed it: a call that finds the server unreachable starts the retries at once, a successful one ends them. It is stopped when the client is disposed with its container, not with the scoped factory.</returns>
+    /// <exception cref="SpoObjectSpaceException">A named data layer was supplied (<c>SPO1216</c>).</exception>
     public ISpoAvailabilityMonitor Availability(string? dataLayer = null)
     {
         if (dataLayer is not null)
@@ -190,12 +209,12 @@ public sealed class SpoMiddleTierObjectSpaceFactory : ISpoObjectSpaceFactory
     /// <inheritdoc />
     Task<SpoMigrationStatus> ISpoObjectSpaceFactory.GetMigrationStatusAsync(string? dataLayer, string targetKey, CancellationToken cancellationToken) => throw SpoRemoteProvider.NoDatabase();
 
-    /// <inheritdoc />
+    /// <summary>Completes disposal of the scoped factory. The shared transport and monitor are owned by the service provider.</summary>
     public void Dispose()
     {
     }
 
-    /// <inheritdoc />
+    /// <summary>Completes disposal of the scoped factory asynchronously. The shared transport and monitor are owned by the service provider.</summary>
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     internal RemoteOperations Operations(IReadOnlyList<Guid> companies) => new(core, scope, cache, permissions, companies);

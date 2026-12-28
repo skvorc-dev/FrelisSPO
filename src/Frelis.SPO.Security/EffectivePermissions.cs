@@ -133,12 +133,12 @@ internal sealed class EffectivePermissions
         return types.TryGetValue(entityId, out var grant) && grant.Criteria.TryGetValue(operation, out var criteria) ? criteria : SpoFilter.False;
     }
 
-    /// <summary>Whether the field is protected (declared for the class or a base type of it, in code or in data, or confidential); the same in every set of a tenant, whatever the roles.</summary>
+    /// <summary>Whether the field is protected (declared for the class or a base type of it, in code or in data); the same in every set of a tenant, whatever the roles.</summary>
     internal bool IsProtected(Guid entityId, int fieldNumber) =>
-        RuleModel.IsConfidential(entityId, fieldNumber) || model.IsCodeProtected(entityId, fieldNumber)
+        model.IsCodeProtected(entityId, fieldNumber)
         || (fields.TryGetValue(entityId, out var perField) && perField.ContainsKey(fieldNumber));
 
-    /// <summary>Whether the field is granted: a field comes with its type unless it is protected (declared or confidential), and a protected field needs a member grant.</summary>
+    /// <summary>Whether the field is granted: a field comes with its type unless it is declared protected, and a protected field needs a member grant.</summary>
     internal bool FieldAllowed(Guid entityId, int fieldNumber, SpoOperations access)
     {
         if (Administrative)

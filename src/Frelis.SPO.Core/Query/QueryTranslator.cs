@@ -1252,9 +1252,9 @@ internal sealed partial class QueryTranslator(EntityInfo info, ISqlDialect? dial
             if (scalar && (leftExpr is SpoConstantValueExpression { Value: null } || rightExpr is SpoConstantValueExpression { Value: null }))
                 return new SpoConstantPredicate(false);
             if (scalar && leftExpr is SpoConstantValueExpression l)
-                leftExpr = l with { Value = ComparisonValue(rs, isEnum: false, FilterValues.Time(rs.Name, l.Value)) };
+                leftExpr = l with { Value = ComparisonValue(rs, isEnum: false, l.Value) };
             if (scalar && rightExpr is SpoConstantValueExpression r)
-                rightExpr = r with { Value = ComparisonValue(ls, isEnum: false, FilterValues.Time(ls.Name, r.Value)) };
+                rightExpr = r with { Value = ComparisonValue(ls, isEnum: false, r.Value) };
             return new SpoExpressionComparisonPredicate(leftExpr, opExpr, rightExpr);
         }
         var left = Column(b.Left, x);
@@ -1467,7 +1467,15 @@ internal sealed partial class QueryTranslator(EntityInfo info, ISqlDialect? dial
     /// The value a comparison sends for a column: coerced to the stored type and checked (instant in UTC and exact in microseconds,
     /// declared decimal size). Runs on every execution, also for a cached plan (P1.F5.1b).
     /// </summary>
-    internal static object? ComparisonValue(SchemaColumn schemaColumn, bool isEnum, object? raw)
+    internal static object? ComparisonValue(SchemaColumn schemaColumn, bool isEnum, object? raw) =>
+        CheckedColumnValue(schemaColumn, isEnum,
+            schemaColumn.StorageType == SpoStorageType.DateTime && !IsUnknownTime(schemaColumn, raw) ? FilterValues.Time(schemaColumn.Name, raw) : raw);
+
+    // The default value stands for the unknown time of a row another application wrote; it is no moment to convert.
+    private static bool IsUnknownTime(SchemaColumn schemaColumn, object? raw) => schemaColumn.IsLegacyAuditTime && raw is DateTime { Ticks: 0 };
+
+    // A write checks the same size and precision without converting the kind of a DateTime.
+    internal static object? CheckedColumnValue(SchemaColumn schemaColumn, bool isEnum, object? raw)
     {
         var integerType = NumericComparisons.IntegerType(schemaColumn, isEnum);
         if (raw is not null && NumericComparisons.NeedsRewrite(integerType, raw))

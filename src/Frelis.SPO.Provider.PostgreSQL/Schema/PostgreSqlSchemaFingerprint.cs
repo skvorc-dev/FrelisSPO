@@ -38,6 +38,9 @@ internal static class PostgreSqlSchemaFingerprint
         // The model's indexes, by name, read once (the subquery does not depend on a row): CheckOnly compares them (D-130). An index
         // the model does not have takes no part, as in the check.
         "COALESCE((SELECT string_agg(ic.relname::text || '|' || i.indrelid::text || '|' || i.indkey::text || '|' || i.indisunique::text || '|' || " +
+        "i.indcollation::text || '|' || COALESCE((SELECT jsonb_agg(jsonb_build_array(ns.nspname, col.collname) ORDER BY k.ord)::text " +
+        "FROM unnest(i.indcollation::oid[]) WITH ORDINALITY AS k(collation_oid, ord) " +
+        "LEFT JOIN pg_collation col ON col.oid = k.collation_oid LEFT JOIN pg_namespace ns ON ns.oid = col.collnamespace), '') || '|' || " +
         "COALESCE(pg_get_expr(i.indpred, i.indrelid), ''), ';' ORDER BY ic.relname) " +
         "FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN pg_class tc ON tc.oid = i.indrelid " +
         "WHERE tc.relnamespace = to_regnamespace(current_schema()) AND tc.relname::text = ANY(@tables::text[]) AND ic.relname::text = ANY(@indexes::text[])), '') || '#' || " +

@@ -382,19 +382,29 @@ internal sealed class PostgreSqlDialect : ISqlDialect
 
     /// <summary>
     /// The indexes of every named table of the current schema that are not primary keys, in one catalog query: table, index, unique,
-    /// the condition as the catalog prints it (null for none) and the key columns in order, separated by commas.
+    /// the condition as the catalog prints it (null for none), and the ordered key columns and their collations.
     /// <paramref name="namesMarker"/> is one <c>text[]</c> parameter, so the statement never holds a name.
     /// </summary>
-    /// <remarks>A key expression has no column and is left out, so such an index never has the columns of a model index.</remarks>
+    /// <remarks>An expression key has an empty column name. Included columns are outside the index keys.</remarks>
     public string DescribeIndexes(string namesMarker) => DescribeIndexes(namesMarker, qualified: false);
 
     // D-135: with a table in a named schema among the names, a table is matched and named by its key schema.table; otherwise the
     // statement is the one a model without schemas always sent.
     internal string DescribeIndexes(string namesMarker, bool qualified) =>
         $"SELECT {CatalogKey("t", namesMarker, qualified)}, i.relname::text, CASE WHEN x.indisunique THEN 1 ELSE 0 END, pg_get_expr(x.indpred, x.indrelid), " +
-        "array_to_string(ARRAY(SELECT a.attname::text FROM unnest(x.indkey::int2[]) WITH ORDINALITY AS k(attnum, ord) " +
-        "JOIN pg_attribute a ON a.attrelid = x.indrelid AND a.attnum = k.attnum WHERE k.ord <= x.indnkeyatts ORDER BY k.ord), ',') " +
+        "keys.column_names, keys.expected_collations, keys.index_collations " +
         "FROM pg_index x JOIN pg_class t ON t.oid = x.indrelid JOIN pg_class i ON i.oid = x.indexrelid " +
+        "CROSS JOIN LATERAL (SELECT " +
+        "array_agg(COALESCE(a.attname::text, '') ORDER BY k.ord) AS column_names, " +
+        "array_agg(COALESCE(en.nspname::text || '.' || ec.collname::text, '') ORDER BY k.ord) AS expected_collations, " +
+        "array_agg(COALESCE(n.nspname::text || '.' || c.collname::text, '') ORDER BY k.ord) AS index_collations " +
+        "FROM unnest(x.indkey::int2[], x.indcollation::oid[]) WITH ORDINALITY AS k(attnum, collation_oid, ord) " +
+        "LEFT JOIN pg_attribute a ON a.attrelid = x.indrelid AND a.attnum = k.attnum " +
+        "LEFT JOIN pg_collation ec ON ec.oid = a.attcollation AND a.attcollation <> k.collation_oid " +
+        "LEFT JOIN pg_namespace en ON en.oid = ec.collnamespace " +
+        "LEFT JOIN pg_collation c ON ec.oid IS NOT NULL AND c.oid = k.collation_oid " +
+        "LEFT JOIN pg_namespace n ON n.oid = c.collnamespace " +
+        "WHERE k.ord <= x.indnkeyatts) AS keys " +
         $"WHERE {CatalogMatch("t", $"{namesMarker}::text[]", qualified)} AND NOT x.indisprimary";
 
     /// <summary>

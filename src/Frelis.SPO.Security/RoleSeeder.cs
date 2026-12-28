@@ -28,7 +28,7 @@ internal sealed class RoleSeeder(SecurityRealm realm, ISpoObjectSpaceFactory fac
         if (await IsCurrentAsync(scope, key, cancellationToken).ConfigureAwait(false))
             return;
         await EnsureVersionRowAsync(scope, key, cancellationToken).ConfigureAwait(false);
-        using var space = Open(scope);
+        await using var space = Open(scope);
         await space.ExecuteInTransactionAsync(async _ =>
         {
             var version = await space.Query<SpoSecurityVersion>().FirstAsync(v => v.Tenant == key, cancellationToken).ConfigureAwait(false);
@@ -66,7 +66,7 @@ internal sealed class RoleSeeder(SecurityRealm realm, ISpoObjectSpaceFactory fac
     // Everything is in step when the version row exists, every stored code-defined role matches its hash, its implied edges match the code, and every code protection is present.
     private async Task<bool> IsCurrentAsync(SpoTenantScope scope, Guid key, CancellationToken cancellationToken)
     {
-        using var space = Open(scope);
+        await using var space = Open(scope);
         if (await space.Query<SpoSecurityVersion>().FirstOrDefaultAsync(v => v.Tenant == key, cancellationToken).ConfigureAwait(false) is null)
             return false;
         var stored = await space.Query<SpoRole>().Where(r => r.IsCodeDefined).ToListAsync(cancellationToken).ConfigureAwait(false);
@@ -100,7 +100,7 @@ internal sealed class RoleSeeder(SecurityRealm realm, ISpoObjectSpaceFactory fac
     // Insert, and ignore losing the race for the one row per tenant: whoever lost reads the winner's row afterwards.
     private async Task EnsureVersionRowAsync(SpoTenantScope scope, Guid key, CancellationToken cancellationToken)
     {
-        using var space = Open(scope);
+        await using var space = Open(scope);
         if (await space.Query<SpoSecurityVersion>().FirstOrDefaultAsync(v => v.Tenant == key, cancellationToken).ConfigureAwait(false) is not null)
             return;
         var created = space.CreateObject<SpoSecurityVersion>();

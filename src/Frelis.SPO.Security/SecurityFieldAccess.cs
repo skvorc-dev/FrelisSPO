@@ -72,7 +72,7 @@ internal sealed class SecurityFieldAccess(SecurityRealm realm) : ISpoSpaceFieldA
         var access = operation == SpoOperation.Read ? SpoOperations.Read : SpoOperations.Write;
         var id = type.Id.Value;
         if (realm.Runtime is not { } runtime || runtime.KnowledgeOf(space) is not { } knowledge)
-            return ProtectedInCode(type, field) || RuleModel.IsConfidential(id, field.Number) ? SpoFieldGrant.Denied : SpoFieldGrant.Granted;
+            return ProtectedInCode(type, field) ? SpoFieldGrant.Denied : SpoFieldGrant.Granted;
 
         List<EffectivePermissions> deciding = [];
         if (!runtime.CompanyMode || !type.CompanyOwned)
@@ -88,7 +88,7 @@ internal sealed class SecurityFieldAccess(SecurityRealm realm) : ISpoSpaceFieldA
         }
         if (deciding.Count == 0)
             // Nothing can read the class: only whether the field is protected is left to decide (it is the same in every set of the tenant).
-            return knowledge.Sets.Values.Any(s => s.IsProtected(id, field.Number)) || ProtectedInCode(type, field) || RuleModel.IsConfidential(id, field.Number)
+            return knowledge.Sets.Values.Any(s => s.IsProtected(id, field.Number)) || ProtectedInCode(type, field)
                 ? SpoFieldGrant.Denied
                 : SpoFieldGrant.Granted;
         foreach (var set in deciding)

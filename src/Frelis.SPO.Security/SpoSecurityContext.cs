@@ -15,7 +15,7 @@ namespace Frelis.SPO.Security;
 /// narrow within the companies the user may use, which were fixed when the context was issued.</para>
 /// <para>What it does not do yet: <see cref="Roles"/> of a built-in user is empty until the cards that compile roles (P1.F14.3, P1.F14.5);
 /// <see cref="SecurityVersion"/> is 0. The text <see cref="UserId"/> of a built-in user is the user's key as text.</para>
-/// <para>At issuance the local security service can add items through <see cref="SpoSecurityOptions.UseContextItems"/>. A middle-tier
+/// <para>At issuance the local security service can add items through <see cref="SpoSecurityOptions.ContextItems"/>. A middle-tier
 /// server has its own request hook. <see cref="WithCompany"/> and <see cref="WithActiveCompanies"/> return a context without application
 /// items, since an item may belong to a company.</para>
 /// </remarks>

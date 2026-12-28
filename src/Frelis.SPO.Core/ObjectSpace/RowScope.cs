@@ -860,6 +860,18 @@ internal sealed class RowScope
         return (Row(table, raw), ExtractCompany(table, raw));
     }
 
+    public async ValueTask<IReadOnlyList<object?>?> ReadSubjectRowLockedAsync(bool async, IRowLockConnection connection,
+        SchemaTable table, SpoKeyValue key, IReadOnlySet<string> columns, SpoLockMode mode, SpoLockWait wait, CancellationToken ct)
+    {
+        var keyed = KeyedTable(table, operation: null);
+        var withheld = keyed.Columns.Where(column => !columns.Contains(column.Name)).Select(column => column.Name).ToArray();
+        var projection = Copy(keyed, keyed.CompanyScope, keyed.RowFilter, withheld, keyed.AllCompanies);
+        var scopedKey = Key(table, key);
+        return Row(table, async
+            ? await connection.ReadRowLockedAsync(projection, scopedKey, mode, wait, ct).ConfigureAwait(false)
+            : connection.ReadRowLocked(projection, scopedKey, mode, wait));
+    }
+
     public IReadOnlyList<object?>? ReadRowLocked(IRowLockConnection connection, SchemaTable table, SpoKeyValue key, SpoLockMode mode, SpoLockWait wait) =>
         Row(table, connection.ReadRowLocked(KeyedTable(table), Key(table, key), mode, wait));
 

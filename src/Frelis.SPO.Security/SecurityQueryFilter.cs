@@ -27,7 +27,7 @@ namespace Frelis.SPO.Security;
 /// re-check read the tables without this filter (see <see cref="PackageReads"/>).</para>
 /// <para><b>Fail closed.</b> No security service made for the model, or an ObjectSpace that has no knowledge of its context's permissions, reads nothing. The
 /// public member of <see cref="ISpoQueryFilter"/>, which has no ObjectSpace, answers constant false.</para>
-/// <para><b>Not yet.</b> A class of a hierarchy also gets the filters of the classes above it (the seam's rule), so a rule on a derived class alone does not
+/// <para><b>Inheritance.</b> A class of a hierarchy also gets the filters of the classes above it (the seam's rule), so a rule on a derived class alone does not
 /// show its rows when the base class has no grant.</para>
 /// </remarks>
 internal sealed class SecurityQueryFilter(SecurityRealm realm) : ISpoSpaceQueryFilter
@@ -88,11 +88,16 @@ internal sealed class SecurityQueryFilter(SecurityRealm realm) : ISpoSpaceQueryF
         {
             if (knowledge.For(runtime.CompanyMode ? context.CurrentCompanyId : null) is not { } set)
                 return SpoFilter.False;
-            return grant == SpoOperations.Read && IsSecurityClass(type) && set.CanManageSecurity ? null : Untyped(set.FilterFor(id, grant));
+            return grant == SpoOperations.Read ? ReadFilter(type, set, allowManagementRead: true) : Untyped(set.FilterFor(id, grant));
         }
 
         // A company without a set grants nothing; a set's null answer is every row, so the two must not be folded together.
-        return ByCompanyGroups(context.ActiveCompanyIds, company => knowledge.For(company) is { } set ? set.FilterFor(id, grant) : SpoFilter.False);
+        return ByCompanyGroups(context.ActiveCompanyIds, company =>
+        {
+            if (knowledge.For(company) is not { } set)
+                return SpoFilter.False;
+            return grant == SpoOperations.Read ? ReadFilter(type, set, allowManagementRead: false) : set.FilterFor(id, grant);
+        });
     }
 
     /// <summary>
@@ -139,19 +144,29 @@ internal sealed class SecurityQueryFilter(SecurityRealm realm) : ISpoSpaceQueryF
         ArgumentNullException.ThrowIfNull(space);
         if (context.IsSystem)
             return true;
-        if (IsSignInState(type))
-            return false;
         if (realm.Runtime is not { } runtime || runtime.KnowledgeOf(space) is not { } knowledge)
             return false;
-        var id = type.Id.Value;
         if (!runtime.CompanyMode || !CompanyScoped(type, space))
             return knowledge.For(runtime.CompanyMode ? context.CurrentCompanyId : null) is { } set
-                && (set.Allows(id, SpoOperations.Read) || (IsSecurityClass(type) && set.CanManageSecurity));
+                && AllowsRead(type, set, allowManagementRead: true);
         foreach (var company in context.ActiveCompanyIds)
-            if (knowledge.For(company)?.Allows(id, SpoOperations.Read) == true)
+            if (knowledge.For(company) is { } companySet && AllowsRead(type, companySet, allowManagementRead: false))
                 return true;
         return false;
     }
+
+    internal static bool AllowsRead(EntityMetadata type, EffectivePermissions set, bool allowManagementRead) =>
+        !IsSignInState(type) && (CanReadSecurityData(type, set, allowManagementRead) || set.Allows(type.Id.Value, SpoOperations.Read));
+
+    internal static SpoFilter? ReadFilter(EntityMetadata type, EffectivePermissions set, bool allowManagementRead)
+    {
+        if (IsSignInState(type))
+            return SpoFilter.False;
+        return CanReadSecurityData(type, set, allowManagementRead) ? null : Untyped(set.FilterFor(type.Id.Value, SpoOperations.Read));
+    }
+
+    private static bool CanReadSecurityData(EntityMetadata type, EffectivePermissions set, bool allowManagementRead) =>
+        allowManagementRead && IsSecurityClass(type) && set.CanManageSecurity;
 
     // Whether the rows belong to companies, so a grant counts in the company it is held in: a company-owned class, and a view whose rows
     // carry the company of its main source.

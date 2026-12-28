@@ -265,8 +265,12 @@ Frelis.SPO.Abstractions.Schema.SchemaIndexTerm.Value.init -> void
 Frelis.SPO.Abstractions.Schema.SchemaTable.Indexes.get -> System.Collections.Generic.IReadOnlyList<Frelis.SPO.Abstractions.Schema.SchemaIndex!>!
 Frelis.SPO.Abstractions.Schema.SpoSchemaDifference.AcceptedTypes.get -> string?
 Frelis.SPO.Abstractions.Schema.SpoSchemaDifference.AcceptedTypes.init -> void
+Frelis.SPO.Abstractions.Schema.SpoSchemaDifference.ActualCollation.get -> string?
+Frelis.SPO.Abstractions.Schema.SpoSchemaDifference.ActualCollation.init -> void
 Frelis.SPO.Abstractions.Schema.SpoSchemaDifference.ActualType.get -> string?
 Frelis.SPO.Abstractions.Schema.SpoSchemaDifference.ActualType.init -> void
+Frelis.SPO.Abstractions.Schema.SpoSchemaDifference.ExpectedCollation.get -> string?
+Frelis.SPO.Abstractions.Schema.SpoSchemaDifference.ExpectedCollation.init -> void
 Frelis.SPO.Abstractions.Schema.SpoSchemaDifference.Index.get -> string?
 Frelis.SPO.Abstractions.Schema.SpoSchemaDifference.Index.init -> void
 Frelis.SPO.Abstractions.Schema.SpoSchemaMismatchException.Index.get -> string?

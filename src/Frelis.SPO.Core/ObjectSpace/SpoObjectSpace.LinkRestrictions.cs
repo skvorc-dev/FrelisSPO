@@ -82,11 +82,9 @@ internal sealed partial class SpoObjectSpace
     private async ValueTask CheckBulkLinkRestrictionsAsync(bool async, EntityInfo info, SpoWriteOperation operation, BulkCommand command,
         IReadOnlyList<SubjectStateRow> restricted, CancellationToken ct)
     {
-        if (command.Before.Count == 0)
-            return;
-
         var restrictedByRoot = SubjectRestriction.KeysByRoot(model, restricted);
-        foreach (var statements in command.Before.GroupBy(static b => b.Table, (table, group) => (Table: table, Rows: group.Select(static b => Unscoped(b.Where)).ToList())))
+        var affectedLinks = command.Before.Where(item => model.SubjectPaths.CanRestrictBulkLink(item.Table));
+        foreach (var statements in affectedLinks.GroupBy(static b => b.Table, (table, group) => (Table: table, Rows: group.Select(static b => Unscoped(b.Where)).ToList())))
         {
             var link = model.Links.First(l => ReferenceEquals(l.Table, statements.Table));
             var first = SubjectRestriction.InRestrictedSet(model, rowScope, link.FirstColumn, link.First, restrictedByRoot);

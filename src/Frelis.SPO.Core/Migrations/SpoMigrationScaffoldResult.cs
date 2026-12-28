@@ -1,4 +1,5 @@
 using System.Text;
+using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Migrations;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.Resources;
@@ -50,13 +51,16 @@ public sealed class SpoMigrationScaffoldResult
     internal IReadOnlyList<SpoMigrationOperation> Operations { get; }
 
     /// <summary>
-    /// Writes <c>&lt;class&gt;.cs</c>, <c>&lt;class&gt;.sql</c> and <c>&lt;class&gt;.snapshot.json</c> into <paramref name="directory"/>:
-    /// all three, or none.
+    /// Writes <c>&lt;class&gt;.cs</c>, <c>&lt;class&gt;.sql</c> and <c>&lt;class&gt;.snapshot.json</c> into
+    /// <paramref name="directory"/>. The three files are written together.
     /// </summary>
-    /// <param name="directory">An existing directory.</param>
-    /// <returns>The paths written; empty when there is nothing to migrate.</returns>
-    /// <exception cref="SpoModelException">A change was refused (SPO1142); no file is written.</exception>
-    /// <exception cref="IOException">One of the files already exists, or a file cannot be written; nothing is left behind.</exception>
+    /// <param name="directory">The output directory. Created when it does not exist and there are files to write.</param>
+    /// <returns>The paths written. The list is empty when there is nothing to migrate.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="directory"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="directory"/> is empty or whitespace.</exception>
+    /// <exception cref="SpoModelException">A change was refused (<c>SPO1142</c>).</exception>
+    /// <exception cref="IOException">A destination file already exists or a file could not be written. The scaffold's
+    /// output is discarded on failure.</exception>
     public IReadOnlyList<string> WriteFiles(string directory)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(directory);
@@ -68,44 +72,104 @@ public sealed class SpoMigrationScaffoldResult
         }
         if (!HasChanges)
             return [];
-        if (!Directory.Exists(directory))
-            throw new DirectoryNotFoundException("The directory for the migration files does not exist.");
 
-        var files = new (string Path, string Text)[]
+        (string Name, string Text)[] files =
+        [
+            (typeName + ".cs", MigrationCode),
+            (typeName + ".sql", Script),
+            (typeName + ".snapshot.json", Snapshot),
+        ];
+        var paths = files.Select(file => Path.Combine(directory, file.Name)).ToArray();
+        var destination = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
+        while (!Directory.Exists(destination))
         {
-            (Path.Combine(directory, typeName + ".cs"), MigrationCode),
-            (Path.Combine(directory, typeName + ".sql"), Script),
-            (Path.Combine(directory, typeName + ".snapshot.json"), Snapshot),
-        };
-        foreach (var (path, _) in files)
-            if (File.Exists(path))
-                throw new IOException($"The file '{Path.GetFileName(path)}' already exists; a scaffold never overwrites a migration.");
+            if (TryWriteNewDirectory(destination, files))
+                return paths;
+        }
 
-        // Each file is written beside its target under a temporary name, then moved; a failure removes whatever was written.
-        var written = new List<string>();
+        WriteInExistingDirectory(destination, files);
+        return paths;
+    }
+
+    private static bool TryWriteNewDirectory(string destination, IReadOnlyList<(string Name, string Text)> files)
+    {
+        var firstMissing = destination;
+        var parent = Path.GetDirectoryName(firstMissing);
+        while (parent is not null && !Directory.Exists(parent))
+        {
+            firstMissing = parent;
+            parent = Path.GetDirectoryName(firstMissing);
+        }
+        if (parent is null)
+            throw new IOException("The migration output path has no existing parent directory.");
+
+        // Publish the missing directory hierarchy only once all files have been written.
+        var staging = CreateStagingDirectory(parent);
+        var published = false;
         try
         {
-            var temporary = new List<(string From, string To)>();
-            foreach (var (path, text) in files)
+            var output = Path.Combine(staging, Path.GetRelativePath(firstMissing, destination));
+            Directory.CreateDirectory(output);
+            WriteStagedFiles(output, files);
+            try
             {
-                var temp = path + ".tmp";
-                written.Add(temp);
-                File.WriteAllText(temp, text, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-                temporary.Add((temp, path));
+                Directory.Move(staging, firstMissing);
+                published = true;
+                return true;
             }
-            foreach (var (from, to) in temporary)
+            catch (IOException) when (Directory.Exists(firstMissing))
             {
-                File.Move(from, to);
-                written.Add(to);
+                // A concurrent writer made this part of the hierarchy. Retry against the directory it published.
+                return false;
+            }
+        }
+        finally
+        {
+            if (!published)
+                Directory.Delete(staging, recursive: true);
+        }
+    }
+
+    private static void WriteInExistingDirectory(string destination, IReadOnlyList<(string Name, string Text)> files)
+    {
+        foreach (var (name, _) in files)
+        {
+            if (File.Exists(Path.Combine(destination, name)))
+                throw new IOException($"The file '{name}' already exists; a scaffold never overwrites a migration.");
+        }
+
+        var staging = CreateStagingDirectory(destination);
+        var published = new List<string>(files.Count);
+        try
+        {
+            WriteStagedFiles(staging, files);
+            foreach (var (name, _) in files)
+            {
+                var path = Path.Combine(destination, name);
+                File.Move(Path.Combine(staging, name), path);
+                published.Add(path);
             }
         }
         catch
         {
-            foreach (var path in written)
+            foreach (var path in published)
                 File.Delete(path);
             throw;
         }
-        return [.. files.Select(static f => f.Path)];
+        finally
+        {
+            Directory.Delete(staging, recursive: true);
+        }
+    }
+
+    private static string CreateStagingDirectory(string parent) =>
+        Directory.CreateDirectory(Path.Combine(parent, ".spo-scaffold-" + SpoGuid.NewVersion7().ToString("N"))).FullName;
+
+    private static void WriteStagedFiles(string directory, IReadOnlyList<(string Name, string Text)> files)
+    {
+        var encoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+        foreach (var (name, text) in files)
+            File.WriteAllText(Path.Combine(directory, name), text, encoding);
     }
 
     private static string? ChangedName(SpoMigrationOperation operation) => operation.Kind switch

@@ -1,8 +1,8 @@
 namespace Frelis.SPO.Hosting;
 
 /// <summary>
-/// The configuration of a data layer cannot be used (D-85, card P1.F9.3a): an unknown key, a reserved mode, a value that cannot be
-/// read, a connection string set twice or a connection string name that is missing. Thrown at startup, never later.
+/// A data layer has an invalid configuration key or value (D-85). Configuration is validated during registration
+/// and when the ObjectSpace factory is first resolved.
 /// </summary>
 /// <remarks>Experimental (D-64). The message names the key and, for a value, the expected format; it never repeats a value.</remarks>
 public sealed class SpoConfigurationException : Exception
@@ -10,7 +10,7 @@ public sealed class SpoConfigurationException : Exception
     /// <summary>A key the section does not know. The same code in every language.</summary>
     public const string UnknownKey = "SPO1136";
 
-    /// <summary><c>Mode = Remote</c>, which is reserved and not available yet. The same code in every language.</summary>
+    /// <summary><c>Mode = Remote</c> was used with <c>AddSpo</c>. Register remote clients with <c>AddSpoMiddleTierClient</c>. The same code in every language.</summary>
     public const string RemoteNotAvailable = "SPO1137";
 
     /// <summary>A value that cannot be read; the message names the key and the expected format. The same code in every language.</summary>
