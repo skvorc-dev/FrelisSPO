@@ -103,7 +103,7 @@ internal sealed partial class SpoObjectSpace : ISearchHasher
                     continue;
                 }
                 company ??= info.Table.CompanyColumn is null ? Guid.Empty : await CompanyOfAsync(async, info, entity, 0, ct) ?? Guid.Empty;
-                wanted.Add((tracked, column, value, await SlotOfAsync(async, tracked, column, company.Value, ct), company.Value, changed));
+                wanted.Add((tracked, column, value, await SlotOfAsync(async, tracked, column, company.Value, ct, checkFirstReference: true), company.Value, changed));
             }
         }
         if (unread is not null)
@@ -166,7 +166,7 @@ internal sealed partial class SpoObjectSpace : ISearchHasher
             using var oldKey = await chain.GetKeyAsync(async, connection, KeyTenant, ProtectionRuntime.KeyIdOf(columns[i], bytes), ct);
             if (oldKey.IsDestroyed)
                 continue;
-            using var key = await ActiveKeyAsync(async, transaction, await SlotOfAsync(async, tracked, columns[i], company, ct), ct);
+            using var key = await ActiveKeyAsync(async, transaction, await SlotOfAsync(async, tracked, columns[i], company, ct, checkFirstReference: true), ct);
             if (Reseal(info, columns[i], bytes, tracked.Key.ValueAt(0), company, oldKey, key) is { } resealed)
                 SealedOf(tracked.Entity)[columns[i].Column] = resealed;
         }
@@ -230,18 +230,19 @@ internal sealed partial class SpoObjectSpace : ISearchHasher
 
     // The key a value is written under: the privacy key for a confidential value, the retention key for a retained one, else the key of its person; with
     // no person, the unattributed key when the model allows it, else the typed error before any statement.
-    private ValueTask<KeyStore.Slot> SlotOfAsync(bool async, Tracked tracked, ProtectedColumn column, Guid company, CancellationToken ct) =>
-        SlotOfAsync(async, tracked, column.Protection, column.SubjectPath, column.Property.ClrName, company, ct);
+    private ValueTask<KeyStore.Slot> SlotOfAsync(bool async, Tracked tracked, ProtectedColumn column, Guid company, CancellationToken ct,
+        bool checkFirstReference = false) =>
+        SlotOfAsync(async, tracked, column.Protection, column.SubjectPath, column.Property.ClrName, company, ct, checkFirstReference);
 
     // The same rule for a value or for the content of a file (card P1.F5d.11), whose owner is the tracked object and whose property names the declaration.
     private async ValueTask<KeyStore.Slot> SlotOfAsync(bool async, Tracked tracked, ProtectionMetadata protection, IReadOnlyList<int>? subjectPath, string property,
-        Guid company, CancellationToken ct)
+        Guid company, CancellationToken ct, bool checkFirstReference = false)
     {
         if (!protection.IsPersonalData)
             return KeyStore.Slot.Purpose(KeyKind.Privacy, company);
         if (protection.Retain)
             return KeyStore.Slot.Purpose(KeyKind.Retention, company);
-        if (await SubjectOfAsync(async, tracked, subjectPath, property, ct, sealing: true) is { } subject)
+        if (await SubjectOfAsync(async, tracked, subjectPath, property, ct, sealing: true, checkFirstReference: checkFirstReference) is { } subject)
             return KeyStore.Slot.Person(subject.Class, subject.Key, subject.CompanyOwned ? company : Guid.Empty);
         if (model.SubjectRequired)
             throw new SpoObjectSpaceException(SpoObjectSpaceException.SubjectMissing,

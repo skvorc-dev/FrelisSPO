@@ -3,6 +3,7 @@ using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Providers;
+using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Core.Data;
 using Frelis.SPO.Core.Diagnostics;
 using Frelis.SPO.Core.Model;
@@ -80,11 +81,68 @@ internal sealed partial class SpoObjectSpace
         }
     }
 
+    // Without a version check, compare the holder's own reference in the UPDATE. This also covers a reference read from storage
+    // because it was not loaded. A save that writes the reference itself uses the value it will store.
+    private void CheckSubjectReferenceOnUpdate(Tracked tracked, int column, object? key)
+    {
+        var all = (rare ??= new()).SubjectReferenceChecks ??= [];
+        if (!all.TryGetValue(tracked, out var references))
+            all[tracked] = references = [];
+        if (references.TryGetValue(column, out var prior) && !Equals(prior, key))
+            throw new SpoConcurrencyException(tracked.Info.Metadata.ClrName, tracked.Key, tracked.Entity);
+        references[column] = key;
+    }
+
+    private async ValueTask<object?> ReadSubjectReferenceForUpdateAsync(bool async, Tracked holder, int column, bool hasMiddleRows,
+        CancellationToken ct)
+    {
+        if (rare?.SubjectReferenceChecks is { } all && all.TryGetValue(holder, out var references)
+            && references.TryGetValue(column, out var prior))
+            return prior;
+        if (connection is not IRowLockConnection locks)
+            throw new SpoCapabilityMissingException(SpoCapability.RowLocks, model.Provider.Name);
+
+        var info = holder.Info;
+        var columns = new HashSet<string>(StringComparer.Ordinal) { info.Table.Columns[column].Name };
+        Checkpoint(ct);
+        TraceAs(SpoTraceOperation.Get, info);
+        var wait = new SpoLockWait(block?.LockWait ?? model.LockWait);
+        IReadOnlyList<object?>? row;
+        try
+        {
+            row = await rowScope.ReadSubjectRowLockedAsync(async, locks, info.Table, holder.Key, columns, SpoLockMode.Exclusive, wait, ct);
+        }
+        catch (Exception failure) when ((failure as SpoSerializationException ?? OpenedDialect?.MapLockError(failure)) is SpoSerializationException serialization)
+        {
+            throw RetrySubjectPath(serialization);
+        }
+        // The middle rows were already locked in order. A different first key would require another lock plan.
+        if (row is null || (hasMiddleRows && (!SubjectPlan!.FirstKeys.TryGetValue((holder, column, false), out var planned)
+            || !planned.Found || !Equals(row[column], planned.Value))))
+            throw new SpoConcurrencyException(info.Metadata.ClrName, holder.Key, holder.Entity);
+        return row[column];
+    }
+
+    private SpoPredicate? SubjectReferenceCheck(Tracked tracked)
+    {
+        if (rare?.SubjectReferenceChecks is not { } all || !all.TryGetValue(tracked, out var references))
+            return null;
+        SpoPredicate? combined = null;
+        foreach (var (column, key) in references.OrderBy(static reference => reference.Key))
+        {
+            var name = tracked.Info.Table.Columns[column].Name;
+            SpoPredicate condition = key is null ? new SpoNullCheckPredicate(name, IsNull: true)
+                : new SpoComparisonPredicate(name, SpoComparisonOperator.Equal, key);
+            combined = combined is null ? condition : new SpoAndPredicate(combined, condition);
+        }
+        return combined;
+    }
+
     // Attribution uses only tenant- and company-scoped foreign keys. A persisted intermediate is read under a save-long lock, even if its
     // object was loaded earlier. Use the staged foreign key only when this save writes it. Nothing read here reaches a tracked object.
     private async ValueTask<(EntityId Class, object Key, bool CompanyOwned)?> SubjectOfAsync(bool async, Tracked tracked,
         IReadOnlyList<int>? subjectPath, string member, CancellationToken ct, bool sealing, bool original = false,
-        SubjectPathPlan? plan = null, int firstHop = 0)
+        SubjectPathPlan? plan = null, int firstHop = 0, bool checkFirstReference = false)
     {
         if (subjectPath is not { } path)
             return null;
@@ -113,6 +171,8 @@ internal sealed partial class SpoObjectSpace
             var entity = held?.Entity;
             var slot = entity is null ? -1 : info.Slots(entity)[column];
             var readable = entity is not null && (slot < 0 || !IsUnread(entity, slot));
+            var checkOwnReference = hop == 0 && checkFirstReference && !tracked.IsNew
+                && (!info.HasVersion || IsNotVersionedUpdate(tracked)) && !info.IsChanged(tracked.Entity, column) && !RowGoes(tracked);
             object? key;
             if (sealing && hop > firstHop)
             {
@@ -170,6 +230,8 @@ internal sealed partial class SpoObjectSpace
             }
             else if (readable)
                 key = original ? info.OriginalValue(entity!, column) : read(entity!);
+            else if (checkOwnReference)
+                key = await ReadSubjectReferenceForUpdateAsync(async, tracked, column, path.Count > 1, ct);
             else
             {
                 var first = (tracked, column, original);
@@ -194,6 +256,8 @@ internal sealed partial class SpoObjectSpace
                 key = stored.Value;
             }
 
+            if (checkOwnReference)
+                CheckSubjectReferenceOnUpdate(tracked, column, key);
             if (key is null)
                 return null;
             if (last)

@@ -39,7 +39,9 @@ own tenant and company scope. If it cannot resolve a non-null reference to an in
 with `SPO1335`. When a save encrypts a personal field or file along a multi-hop path, it uses the current reference of
 each stored intermediate row and holds it stable until that transaction ends. The same save shares the read of an
 intermediate row across fields and files. This also applies when the audit trail records an old value after a clear or delete.
-Saves of unrelated fields do not read or lock intermediate rows.
+Saves of unrelated fields do not read or lock intermediate rows. If an update seals a value or file without checking a row
+version, it checks that the holder's first reference still has the key it used. A concurrent change to that reference causes
+`SPO1017`. A save that changes the reference itself seals for the new subject.
 
 Changing a reference along the path also moves downstream personal values and files to their new subject. The move locks the
 stored intermediate rows on the destination path before writing and uses the same resolved subject as the audit trail and any
