@@ -391,7 +391,7 @@ With `UseSecurity`, an ObjectSpace takes only a context that the model's securit
 
 The middle tier seals the mapped identity through the security service. Its `UseContextItems` function can add
 application items to that sealed context ([remote access](remote-access.md#application-items-on-the-context));
-The local security service can also attach application items at issuance through `SpoSecurityOptions.UseContextItems`,
+The local security service can also attach application items at issuance through `SpoSecurityOptions.ContextItems`,
 after it validates the identity and initial company scope. Only the closed set of shared item types is accepted.
 `WithCompany` and `WithActiveCompanies` drop application items in either path.
 

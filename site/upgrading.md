@@ -1,7 +1,7 @@
 # Upgrading between versions
 
 <!-- spo-feature: schema_migrations -->
-Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.9`.
+Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.10`.
 
 This page says how to move an application from one Frelis SPO build to the next: first the steps that hold for every upgrade, then
 what each version needs. The alpha API is not stable yet, so read every version between yours and the target, oldest first.
@@ -86,6 +86,24 @@ install the old version. Data written after the backup is lost. If the ID regist
 tools, restore it from source control too.
 
 ## Versions
+
+### 0.1.0-alpha.10
+
+[Release notes](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/release-notes/0.1.0-alpha.10.md)
+
+Update soon if personal data in your application reaches its person through more than one reference (for example shipment, order,
+customer) and those references change, or if you run bulk writes or retention runs while processing restrictions are set.
+
+What to do:
+
+1. Rename the changed members of the security API. The compiler reports each of them; the release notes have the
+   [table of old and new names](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/release-notes/0.1.0-alpha.10.md#breaking-changes).
+2. Rebuild every project with a class derived from `SpoUser`.
+3. Check queries that compare a `DateTime` whose kind is `Unspecified`: they are refused with `SPO1013`.
+4. With a restricted application role on PostgreSQL or SQL Server, check its rights on the tables between a personal value and its
+   person and on `spo_subject_state`. See [PostgreSQL](postgresql.md) and [Privacy requests](privacy-requests.md).
+
+There is no schema change.
 
 ### 0.1.0-alpha.9
 
