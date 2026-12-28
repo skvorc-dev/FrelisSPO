@@ -25,6 +25,7 @@ internal sealed partial class SpoObjectSpace
         public List<StagedSecurityEvent>? StagedSecurityEvents;
         public FileWork? Files;
         public SubjectPathPlan? SubjectPaths;
+        public Dictionary<Tracked, Dictionary<int, object?>>? SubjectReferenceChecks;
         public SpoSerializationException? SubjectPathRetryFailure;
         public bool ForgotNew;
         public HashSet<MapKey>? DroppedForMark;
