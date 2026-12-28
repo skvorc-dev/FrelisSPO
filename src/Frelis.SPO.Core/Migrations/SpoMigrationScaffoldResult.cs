@@ -61,7 +61,10 @@ public sealed class SpoMigrationScaffoldResult
     /// <exception cref="SpoModelException">A change was refused (<c>SPO1142</c>).</exception>
     /// <exception cref="IOException">A destination file already exists or a file could not be written. The scaffold's
     /// output is discarded on failure.</exception>
-    public IReadOnlyList<string> WriteFiles(string directory)
+    public IReadOnlyList<string> WriteFiles(string directory) =>
+        WriteFiles(directory, static staging => Directory.Delete(staging, recursive: true));
+
+    internal IReadOnlyList<string> WriteFiles(string directory, Action<string> deleteStaging)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(directory);
         if (Refused.Count > 0)
@@ -83,15 +86,15 @@ public sealed class SpoMigrationScaffoldResult
         var destination = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
         while (!Directory.Exists(destination))
         {
-            if (TryWriteNewDirectory(destination, files))
+            if (TryWriteNewDirectory(destination, files, deleteStaging))
                 return paths;
         }
 
-        WriteInExistingDirectory(destination, files);
+        WriteInExistingDirectory(destination, files, deleteStaging);
         return paths;
     }
 
-    private static bool TryWriteNewDirectory(string destination, IReadOnlyList<(string Name, string Text)> files)
+    private static bool TryWriteNewDirectory(string destination, IReadOnlyList<(string Name, string Text)> files, Action<string> deleteStaging)
     {
         var firstMissing = destination;
         var parent = Path.GetDirectoryName(firstMissing);
@@ -126,11 +129,11 @@ public sealed class SpoMigrationScaffoldResult
         finally
         {
             if (!published)
-                Directory.Delete(staging, recursive: true);
+                TryDeleteStagingDirectory(staging, deleteStaging);
         }
     }
 
-    private static void WriteInExistingDirectory(string destination, IReadOnlyList<(string Name, string Text)> files)
+    private static void WriteInExistingDirectory(string destination, IReadOnlyList<(string Name, string Text)> files, Action<string> deleteStaging)
     {
         foreach (var (name, _) in files)
         {
@@ -158,7 +161,19 @@ public sealed class SpoMigrationScaffoldResult
         }
         finally
         {
-            Directory.Delete(staging, recursive: true);
+            TryDeleteStagingDirectory(staging, deleteStaging);
+        }
+    }
+
+    private static void TryDeleteStagingDirectory(string staging, Action<string> deleteStaging)
+    {
+        try
+        {
+            deleteStaging(staging);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // A staging directory can remain for manual cleanup. Preserve the outcome of the write.
         }
     }
 

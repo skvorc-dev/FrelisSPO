@@ -1548,8 +1548,6 @@ internal sealed partial class QueryTranslator(EntityInfo info, ISqlDialect? dial
                 hasNull = true;
                 continue;
             }
-            if (!seen.Add(raw))
-                continue;
             // customers.Contains(x.Customer) compares the reference's column with the entity's Id (D-83), as the equality does.
             var element = raw is Abstractions.Entities.SPOLiteObject target
                 ? column?.Property?.ReferencedType is not null ? target.SpoKeyObject : throw SpoQueryNotSupportedException.ForOperator(call.Method.Name)
@@ -1561,10 +1559,13 @@ internal sealed partial class QueryTranslator(EntityInfo info, ISqlDialect? dial
             }
             if (hasher is not null)
             {
+                var normalized = FilterValues.Time(schemaColumn.Name, element)!;
+                if (!seen.Add(normalized))
+                    continue;
                 byte[]? hash;
                 try
                 {
-                    hash = hasher.Hash(info, searchable!.Value.Name, element);
+                    hash = hasher.Hash(info, searchable!.Value.Name, normalized);
                 }
                 catch (ArgumentException)
                 {
@@ -1581,10 +1582,12 @@ internal sealed partial class QueryTranslator(EntityInfo info, ISqlDialect? dial
                 dropped = true;
                 continue;
             }
-            if (ComparisonValue(schemaColumn, isEnum, exact) is { } value)
-                keys.Add([value]);
-            else
+            // A DateTime's CLR equality compares its ticks even when the kind differs. Deduplicate the checked storage values.
+            var value = ComparisonValue(schemaColumn, isEnum, exact);
+            if (value is null)
                 hasNull = true;
+            else if (seen.Add(value))
+                keys.Add([value]);
         }
 
         // IN on a null column is unknown in SQL; the explicit check keeps the result two-valued, also under NOT (D-46).
