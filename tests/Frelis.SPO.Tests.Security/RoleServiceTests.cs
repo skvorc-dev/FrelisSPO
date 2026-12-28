@@ -128,6 +128,17 @@ public abstract class RoleServiceTests(ProviderFixture fixture) : ConformanceTes
         await SaveAsync(env, edit, changedRules with { Operations = [Operation] }, async);
         await CommitAsync(edit, async);
         Assert.True(await env.Security.HasPermissionAsync(actor, Operation));
+
+        using var remove = env.Open(Admin);
+        var beforeDelete = async ? await env.Roles.GetRolesAsync(remove) : env.Roles.GetRoles(remove);
+        Assert.Contains(beforeDelete, role => role.Name == Clerk);
+        if (async)
+            await env.Roles.DeleteRoleAsync(remove, Clerk);
+        else
+            env.Roles.DeleteRole(remove, Clerk);
+        await CommitAsync(remove, async);
+        var afterDelete = async ? await env.Roles.GetRoleAsync(remove, Clerk) : env.Roles.GetRole(remove, Clerk);
+        Assert.Null(afterDelete);
     }
 
     [ConformanceTheory]

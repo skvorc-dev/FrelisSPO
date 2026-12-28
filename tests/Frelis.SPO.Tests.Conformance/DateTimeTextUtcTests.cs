@@ -205,6 +205,30 @@ public abstract class DateTimeTextUtcTests(ProviderFixture fixture) : Conformanc
         Assert.Equal(("SPO1013", nameof(Dispatch.Due)), (findError.Code, findError.Operator));
     }
 
+    [ConformanceTheory]
+    [InlineData(SpoDateTimeFormat.Ticks)]
+    [InlineData(SpoDateTimeFormat.TextUtc)]
+    public void DateTimeMembershipNormalizesBeforeRemovingEqualTicks(SpoDateTimeFormat format)
+    {
+        var local = DateTime.SpecifyKind(Instant, DateTimeKind.Local);
+        var expected = new[] { Instant, local.ToUniversalTime() }.Distinct().Order().ToArray();
+        using (var seed = Open(format))
+        {
+            foreach (var due in expected.Append(Instant.AddDays(2)))
+                seed.CreateObject<Dispatch>().Due = due;
+            seed.CommitChanges();
+        }
+
+        using var space = Open(format);
+        DateTime[] values = [Instant, local];
+        var query = space.Query<Dispatch>().Where(dispatch => values.Contains(dispatch.Due)).OrderBy(dispatch => dispatch.Due);
+        Assert.Equal(expected, query.Select(dispatch => dispatch.Due).ToList());
+
+        values = [Instant, DateTime.SpecifyKind(Instant, DateTimeKind.Unspecified)];
+        var error = Assert.Throws<SpoQueryNotSupportedException>(() => query.ToList());
+        Assert.Equal(("SPO1013", nameof(Dispatch.Due)), (error.Code, error.Operator));
+    }
+
     [ConformanceFact]
     public void AQueryConstantWithSubMicrosecondTicksFailsWithSpo1013()
     {

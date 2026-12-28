@@ -36,6 +36,8 @@ public partial class MhPackage : SPOBaseObject
 {
     [SpoField(1), SpoAssociation("MhShipment-Packages")] public partial MhShipment? Shipment { get; set; }
     [SpoField(2), SpoGdpr(Purpose = "mh.shipping", Retention = "P2Y", LegalBasis = SpoLegalBasis.Contract)] public string? RecipientLabel { get => field; set => SetPropertyValue(nameof(RecipientLabel), ref field, value); }
+    [SpoField(3), SpoAssociation("MhPackage-Document"), SpoGdpr(SubjectVia = nameof(Shipment))]
+    public partial SpoFile? Document { get; set; }
 }
 
 [SpoEntity("019ab5e2-7c00-7d1e-9f00-000000001905")]

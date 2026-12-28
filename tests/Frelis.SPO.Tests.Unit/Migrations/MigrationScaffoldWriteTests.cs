@@ -104,6 +104,39 @@ public sealed class MigrationScaffoldWriteTests : IDisposable
         }
     }
 
+    [Fact]
+    public void StagingCleanupFailureAfterPublishingKeepsTheSuccessfulResult()
+    {
+        var destination = root.CreateSubdirectory("migrations").FullName;
+        var result = Result();
+
+        var paths = result.WriteFiles(destination, _ => throw new UnauthorizedAccessException("staging locked"));
+
+        Assert.Collection(paths,
+            path => AssertArtifact(destination, path, ".cs", result.MigrationCode),
+            path => AssertArtifact(destination, path, ".sql", result.Script),
+            path => AssertArtifact(destination, path, ".snapshot.json", result.Snapshot));
+        Assert.Single(Directory.EnumerateDirectories(destination, ".spo-scaffold-*"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void StagingCleanupFailurePreservesTheOriginalWriteFailure(bool existing)
+    {
+        var destination = Path.Combine(root.FullName, "migrations");
+        if (existing)
+            Directory.CreateDirectory(destination);
+        var result = Result(new string('M', 248));
+        var cleanupFailure = new IOException("staging locked");
+
+        var error = Assert.ThrowsAny<IOException>(() => result.WriteFiles(destination, _ => throw cleanupFailure));
+
+        Assert.NotSame(cleanupFailure, error);
+        Assert.Equal(existing, Directory.Exists(destination));
+        Assert.Single(Directory.EnumerateDirectories(existing ? destination : root.FullName, ".spo-scaffold-*"));
+    }
+
     private static SpoMigrationScaffoldResult Result(string className = ClassName) =>
         new(className, [new(SpoMigrationOperationKind.CreateTable, "Note")], [], "class Initial {}", "SELECT 1;", "{}");
 

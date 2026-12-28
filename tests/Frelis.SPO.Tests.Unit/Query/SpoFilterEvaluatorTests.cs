@@ -151,6 +151,21 @@ public sealed class SpoFilterEvaluatorTests
     }
 
     [Fact]
+    public void DateTimeMembershipInMemoryUsesBothInstantsAndRefusesAnUnspecifiedKind()
+    {
+        var local = DateTime.SpecifyKind(Noon, DateTimeKind.Local);
+        DateTime?[] windows = [Noon, local];
+        var filter = SpoFilter.FromLambda<UfTask>(task => windows.Contains(task.Due));
+        Assert.True(Matches(filter, new UfTask { Due = Noon }));
+        Assert.True(Matches(filter, new UfTask { Due = local.ToUniversalTime() }));
+        Assert.False(Matches(filter, new UfTask { Due = Noon.AddDays(2) }));
+
+        windows = [Noon, DateTime.SpecifyKind(Noon, DateTimeKind.Unspecified)];
+        var error = Assert.Throws<SpoQueryNotSupportedException>(() => SpoFilter.FromLambda<UfTask>(task => windows.Contains(task.Due)));
+        Assert.Equal(("SPO1013", nameof(UfTask.Due)), (error.Code, error.Operator));
+    }
+
+    [Fact]
     public void TheCombinatorsOfTheModelEvaluateLikeTheirOperators()
     {
         var tasks = Tasks();

@@ -65,7 +65,8 @@ public abstract class SubjectMovedMultiHopTests(ProviderFixture fixture) : Confo
     [ConformanceFact]
     public async Task TwoHopMiddleReferenceMoveResealsDownstreamAndExportIncludesIt()
     {
-        using var factory = BuildFactory();
+        var trace = new RecordingTrace();
+        using var factory = BuildFactory(trace: trace);
         Guid aliceId, bobId, orderId, shipmentId;
         long versionBefore;
 
@@ -103,7 +104,10 @@ public abstract class SubjectMovedMultiHopTests(ProviderFixture fixture) : Confo
             var order = await moveSpace.GetObjectByKeyAsync<MhOrder>(orderId);
             var bob = await moveSpace.GetObjectByKeyAsync<MhCustomer>(bobId);
             order!.Customer = bob;
+            trace.Clear();
             await moveSpace.CommitChangesAsync();
+            Assert.DoesNotContain(trace.Entries, entry => entry.Command is { Entity: { } entity, Sql: { } sql }
+                && entity == typeof(MhOrder).FullName && sql.StartsWith("SELECT ", StringComparison.OrdinalIgnoreCase));
         }
 
         // Verify Shipment's version did not bump.
@@ -268,6 +272,80 @@ public abstract class SubjectMovedMultiHopTests(ProviderFixture fixture) : Confo
             var pkg = await verifyErased.GetObjectByKeyAsync<MhPackage>(packageId);
             Assert.True(verifyErased.IsErased(pkg!, nameof(MhPackage.RecipientLabel)));
         }
+    }
+
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MovingAShipmentToAStaleOrderResealsDownstreamValuesForItsStoredCustomer(bool editPackage)
+    {
+        using var writerFactory = BuildFactory(audit: true);
+        using var moverFactory = BuildFactory(audit: true);
+        Guid formerId, currentId, orderId, shipmentId, packageId;
+        const string document = "Package contents";
+        await using (var seed = writerFactory.CreateSystemObjectSpace("seed downstream move"))
+        {
+            var old = seed.CreateObject<MhCustomer>();
+            var former = seed.CreateObject<MhCustomer>();
+            former.Email = "former@example.test";
+            var current = seed.CreateObject<MhCustomer>();
+            var previousOrder = seed.CreateObject<MhOrder>();
+            previousOrder.Customer = old;
+            var destinationOrder = seed.CreateObject<MhOrder>();
+            destinationOrder.Customer = former;
+            var shipment = seed.CreateObject<MhShipment>();
+            shipment.Order = previousOrder;
+            var package = seed.CreateObject<MhPackage>();
+            package.Shipment = shipment;
+            package.RecipientLabel = "Original label";
+            await using var bytes = new MemoryStream(Encoding.UTF8.GetBytes(document));
+            package.Document = await SpoFile.FromStreamAsync(seed, bytes, "package.txt");
+            await seed.CommitChangesAsync();
+            (formerId, currentId, orderId, shipmentId, packageId) = (former.Id, current.Id, destinationOrder.Id, shipment.Id, package.Id);
+        }
+
+        await using var writer = writerFactory.CreateSystemObjectSpace("move shipment to loaded order");
+        var staleOrder = Assert.IsType<MhOrder>(await writer.GetObjectByKeyAsync<MhOrder>(orderId));
+        Assert.Equal(formerId, staleOrder.Customer?.Id);
+        var shipmentToMove = Assert.IsType<MhShipment>(await writer.GetObjectByKeyAsync<MhShipment>(shipmentId));
+        await using (var mover = moverFactory.CreateSystemObjectSpace("move destination order"))
+        {
+            var destination = Assert.IsType<MhOrder>(await mover.GetObjectByKeyAsync<MhOrder>(orderId));
+            destination.Customer = Assert.IsType<MhCustomer>(await mover.GetObjectByKeyAsync<MhCustomer>(currentId));
+            await mover.CommitChangesAsync();
+        }
+
+        shipmentToMove.Order = staleOrder;
+        if (editPackage)
+        {
+            var package = Assert.IsType<MhPackage>(await writer.GetObjectByKeyAsync<MhPackage>(packageId));
+            package.RecipientLabel = "Edited label";
+        }
+        await writer.CommitChangesAsync();
+
+        await using (var erase = moverFactory.CreateSystemObjectSpace("erase former destination subject"))
+        {
+            var former = Assert.IsType<MhCustomer>(await erase.GetObjectByKeyAsync<MhCustomer>(formerId));
+            await erase.PersonalData.DestroySubjectKeyAsync(former, "fixture erasure");
+        }
+        await using var verify = moverFactory.CreateSystemObjectSpace("verify downstream attribution");
+        if (editPackage)
+        {
+            var entries = await verify.Audit.Query().ByEntity<MhPackage>().ByEntityKey(packageId.ToString("D")).ByKind(SpoAuditKind.Update).ToListAsync();
+            var entry = Assert.Single(entries, item => item.Values.Any(value => value.FieldName == nameof(MhPackage.RecipientLabel)));
+            var audit = Assert.Single(await verify.Audit.DecryptAsync([entry]));
+            var value = Assert.Single(audit.Values, item => item.FieldName == nameof(MhPackage.RecipientLabel));
+            Assert.Equal("Edited label", value.NewValue);
+            Assert.False(value.IsErased);
+        }
+        var saved = Assert.IsType<MhPackage>(await verify.GetObjectByKeyAsync<MhPackage>(packageId));
+        Assert.Equal(currentId, saved.Shipment?.Order?.Customer?.Id);
+        Assert.Equal(editPackage ? "Edited label" : "Original label", saved.RecipientLabel);
+        var file = Assert.IsType<SpoFile>(saved.Document);
+        Assert.Equal("package.txt", file.FileName);
+        await using var content = await file.OpenReadAsync();
+        using var reader = new StreamReader(content);
+        Assert.Equal(document, await reader.ReadToEndAsync());
     }
 
     [ConformanceFact]
