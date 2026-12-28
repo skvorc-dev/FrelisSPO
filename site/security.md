@@ -274,7 +274,8 @@ Exceeding either limit throws `SPO1395`. The errors omit item keys and values.
 `SpoSecurity.CreateRoleService(definition)`. Open a local, persistent ObjectSpace for the caller and tenant.
 `GetRoles` lists role snapshots; `GetRole` looks up an exact name. To edit, keep the `Id` and `Version`
 from the snapshot and pass the whole edited record to `SaveRole`. Use a null `Id` to create a role.
-`SaveRole`, `DeleteRole`, and `SetFieldProtected` stage changes; the caller commits them. A stale version
+`SaveRole`, `DeleteRole`, and `SetFieldProtected` stage changes for the caller to commit. `DeleteRole` removes the role and its rules and links
+in both identity modes. With built-in identity it also removes the role’s stored user assignments. A stale version
 is a concurrency conflict: reload and review before retrying. An unchanged save writes nothing, and
 code-defined roles cannot be edited. Deletion also removes assignments to the data role.
 
