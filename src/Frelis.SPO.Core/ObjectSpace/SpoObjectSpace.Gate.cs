@@ -44,10 +44,11 @@ internal sealed partial class SpoObjectSpace
         // Cards P1.F17.4a & P1.F17.4b: erased and restricted built-in rules run for every ObjectSpace including system ObjectSpaces, before any statement.
         if (model.SubjectStateTable is not null)
         {
-            if (model.HasProtectedFields || model.HasProtectedContent)
-                await CheckErasedSubjectsAsync(async, ct);
+            var snapshot = await model.SubjectStateCache.GetAsync(async, model, connection, KeyTenant, ct);
             linked = LinkedEnds();
-            await CheckRestrictedSubjectsAsync(async, transaction, linked, ct);
+            if (model.HasProtectedFields || model.HasProtectedContent || snapshot.Restricted.Count > 0)
+                await CheckErasedSubjectsAsync(async, snapshot, linked, ct);
+            await CheckRestrictedSubjectsAsync(async, transaction, linked, snapshot.Restricted, ct);
         }
         var gates = IsSystem ? model.SystemWriteGates : model.WriteGates;
         var seam = IsSystem ? null : rowScope.Seam;
@@ -604,7 +605,8 @@ internal sealed partial class SpoObjectSpace
 
     // Card P1.F17.4a: erased is final — a commit that writes a personal, non-retained field of a row in an erased person's set
     // fails with SpoSubjectErasedException (SPO1481) before SealProtectedAsync and before any write statement.
-    private async ValueTask CheckErasedSubjectsAsync(bool async, CancellationToken ct)
+    private async ValueTask CheckErasedSubjectsAsync(bool async, SubjectStateCache.Snapshot snapshot,
+        HashSet<SPOLiteObject>? linked, CancellationToken ct)
     {
         List<SubjectWrite>? candidates = null;
         foreach (var tracked in ProtectedWrites())
@@ -647,12 +649,8 @@ internal sealed partial class SpoObjectSpace
                         if (tracked.Info.FindColumnByNumber(file.Association.ForeignKeyFieldNumbers[0]) is var column and >= 0
                             && (IsUnread(tracked.Entity, tracked.Info.Slots(tracked.Entity)[column]) || CurrentReference(tracked, column) is not null))
                             (candidates ??= []).Add(new(tracked, file.Association.Name, file.SubjectPath, null, Seals: true));
-        await LockSubjectPathsAsync(async, candidates, ct);
-        if (candidates is null)
-            return;
-
-        var snapshot = await model.SubjectStateCache.GetAsync(async, model, connection, KeyTenant, ct);
-        if (snapshot.Erased.Count == 0)
+        await LockSubjectPathsAsync(async, candidates, snapshot.Restricted, linked, ct);
+        if (candidates is null || snapshot.Erased.Count == 0)
             return;
 
         var erasedSet = new HashSet<(Guid EntityId, string SubjectKey)>(snapshot.Erased.Count);
@@ -681,17 +679,17 @@ internal sealed partial class SpoObjectSpace
     // Card P1.F17.4b: processing restriction built-in rule — inside the commit transaction, before any write statement.
     // Zero extra statements when the tenant's state_version cache shows no restricted subjects; otherwise one EXISTS per changed type
     // plus in-memory checks for new rows and moved references. Applies to system ObjectSpaces too unless OverrideRestriction is active.
-    private async ValueTask CheckRestrictedSubjectsAsync(bool async, ISpoTransaction transaction, HashSet<SPOLiteObject>? linked, CancellationToken ct)
+    private async ValueTask CheckRestrictedSubjectsAsync(bool async, ISpoTransaction transaction, HashSet<SPOLiteObject>? linked,
+        IReadOnlyList<SubjectStateRow> restricted, CancellationToken ct)
     {
-        var snapshot = await model.SubjectStateCache.GetAsync(async, model, connection, KeyTenant, ct);
-        if (snapshot.Restricted.Count == 0)
+        if (restricted.Count == 0)
             return;
 
         // Group restricted keys by subject root entity (both parsed values for SQL IN parameters and canonical text for in-memory checks).
         var restrictedKeysByRoot = new Dictionary<Guid, IReadOnlyList<object>>();
         var restrictedTextByRoot = new Dictionary<Guid, HashSet<string>>();
         var tempLists = new Dictionary<Guid, List<object>>();
-        foreach (var row in snapshot.Restricted)
+        foreach (var row in restricted)
         {
             if (!restrictedTextByRoot.TryGetValue(row.EntityId, out var textSet))
                 restrictedTextByRoot[row.EntityId] = textSet = new HashSet<string>(StringComparer.Ordinal);
@@ -725,7 +723,7 @@ internal sealed partial class SpoObjectSpace
         {
             if (WriteOperationOf(tracked, linked) is not { } operation)
                 continue;
-            if (hit is null && (operation is SpoWriteOperation.Update or SpoWriteOperation.Restore || tracked.Entity is Frelis.SPO.Abstractions.Files.SpoFileBase))
+            if (hit is null && ChecksProposedRestriction(tracked, operation))
                 hit = await CheckTrackedRestrictionInMemoryAsync(async, tracked, operation, restrictedTextByRoot, ct);
             if (hit is not null)
                 break;
@@ -825,48 +823,28 @@ internal sealed partial class SpoObjectSpace
 
         foreach (var (subjectRootId, keys) in restrictedTextByRoot)
         {
-            foreach (var entry in model.SubjectPaths.MembershipOf(new EntityId(subjectRootId)))
+            foreach (var entry in ProposedRestrictionPaths(tracked, subjectRootId))
             {
-                var entryRootId = RootOf(entry.Holder.Metadata).Value;
-                if (entryRootId != holderRootId)
-                    continue;
-                var resolved = await ResolvePathSubjectKeyAsync(async, info, entity, entry.Path, ct);
-                if (resolved is not null && keys.Contains(BoundData.RowKeyText(resolved)))
+                // An override still reports the affected subject in the audit. It can read the proposed path without taking a lock.
+                var useLocks = CurrentRestrictionOverrideReason is null
+                    || SubjectPlan?.Paths.Contains(new(tracked, entry.Path, Original: false)) == true;
+                var subject = await SubjectOfAsync(async, tracked, entry.Path, info.Metadata.ClrName, ct,
+                    sealing: useLocks, checkingRestriction: true);
+                if (subject is { } resolved && keys.Contains(BoundData.RowKeyText(resolved.Key)))
                     return (info.Metadata.ClrName, operation, subjectRootId);
             }
         }
         return null;
     }
 
-    private async ValueTask<object?> ResolvePathSubjectKeyAsync(
-        bool async,
-        EntityInfo startInfo,
-        SPOLiteObject startEntity,
-        IReadOnlyList<int> path,
-        CancellationToken ct)
+    private static bool ChecksProposedRestriction(Tracked tracked, SpoWriteOperation operation) =>
+        operation is SpoWriteOperation.Update or SpoWriteOperation.Restore || tracked.Entity is Frelis.SPO.Abstractions.Files.SpoFileBase;
+
+    private IEnumerable<SubjectPathEntry> ProposedRestrictionPaths(Tracked tracked, Guid subjectRootId)
     {
-        var info = startInfo;
-        var entity = startEntity;
-        for (var hop = 0; hop < path.Count; hop++)
-        {
-            var number = path[hop];
-            var association = info.Metadata.Associations.FirstOrDefault(a => a.Kind == AssociationKind.Reference
-                && a.ForeignKeyFieldNumbers.Count == 1
-                && a.ForeignKeyFieldNumbers[0] == number);
-            var property = info.Metadata.Properties.FirstOrDefault(p => p.Number == number);
-            if (association is null || property?.GetValue is not { } read || model.FindEntity(association.TargetClrType) is not { } target)
-                return null;
-            if (read(entity) is not { } key)
-                return null;
-            if (hop == path.Count - 1)
-                return key;
-            var next = map.TryGetValue((target.Identity, new SpoKeyValue(key)), out var held)
-                ? held.Entity
-                : await ReadByKeyAsync(async, target, new SpoKeyValue(key), ct);
-            if (next is null)
-                return null;
-            (info, entity) = (target, next);
-        }
-        return null;
+        var holderRoot = RootOf(tracked.Info.Metadata);
+        foreach (var entry in model.SubjectPaths.MembershipOf(new EntityId(subjectRootId)))
+            if (RootOf(entry.Holder.Metadata) == holderRoot)
+                yield return entry;
     }
 }

@@ -184,8 +184,9 @@ Source: `KeyAndSystemFieldReviewTests.ATextKeyTooLongForTheIndexIsATypedErrorAnd
 
 - **Default isolation:** PostgreSQL executes transactions under `Read Committed` isolation (SQLite defaults to `Serializable`). A transaction block may ask for `RepeatableRead` or `Serializable` (`SpoTransactionOptions.Isolation`); the transaction then begins at that level.
 - **Row locks:** `GetForUpdate` with `SpoLockMode.Exclusive` renders `FOR NO KEY UPDATE`, with `Shared` it renders `FOR SHARE`, and no wait adds `NOWAIT`. `FOR NO KEY UPDATE` is the lock an `UPDATE` of non-key columns takes; it does not block the foreign-key check of another transaction that inserts a row referring to the locked row. The locked read runs behind a savepoint of its own: a lock that cannot be had fails the statement, and without the savepoint that failure would abort the whole transaction.
-- **Application role privileges for personal data:** when a save encrypts a personal field or file through a multi-hop path,
-  grant the application role `SELECT` on the columns used by the locked reads and `UPDATE` on at least one column of each
+- **Application role privileges for personal data:** a save uses locked reads along multi-hop subject paths to encrypt a personal
+  field or file or check proposed membership under an active processing restriction. Grant the application role `SELECT` on the
+  columns used by the locked reads and `UPDATE` on at least one column of each
   intermediate table it locks. PostgreSQL requires this privilege for `FOR SHARE` as well as `FOR NO KEY UPDATE`.
   See [PostgreSQL SELECT privileges](https://www.postgresql.org/docs/current/sql-select.html#SQL-SELECT-DESCRIPTION).
 - **Lock wait:** a transaction block runs `SET LOCAL lock_timeout` with its lock wait (10 seconds by default), so every statement of the block is bounded; the setting ends with the transaction. A `GetForUpdate` with its own wait sets it for that statement and puts the block's value back. On the application's own transaction the value the application had is put back when the block ends. A wait of zero for a whole block is one millisecond, because `lock_timeout = 0` means "wait for ever"; no wait for one call is the `NOWAIT` clause.

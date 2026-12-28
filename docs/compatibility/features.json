@@ -519,7 +519,7 @@
       "Tests.SQLite: SubjectExportExtensionTests and SubjectExportRemoteTests (file and image metadata, protected content and withholding, explicit exclusions and independent scalar/file attribution, byte budget before output, 50 MiB bounded streaming, read history and truncation, maximum read key cap on privacy exports, export audit reason, typed refusal on the middle tier)",
       "Tests.Unit: RetentionPeriodTests, InventoryTests, SubjectExportJsonWriterTests, RetentionCutoffTests",
       "Tests.Generators: ProtectionDiagnosticTests (SPO0170-SPO0179)",
-      "Tests.Conformance on SQLite, PostgreSQL and SQL Server: SubjectRestrictionTests and RetentionTests cover restrictions ordered before and after the authoritative check of bulk writes and retention batches",
+      "Tests.Conformance on SQLite, PostgreSQL and SQL Server: SubjectRestrictionTests and RetentionTests cover restrictions ordered before and after the authoritative check of bulk writes and retention batches. SubjectMovedMultiHopTests cover proposed membership through the current destination of a new or moved shipment",
       "Golden SQL per provider: SqliteGoldenSqlTests, PostgreSqlGoldenSqlTests and SqlServerGoldenSqlTests (personal-data-schema, subject-restriction-exists, retention-erase)"
     ],
     "views": [

@@ -255,6 +255,34 @@ public sealed partial class RestrPrice : SPOBaseObject
     [SpoField(1)] public int Amount { get => field; set => SetPropertyValue(nameof(Amount), ref field, value); }
 }
 
+[SpoEntity("76b93571-7b08-49af-be2d-2ffb04e83694"), SpoDataSubject]
+public sealed partial class RestrPathSubject : SPOBaseObject
+{
+}
+
+[SpoEntity("f4c92036-0b85-46db-afcd-cbd18d2309f8")]
+public sealed partial class RestrSharedOrder : SPOBaseObject
+{
+    [SpoField(1), SpoAssociation("RestrPathSubject-Orders")]
+    public partial RestrPathSubject? Subject { get; set; }
+}
+
+[SpoEntity("50b4d43b-69de-4f69-aba8-1c57234e421c"), SpoCompanyOwned]
+public sealed partial class RestrSharedShipment : SPOBaseObject
+{
+    [SpoField(1), SpoAssociation("RestrSharedOrder-Shipments")]
+    public partial RestrSharedOrder? Order { get; set; }
+
+    [SpoField(2), SpoGdpr(SubjectVia = nameof(Order))]
+    public string? Note { get => field; set => SetPropertyValue(nameof(Note), ref field, value); }
+}
+
+public sealed class RestrSharedPathModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities =>
+        [RestrPathSubject.SpoMetadata, RestrSharedOrder.SpoMetadata, RestrSharedShipment.SpoMetadata];
+}
+
 public sealed class SubjectRestrictionModule : ISpoModule
 {
     public IEnumerable<EntityMetadata> Entities =>
@@ -371,13 +399,16 @@ public abstract class SubjectRestrictionTests(ProviderFixture fixture) : Conform
     private static SpoObjectSpaceOptions UserOptions(Guid tenant, Guid company) =>
         new() { Context = SpoExecutionContext.Create(c => { c.UserId = "clerk"; c.TenantId = tenant; c.CurrentCompanyId = company; }) };
 
-    private ISpoObjectSpaceFactory CreateFactory(FixedClock clock, ISpoTrace? trace = null, bool audit = true, ISpoProvider? wrapped = null)
+    private ISpoObjectSpaceFactory CreateFactory(FixedClock clock, ISpoTrace? trace = null, bool audit = true, ISpoProvider? wrapped = null,
+        bool sharedPath = false)
     {
         var builder = new SpoModelBuilder()
             .UseTimeProvider(clock)
             .AddModule<SubjectRestrictionModule>()
             .UseTenantMode()
             .UseCompanyMode();
+        if (sharedPath)
+            builder.AddModule<RestrSharedPathModule>();
         if (audit)
             builder.UseAudit(SpoAuditLevel.Values, a => a.NoSeals());
         if (trace is not null)
@@ -395,6 +426,141 @@ public abstract class SubjectRestrictionTests(ProviderFixture fixture) : Conform
                 if (audit)
                     o.UseAuditAccess(new AllowAllAuditAccess());
             }));
+    }
+
+    [ConformanceFact]
+    public async Task ASharedIntermediateCanBeResolvedFromACompanyOwnedShipment()
+    {
+        var clock = new FixedClock(new DateTimeOffset(2026, 8, 1, 10, 0, 0, TimeSpan.Zero));
+        using var factory = CreateFactory(clock, sharedPath: true);
+        var tenant = Guid.CreateVersion7();
+        var company = Guid.CreateVersion7();
+        var options = UserOptions(tenant, company);
+        Guid orderId, otherOrderId, restrictedId;
+        using (var seed = factory.CreateObjectSpace(options))
+        {
+            var allowed = seed.CreateObject<RestrPathSubject>();
+            var restricted = seed.CreateObject<RestrPathSubject>();
+            var order = seed.CreateObject<RestrSharedOrder>();
+            order.Subject = allowed;
+            var otherOrder = seed.CreateObject<RestrSharedOrder>();
+            otherOrder.Subject = restricted;
+            await seed.CommitChangesAsync();
+            (orderId, otherOrderId, restrictedId) = (order.Id, otherOrder.Id, restricted.Id);
+        }
+        using (var sys = factory.CreateSystemObjectSpace("apply restriction", SpoTenantScope.ForTenant(tenant)))
+            Assert.True(await sys.PersonalData.RestrictSubjectAsync<RestrPathSubject>(new SpoKeyValue(restrictedId), "fixture restriction"));
+
+        using var writer = factory.CreateObjectSpace(options);
+        var shipment = writer.CreateObject<RestrSharedShipment>();
+        writer.SetReference(shipment, row => row.Order, orderId);
+        await writer.CommitChangesAsync();
+        Assert.Equal(company, writer.GetCompanyOf(shipment));
+
+        writer.SetReference(shipment, row => row.Order, otherOrderId);
+        await Assert.ThrowsAsync<SpoSubjectRestrictedException>(() => writer.CommitChangesAsync());
+    }
+
+    [ConformanceFact]
+    public async Task AnInaccessibleIntermediateStillUsesTheCompanyForeignKeyCheck()
+    {
+        var clock = new FixedClock(new DateTimeOffset(2026, 8, 1, 10, 0, 0, TimeSpan.Zero));
+        using var factory = CreateFactory(clock);
+        var tenant = Guid.CreateVersion7();
+        var firstCompany = Guid.CreateVersion7();
+        var otherCompany = Guid.CreateVersion7();
+        Guid restrictedId, otherOrderId;
+        using (var seed = factory.CreateObjectSpace(UserOptions(tenant, firstCompany)))
+        {
+            var restricted = seed.CreateObject<RestrPerson>();
+            await seed.CommitChangesAsync();
+            restrictedId = restricted.Id;
+        }
+        using (var seed = factory.CreateObjectSpace(UserOptions(tenant, otherCompany)))
+        {
+            var order = seed.CreateObject<RestrOrder>();
+            order.Person = seed.CreateObject<RestrPerson>();
+            await seed.CommitChangesAsync();
+            otherOrderId = order.Id;
+        }
+        using (var sys = factory.CreateSystemObjectSpace("apply restriction", SpoTenantScope.ForTenant(tenant)))
+            Assert.True(await sys.PersonalData.RestrictSubjectAsync<RestrPerson>(new SpoKeyValue(restrictedId), "fixture restriction"));
+
+        using var writer = factory.CreateObjectSpace(UserOptions(tenant, firstCompany));
+        var line = writer.CreateObject<RestrOrderLine>();
+        writer.SetReference(line, item => item.Order, otherOrderId);
+        await Assert.ThrowsAsync<SpoForeignKeyViolationException>(() => writer.CommitChangesAsync());
+    }
+
+    [ConformanceFact]
+    public async Task AShipmentCannotKeepAReferenceToAnOrderPurgedInTheSameSave()
+    {
+        var clock = new FixedClock(new DateTimeOffset(2026, 8, 1, 10, 0, 0, TimeSpan.Zero));
+        using var factory = CreateFactory(clock);
+        var tenant = Guid.CreateVersion7();
+        var company = Guid.CreateVersion7();
+        var options = UserOptions(tenant, company);
+        Guid orderId, restrictedId;
+        using (var seed = factory.CreateObjectSpace(options))
+        {
+            var restricted = seed.CreateObject<RestrPerson>();
+            var order = seed.CreateObject<RestrOrder>();
+            order.Person = seed.CreateObject<RestrPerson>();
+            await seed.CommitChangesAsync();
+            (orderId, restrictedId) = (order.Id, restricted.Id);
+        }
+        using (var sys = factory.CreateSystemObjectSpace("apply restriction", SpoTenantScope.ForTenant(tenant)))
+            Assert.True(await sys.PersonalData.RestrictSubjectAsync<RestrPerson>(new SpoKeyValue(restrictedId), "fixture restriction"));
+
+        using var writer = factory.CreateObjectSpace(options);
+        var orderToRemove = Assert.IsType<RestrOrder>(await writer.GetObjectByKeyAsync<RestrOrder>(orderId));
+        var line = writer.CreateObject<RestrOrderLine>();
+        line.Order = orderToRemove;
+        writer.Delete(orderToRemove);
+        writer.Purge(orderToRemove);
+        await Assert.ThrowsAsync<SpoReferencedObjectException>(() => writer.CommitChangesAsync());
+    }
+
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnOverrideAuditsTheProposedPathAndLocksOnlyToSealAValue(bool seal)
+    {
+        var clock = new FixedClock(new DateTimeOffset(2026, 8, 1, 10, 0, 0, TimeSpan.Zero));
+        var trace = new RecordingTrace();
+        using var factory = CreateFactory(clock, trace);
+        var tenant = Guid.CreateVersion7();
+        var company = Guid.CreateVersion7();
+        Guid personId, orderId;
+        using (var seed = factory.CreateObjectSpace(UserOptions(tenant, company)))
+        {
+            var person = seed.CreateObject<RestrPerson>();
+            var order = seed.CreateObject<RestrOrder>();
+            order.Person = person;
+            await seed.CommitChangesAsync();
+            (personId, orderId) = (person.Id, order.Id);
+        }
+        using var sys = factory.CreateSystemObjectSpace("case review", SpoTenantScope.ForTenant(tenant));
+        Assert.True(await sys.PersonalData.RestrictSubjectAsync<RestrPerson>(new SpoKeyValue(personId), "fixture restriction"));
+        var orderToUse = Assert.IsType<RestrOrder>(await sys.GetObjectByKeyAsync<RestrOrder>(orderId));
+        var line = sys.CreateObject<RestrOrderLine>();
+        sys.SetCompanyOf(line, company);
+        line.Order = orderToUse;
+        if (seal)
+            line.Recipient = "fixture recipient";
+
+        trace.Clear();
+        using (sys.PersonalData.OverrideRestriction("authorised review"))
+            await sys.CommitChangesAsync();
+
+        var reads = trace.Entries.Count(entry => entry.Id == SpoTraceEvent.CommandFinish
+            && entry.Command is { Operation: SpoTraceOperation.Get, Entity: { } entity, Sql: { } sql }
+            && entity == typeof(RestrOrder).FullName && sql.StartsWith("SELECT ", StringComparison.OrdinalIgnoreCase)
+            && sql.Contains(nameof(RestrOrder), StringComparison.OrdinalIgnoreCase)
+            && sql.Contains(nameof(RestrOrder.Person), StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(seal ? 1 : 0, reads);
+        var audit = await sys.Audit.Query().ByKind(SpoAuditKind.PrivacyRestrict).ToListAsync();
+        Assert.Contains(audit, item => item.Reason == "override: authorised review");
     }
 
     [ConformanceFact]

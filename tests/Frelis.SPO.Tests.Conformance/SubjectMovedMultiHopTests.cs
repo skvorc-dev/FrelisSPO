@@ -709,6 +709,67 @@ public abstract class SubjectMovedMultiHopTests(ProviderFixture fixture) : Confo
         Assert.Equal("New label", await reader.ReadToEndAsync());
     }
 
+    [ConformanceTheory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public async Task ANewOrMovedShipmentChecksTheCurrentSubjectOfItsDestination(bool insert, bool erased)
+    {
+        using var holderFactory = BuildFactory();
+        using var moveFactory = BuildFactory();
+        var (source, destination, originalOrder, existing) = await SeedEmptyHolderAsync(moveFactory);
+        Guid destinationOrder;
+        await using (var seed = moveFactory.CreateSystemObjectSpace("seed proposed destination"))
+        {
+            var order = seed.CreateObject<MhOrder>();
+            order.Customer = Assert.IsType<MhCustomer>(await seed.GetObjectByKeyAsync<MhCustomer>(source));
+            await seed.CommitChangesAsync();
+            destinationOrder = order.Id;
+        }
+
+        await using var writer = holderFactory.CreateSystemObjectSpace("write proposed shipment");
+        var loadedOrder = Assert.IsType<MhOrder>(await writer.GetObjectByKeyAsync<MhOrder>(destinationOrder));
+        Assert.Equal(source, loadedOrder.Customer?.Id);
+        var holder = insert ? writer.CreateObject<MhShipment>(Guid.CreateVersion7())
+            : Assert.IsType<MhShipment>(await writer.GetObjectByKeyAsync<MhShipment>(existing));
+
+        await using (var mover = moveFactory.CreateSystemObjectSpace("change destination subject state"))
+        {
+            var order = Assert.IsType<MhOrder>(await mover.GetObjectByKeyAsync<MhOrder>(destinationOrder));
+            var subject = Assert.IsType<MhCustomer>(await mover.GetObjectByKeyAsync<MhCustomer>(destination));
+            order.Customer = subject;
+            await mover.CommitChangesAsync();
+            if (erased)
+                await mover.PersonalData.EraseSubjectAsync<MhCustomer>(new SpoKeyValue(destination), "fixture erasure");
+            else
+                Assert.True(await mover.PersonalData.RestrictSubjectAsync<MhCustomer>(new SpoKeyValue(destination), "fixture restriction"));
+        }
+
+        holder.Order = loadedOrder;
+        holder.TrackingNote = "Carrier booked";
+        if (erased)
+        {
+            holder.DeliveryAddress = "Fixture address";
+            await Assert.ThrowsAsync<SpoSubjectErasedException>(() => writer.CommitChangesAsync());
+        }
+        else
+        {
+            await Assert.ThrowsAsync<SpoSubjectRestrictedException>(() => writer.CommitChangesAsync());
+        }
+
+        await using var verify = moveFactory.CreateSystemObjectSpace("verify proposed shipment was refused");
+        var saved = await verify.GetObjectByKeyAsync<MhShipment>(holder.Id);
+        if (insert)
+            Assert.Null(saved);
+        else
+        {
+            Assert.NotNull(saved);
+            Assert.Equal(originalOrder, saved.Order?.Id);
+            Assert.Null(saved.TrackingNote);
+        }
+    }
+
     [ConformanceFact]
     public async Task OnlySealingValuesReadsTheSharedMiddleRowOnce()
     {

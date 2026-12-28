@@ -7,6 +7,7 @@ using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Core.Data;
 using Frelis.SPO.Core.Diagnostics;
 using Frelis.SPO.Core.Model;
+using Frelis.SPO.Core.PersonalData;
 using Frelis.SPO.Core.Protection;
 using Frelis.SPO.Core.Resources;
 
@@ -37,7 +38,8 @@ internal sealed partial class SpoObjectSpace
         return failure;
     }
 
-    private async ValueTask LockSubjectPathsAsync(bool async, List<SubjectWrite>? candidates, CancellationToken ct)
+    private async ValueTask LockSubjectPathsAsync(bool async, List<SubjectWrite>? candidates, IReadOnlyList<SubjectStateRow> restricted,
+        HashSet<SPOLiteObject>? linked, CancellationToken ct)
     {
         if (candidates is not null)
             foreach (var (owner, member, path, _, seals) in candidates)
@@ -50,6 +52,16 @@ internal sealed partial class SpoObjectSpace
             foreach (var (middle, entry) in downstream)
                 if (entry.Path.Count - entry.HopIndex > 1)
                     await PlanAsync(middle, entry.Path, entry.Hops[entry.HopIndex].Association.Name, original: false, firstHop: entry.HopIndex);
+        if (restricted.Count > 0 && CurrentRestrictionOverrideReason is null)
+        {
+            var subjectRoots = restricted.Select(static row => row.EntityId).Distinct().ToArray();
+            foreach (var tracked in added)
+                if (!tracked.SkipsDatabase)
+                    await PlanRestrictedPathsAsync(tracked, subjectRoots);
+            foreach (var tracked in WriteTargets(linked))
+                if (WriteOperationOf(tracked, linked) is { } operation && ChecksProposedRestriction(tracked, operation))
+                    await PlanRestrictedPathsAsync(tracked, subjectRoots);
+        }
         if (SubjectPlan is not { Rows.Count: > 0 } plan)
             return;
 
@@ -73,11 +85,21 @@ internal sealed partial class SpoObjectSpace
             }
         }
 
-        async ValueTask PlanAsync(Tracked owner, IReadOnlyList<int> path, string member, bool original, int firstHop = 0)
+        async ValueTask PlanRestrictedPathsAsync(Tracked holder, Guid[] subjectRoots)
+        {
+            foreach (var rootId in subjectRoots)
+                foreach (var entry in ProposedRestrictionPaths(holder, rootId))
+                    if (entry.Path.Count > 1)
+                        await PlanAsync(holder, entry.Path, holder.Info.Metadata.ClrName, original: false, checkingRestriction: true);
+        }
+
+        async ValueTask PlanAsync(Tracked owner, IReadOnlyList<int> path, string member, bool original, int firstHop = 0,
+            bool checkingRestriction = false)
         {
             var planning = (rare ??= new()).SubjectPaths ??= new();
             if (planning.Paths.Add(new(owner, path, original, firstHop)))
-                await SubjectOfAsync(async, owner, path, member, ct, sealing: true, original: original, plan: planning, firstHop: firstHop);
+                await SubjectOfAsync(async, owner, path, member, ct, sealing: true, original: original, plan: planning,
+                    firstHop: firstHop, checkingRestriction: checkingRestriction);
         }
     }
 
@@ -142,7 +164,7 @@ internal sealed partial class SpoObjectSpace
     // object was loaded earlier. Use the staged foreign key only when this save writes it. Nothing read here reaches a tracked object.
     private async ValueTask<(EntityId Class, object Key, bool CompanyOwned)?> SubjectOfAsync(bool async, Tracked tracked,
         IReadOnlyList<int>? subjectPath, string member, CancellationToken ct, bool sealing, bool original = false,
-        SubjectPathPlan? plan = null, int firstHop = 0, bool checkFirstReference = false)
+        SubjectPathPlan? plan = null, int firstHop = 0, bool checkFirstReference = false, bool checkingRestriction = false)
     {
         if (subjectPath is not { } path)
             return null;
@@ -174,8 +196,10 @@ internal sealed partial class SpoObjectSpace
             var checkOwnReference = hop == 0 && checkFirstReference && !tracked.IsNew
                 && (!info.HasVersion || IsNotVersionedUpdate(tracked)) && !info.IsChanged(tracked.Entity, column) && !RowGoes(tracked);
             object? key;
-            if (sealing && hop > firstHop)
+            if ((sealing || checkingRestriction) && hop > firstHop)
             {
+                if (checkingRestriction && held is not null && RowGoes(held))
+                    return null;
                 var participates = held is { Forgotten: false, SkipsDatabase: false };
                 var insertedHere = !original && participates && held!.IsNew && !IsInsertedInBlock(held.Entity);
                 var staged = !original && readable && participates && !RowGoes(held!) && (insertedHere || info.IsChanged(held!.Entity, column));
@@ -195,16 +219,19 @@ internal sealed partial class SpoObjectSpace
                         if (last)
                             return null; // No more rows to discover. The final key is read once, under the lock.
                     }
-                    else if (SubjectPlan?.LockedRows is not { } locked || !locked.TryGetValue(row, out storedRow))
+                    else if (sealing)
                     {
-                        // A preceding foreign key changed between discovery and the locked read. Replan in a new transaction to preserve lock order.
-                        throw RetrySubjectPath(new SpoSerializationException());
-                    }
-                    else if (storedRow is null)
-                    {
-                        if (original)
-                            return null;
-                        throw MissingSubject();
+                        if (SubjectPlan?.LockedRows is not { } locked || !locked.TryGetValue(row, out storedRow))
+                        {
+                            // A preceding foreign key changed after discovery. Replan in a new transaction to preserve lock order.
+                            throw RetrySubjectPath(new SpoSerializationException());
+                        }
+                        if (storedRow is null)
+                        {
+                            if (original || checkingRestriction)
+                                return null;
+                            throw MissingSubject();
+                        }
                     }
                 }
                 if (staged)
@@ -221,7 +248,7 @@ internal sealed partial class SpoObjectSpace
                     }
                     if (!stored.Found)
                     {
-                        if (plan is not null)
+                        if (plan is not null || checkingRestriction)
                             return null;
                         throw MissingSubject();
                     }
@@ -251,7 +278,7 @@ internal sealed partial class SpoObjectSpace
                 }
                 else
                     stored = await QueryForeignKeyAsync(async, info, rowKey, info.Table.Columns[column].Name, ct, allCompanies: false);
-                if (!stored.Found && plan is null && !original)
+                if (!stored.Found && plan is null && !original && !checkingRestriction)
                     throw MissingSubject();
                 key = stored.Value;
             }
