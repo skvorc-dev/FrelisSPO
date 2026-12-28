@@ -54,6 +54,19 @@ public partial class MhCycleB : SPOBaseObject
     [SpoField(2), SpoAssociation("MhCustomer-CycleBs")] public partial MhCustomer? Customer { get; set; }
 }
 
+[SpoEntity("132264f0-846b-4d09-8f98-018b2a1ab172")]
+public partial class MhLiteShipment : SPOLiteObject<Guid>
+{
+    [SpoField(1), SpoAssociation("MhLiteShipment-Person")] public partial MhCustomer? Person { get; set; }
+    [SpoField(2), SpoAssociation("MhLiteShipment-Order")] public partial MhOrder? Order { get; set; }
+
+    [SpoField(3), SpoGdpr(SubjectVia = nameof(Person))]
+    public string? DirectNote { get => field; set => SetPropertyValue(nameof(DirectNote), ref field, value); }
+
+    [SpoField(4), SpoGdpr(SubjectVia = nameof(Order))]
+    public string? IndirectNote { get => field; set => SetPropertyValue(nameof(IndirectNote), ref field, value); }
+}
+
 public enum MhFileStore { Database }
 
 public sealed class MhModule : ISpoModule
@@ -63,6 +76,7 @@ public sealed class MhModule : ISpoModule
         MhCustomer.SpoMetadata,
         MhOrder.SpoMetadata,
         MhShipment.SpoMetadata,
+        MhLiteShipment.SpoMetadata,
         MhPackage.SpoMetadata,
         MhCycleA.SpoMetadata,
         MhCycleB.SpoMetadata,

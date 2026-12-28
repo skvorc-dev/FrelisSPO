@@ -871,6 +871,97 @@ public abstract class SubjectMovedMultiHopTests(ProviderFixture fixture) : Confo
         Assert.False(verify.IsErased(found, nameof(MhShipment.DeliveryAddress)));
     }
 
+    [ConformanceTheory]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    public async Task AnUnversionedHolderCannotSealAgainstAnObsoleteFirstReference(bool direct, bool loaded)
+    {
+        var trace = new RecordingTrace();
+        using var holderFactory = BuildFactory(trace: trace);
+        using var moveFactory = BuildFactory();
+        var firstId = Guid.CreateVersion7();
+        var secondId = Guid.CreateVersion7();
+        var firstOrderId = Guid.CreateVersion7();
+        var secondOrderId = Guid.CreateVersion7();
+        var holderId = Guid.CreateVersion7();
+        await using (var seed = holderFactory.CreateSystemObjectSpace("seed unversioned holder"))
+        {
+            var first = seed.CreateObject<MhCustomer>(firstId);
+            first.Email = "first@example.test";
+            var second = seed.CreateObject<MhCustomer>(secondId);
+            second.Email = "second@example.test";
+            var firstOrder = seed.CreateObject<MhOrder>(firstOrderId);
+            firstOrder.Customer = first;
+            var secondOrder = seed.CreateObject<MhOrder>(secondOrderId);
+            secondOrder.Customer = second;
+            var holder = seed.CreateObject<MhLiteShipment>(holderId);
+            (holder.Person, holder.Order) = (first, firstOrder);
+            await seed.CommitChangesAsync();
+        }
+        await using var old = holderFactory.CreateObjectSpace();
+        var stale = Assert.IsType<MhLiteShipment>(await old.GetObjectByKeyAsync<MhLiteShipment>(holderId));
+        if (loaded)
+            Assert.Equal(firstId, direct ? stale.Person?.Id : stale.Order?.Customer?.Id);
+        else
+        {
+            // Generated reference getters cannot be withheld by field access. Model an unread key with the same tracked-row flag.
+            var name = direct ? nameof(MhLiteShipment.Person) : nameof(MhLiteShipment.Order);
+            var slot = stale.SpoSlotOf(name);
+            Assert.InRange(slot, 0, 63);
+            stale.SpoSetNotGranted([1UL << slot]);
+            Assert.Throws<SpoFieldNotGrantedException>(() => old.GetOriginalValue(stale, name));
+        }
+        await using (var mover = moveFactory.CreateSystemObjectSpace("change the first reference"))
+        {
+            var saved = Assert.IsType<MhLiteShipment>(await mover.GetObjectByKeyAsync<MhLiteShipment>(holderId));
+            if (direct)
+                saved.Person = await mover.GetObjectByKeyAsync<MhCustomer>(secondId);
+            else
+                saved.Order = await mover.GetObjectByKeyAsync<MhOrder>(secondOrderId);
+            await mover.CommitChangesAsync();
+        }
+        SetNote(stale);
+        trace.Clear();
+
+        if (loaded)
+        {
+            var conflict = await Assert.ThrowsAsync<SpoConcurrencyException>(() => old.CommitChangesAsync());
+            Assert.Equal(new SpoKeyValue(holderId), conflict.Key);
+            Assert.DoesNotContain(trace.Entries, entry => entry.Command is { Entity: { } entity, Sql: { } sql }
+                && entity == typeof(MhLiteShipment).FullName && sql.StartsWith("SELECT ", StringComparison.OrdinalIgnoreCase));
+            await using var retry = moveFactory.CreateSystemObjectSpace("write through the current reference");
+            var saved = Assert.IsType<MhLiteShipment>(await retry.GetObjectByKeyAsync<MhLiteShipment>(holderId));
+            Assert.Equal(secondId, direct ? saved.Person?.Id : saved.Order?.Customer?.Id);
+            Assert.Null(direct ? saved.DirectNote : saved.IndirectNote);
+            SetNote(saved);
+            await retry.CommitChangesAsync();
+        }
+        else
+        {
+            await old.CommitChangesAsync();
+            Assert.Single(trace.Entries, entry => entry.Id == SpoTraceEvent.CommandFinish
+                && entry.Command is { Operation: SpoTraceOperation.Get, Entity: { } entity } && entity == typeof(MhLiteShipment).FullName);
+        }
+        await using (var erase = moveFactory.CreateSystemObjectSpace("erase former subject"))
+        {
+            var first = Assert.IsType<MhCustomer>(await erase.GetObjectByKeyAsync<MhCustomer>(firstId));
+            await erase.PersonalData.DestroySubjectKeyAsync(first, "fixture erasure");
+        }
+        await using var verify = moveFactory.CreateSystemObjectSpace("read the note after erasure");
+        var reloaded = Assert.IsType<MhLiteShipment>(await verify.GetObjectByKeyAsync<MhLiteShipment>(holderId));
+        Assert.Equal("New note", direct ? reloaded.DirectNote : reloaded.IndirectNote);
+
+        void SetNote(MhLiteShipment holder)
+        {
+            if (direct)
+                holder.DirectNote = "New note";
+            else
+                holder.IndirectNote = "New note";
+        }
+    }
+
     private sealed class HidesOrders : ISpoQueryFilter
     {
         public SpoFilter? FilterFor(EntityMetadata type, SpoOperation operation, ISpoExecutionContext context) =>
