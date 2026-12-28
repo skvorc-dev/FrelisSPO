@@ -4,6 +4,7 @@ using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Modules;
 using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Abstractions.Providers;
 using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.ObjectSpace;
@@ -405,10 +406,12 @@ public abstract class SubjectEraseTests(ProviderFixture fixture) : ConformanceTe
         using (var conn = NewProvider().HasConnectionSource ? NewProvider().Open() : NewProvider().Open(Db.ConnectionString))
         using (var tx = await conn.BeginTransactionAsync(CancellationToken.None))
         {
+            var version = await SubjectStateStore.LockVersionAsync(true, model, conn, tx, () => new SpoSavepoint(1, 1), tenant,
+                SpoLockMode.Exclusive, new SpoLockWait(TimeSpan.FromSeconds(10)), CancellationToken.None);
             await SubjectStateStore.SetStateAsync(
                 true, model, conn, tx, tenant, company,
                 ErasePerson.SpoMetadata.Id.Value, BoundData.RowKeyText(aliceId),
-                SubjectStateKind.Restricted, clock.GetUtcNow().UtcDateTime, "dpo", "dispute", CancellationToken.None);
+                SubjectStateKind.Restricted, version, clock.GetUtcNow().UtcDateTime, "dpo", "dispute", CancellationToken.None);
             await tx.CommitAsync(CancellationToken.None);
         }
 

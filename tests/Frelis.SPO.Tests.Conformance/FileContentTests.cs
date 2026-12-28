@@ -28,6 +28,8 @@ public sealed class FcStore : ISpoSyncFileStore
 
     public bool RefusesDeletes { get; set; }
 
+    public bool RefusesReads { get; set; }
+
     public bool InterruptsWrites { get; set; }
 
     public int Writes { get; private set; }
@@ -54,7 +56,9 @@ public sealed class FcStore : ISpoSyncFileStore
         Content[id] = Truncates ? bytes[..^1] : bytes;
     }
 
-    public Stream OpenRead(Guid id) => new MemoryStream(Content[id], writable: false);
+    public Stream OpenRead(Guid id) => RefusesReads
+        ? throw new IOException("test store refused a read")
+        : new MemoryStream(Content[id], writable: false);
 
     public void Delete(Guid id)
     {

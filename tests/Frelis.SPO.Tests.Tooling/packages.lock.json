@@ -4,9 +4,9 @@
     "net10.0": {
       "Meziantou.Analyzer": {
         "type": "Direct",
-        "requested": "[3.0.359, )",
-        "resolved": "3.0.359",
-        "contentHash": "CBaezvN539ze4Sdr357ulqInzj5KpEWLNNDy+OGwLFPD64MWzG0cxylnuHteoTyFZd/97d8o8NB7qsxIfJL6TA=="
+        "requested": "[3.0.365, )",
+        "resolved": "3.0.365",
+        "contentHash": "E/jzsj29ebSvdGfuj+OmLXlTPhnYFqKpXAQp+xfbkhcYyOHb1RNsqJysFUFGw5amJiFkxO5boE94WU9Mi8wI9w=="
       },
       "Microsoft.CodeAnalysis.CSharp": {
         "type": "Direct",
@@ -30,9 +30,9 @@
       },
       "Roslynator.Analyzers": {
         "type": "Direct",
-        "requested": "[5.1.0, )",
-        "resolved": "5.1.0",
-        "contentHash": "hNU0wdJkQpr3VUAYwOboaIReWSLKmKH6kybXggES3dLZ9J9vtfVsZvCRyl7QMaKgsOMgjPwVc9BiUCth+tmefQ=="
+        "requested": "[5.1.1, )",
+        "resolved": "5.1.1",
+        "contentHash": "lFppVWAiTJexpalVIBajH9A1zltVqcmke3cugu59PEGO0DMr4VrfOzW0ZlUs8a8hsFojbgUQF/aqltTzMjnewA=="
       },
       "xunit": {
         "type": "Direct",
@@ -168,7 +168,7 @@
       "frelis.spo.core": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Abstractions": "[0.1.0-alpha.9, )"
+          "Frelis.SPO.Abstractions": "[0.1.0-alpha.10, )"
         }
       },
       "frelis.spo.generators": {
@@ -177,22 +177,22 @@
       "frelis.spo.provider.postgresql": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Core": "[0.1.0-alpha.9, )",
+          "Frelis.SPO.Core": "[0.1.0-alpha.10, )",
           "Npgsql": "[11.0.0, )"
         }
       },
       "frelis.spo.provider.sqlite": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Core": "[0.1.0-alpha.9, )",
+          "Frelis.SPO.Core": "[0.1.0-alpha.10, )",
           "Microsoft.Data.Sqlite": "[10.0.16, )"
         }
       },
       "frelis.spo.tooling": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Provider.PostgreSQL": "[0.1.0-alpha.9, )",
-          "Frelis.SPO.Provider.SQLite": "[0.1.0-alpha.9, )"
+          "Frelis.SPO.Provider.PostgreSQL": "[0.1.0-alpha.10, )",
+          "Frelis.SPO.Provider.SQLite": "[0.1.0-alpha.10, )"
         }
       },
       "Microsoft.Data.Sqlite": {

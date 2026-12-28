@@ -1,5 +1,6 @@
 using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Core.Diagnostics;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Security;
 using Frelis.SPO.Tests.Conformance;
@@ -27,6 +28,75 @@ public abstract class RoleSeedingConcurrencyTests(ProviderFixture fixture) : Con
     {
         var provider = NewProvider();
         return SpoDataLayers.Create(d => d.Default(definition, provider, provider.HasConnectionSource ? null : Db.ConnectionString, o => o.AllowSystemObjectSpace = true));
+    }
+
+    private sealed class FirstSeedTrace : ISpoTrace, IDisposable
+    {
+        private readonly ManualResetEventSlim release = new();
+        private int reads;
+
+        public bool IsActive { get; set; }
+        internal int Reads => Volatile.Read(ref reads);
+        internal TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void CommandStart(SpoTraceCommand command)
+        {
+            var where = command.Sql.IndexOf("WHERE", StringComparison.OrdinalIgnoreCase);
+            if (where < 0 || command.Entity != typeof(SpoRole).FullName
+                || !command.Sql.AsSpan(where).Contains(nameof(SpoRole.IsCodeDefined), StringComparison.OrdinalIgnoreCase))
+                return;
+            if (Interlocked.Increment(ref reads) == 1)
+            {
+                Entered.TrySetResult();
+                release.Wait(TimeSpan.FromSeconds(30));
+            }
+        }
+
+        public void FirstRow(SpoTraceCommand command) { }
+        public void CommandFinish(SpoTraceCommand command) { }
+        public void Error(SpoTraceEvent id, SpoTraceCommand? command, Type exception) { }
+        public void Message(SpoTraceEvent id, string message) { }
+        internal void Release() => release.Set();
+        public void Dispose() => release.Dispose();
+    }
+
+    [ConformanceFact]
+    public async Task ConcurrentFirstUseSharesSeedingEvenWhenOneCallerCancels()
+    {
+        using var trace = new FirstSeedTrace();
+        var definition = new SpoModelBuilder().UseSecurity(options => options.ExternalIdentity().Roles(Roles))
+            .UseTenantMode().UseTrace(trace).Define();
+        using var factory = Factory(definition);
+        var security = SpoSecurity.Create(definition, factory);
+        var tenant = Guid.CreateVersion7();
+        await security.SeedRolesAsync(tenant);
+        var context = security.CreateContext(new SpoExternalIdentity { UserId = "admin", TenantId = tenant, Roles = ["Sales.Admin"] });
+        trace.IsActive = true;
+
+        using var cancellation = new CancellationTokenSource();
+        var first = Task.Run(() => security.HasPermissionAsync(context, SpoSecurityOperations.SecurityManage, cancellation.Token));
+        Task<bool>? second = null;
+        try
+        {
+            await trace.Entered.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            var secondStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            second = Task.Run(async () =>
+            {
+                var pending = security.HasPermissionAsync(context, SpoSecurityOperations.SecurityManage);
+                secondStarted.TrySetResult();
+                return await pending;
+            });
+            await secondStarted.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            cancellation.Cancel();
+        }
+        finally
+        {
+            trace.Release();
+        }
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
+        Assert.True(await Assert.IsAssignableFrom<Task<bool>>(second));
+        Assert.Equal(1, trace.Reads);
     }
 
     [ConformanceTheory]

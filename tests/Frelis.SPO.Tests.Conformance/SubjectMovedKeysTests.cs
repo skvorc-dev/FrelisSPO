@@ -563,6 +563,82 @@ public abstract class SubjectMovedKeysTests : ConformanceTests, IDisposable
     }
 
     [ConformanceFact]
+    public async Task MovingAFileWithinTheSameSubjectDoesNotOpenTheStore()
+    {
+        using var factory = Factory(PfcStores.App);
+        Guid destinationId, detailId;
+        await using (var seed = System(factory))
+        {
+            var person = seed.CreateObject<SmPerson>();
+            person.Name = "Subject";
+            var first = seed.CreateObject<SmCase>();
+            first.Person = person;
+            var second = seed.CreateObject<SmCase>();
+            second.Person = person;
+            var detail = seed.CreateObject<SmDetail>();
+            detail.Case = first;
+            detail.Photo = SpoFile.FromStream(seed, new MemoryStream(Content), "photo.bin");
+            await seed.CommitChangesAsync();
+            (destinationId, detailId) = (second.Id, detail.Id);
+        }
+
+        app.RefusesReads = true;
+        await using (var move = System(factory))
+        {
+            var detail = Assert.IsType<SmDetail>(await move.GetObjectByKeyAsync<SmDetail>(detailId));
+            detail.Case = Assert.IsType<SmCase>(await move.GetObjectByKeyAsync<SmCase>(destinationId));
+            await move.CommitChangesAsync();
+        }
+
+        Assert.Equal(1, app.Writes);
+        Assert.Single(app.Content);
+        await using var verify = System(factory);
+        var saved = Assert.IsType<SmDetail>(await verify.GetObjectByKeyAsync<SmDetail>(detailId));
+        Assert.Equal(destinationId, saved.Case?.Id);
+    }
+
+    [ConformanceFact]
+    public async Task AnAlreadyErasedDownstreamFileNeedsNoKeyDuringAReassignment()
+    {
+        using var factory = Factory();
+        Guid sourceId, destinationId, caseId, photoId;
+        await using (var seed = System(factory))
+        {
+            var source = seed.CreateObject<SmPerson>();
+            var destination = seed.CreateObject<SmPerson>();
+            source.Name = "Original subject";
+            destination.Name = "Destination";
+            var row = seed.CreateObject<SmCase>();
+            row.Person = source;
+            var detail = seed.CreateObject<SmDetail>();
+            detail.Case = row;
+            var photo = SpoFile.FromStream(seed, new MemoryStream(Content), "photo.bin");
+            detail.Photo = photo;
+            await seed.CommitChangesAsync();
+            (sourceId, destinationId, caseId, photoId) = (source.Id, destination.Id, row.Id, photo.Id);
+        }
+
+        await EraseForGoodAsync(factory, sourceId);
+        await EraseForGoodAsync(factory, destinationId);
+        var keyCount = Db.Rows("SELECT key_id FROM \"spo_keys\"").Count;
+        var copies = Copies();
+
+        await using (var move = System(factory))
+        {
+            var row = Assert.IsType<SmCase>(await move.GetObjectByKeyAsync<SmCase>(caseId));
+            row.Person = Assert.IsType<SmPerson>(await move.GetObjectByKeyAsync<SmPerson>(destinationId));
+            await move.CommitChangesAsync();
+        }
+
+        Assert.Equal(keyCount, Db.Rows("SELECT key_id FROM \"spo_keys\"").Count);
+        Assert.Equal(copies, Copies());
+        await AssertErasedAsync(factory, photoId);
+        await using var verify = System(factory);
+        var persisted = Assert.IsType<SmCase>(await verify.GetObjectByKeyAsync<SmCase>(caseId));
+        Assert.Equal(destinationId, persisted.Person?.Id);
+    }
+
+    [ConformanceFact]
     public async Task AFileAloneIsNotMovedToAnErasedPerson()
     {
         using var factory = Factory();

@@ -1,3 +1,4 @@
+using Frelis.SPO.Abstractions.Audit;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Security;
@@ -27,12 +28,21 @@ public sealed class SecurityReviewFollowUpTests
     }
 
     [Fact]
-    public async Task EveryDefaultPasskeyMemberReturnsAFaultedTaskInsteadOfThrowing()
+    public async Task EveryDefaultSignInMemberReturnsANotSupportedTask()
     {
         ISpoSecurity security = new MinimalSecurity();
         var pending = new SpoPendingHandle("handle");
         var calls = new Func<Task>[]
         {
+            () => security.SignInWithPasswordAsync(null, "user", "password"),
+            () => security.SignInWithExternalAsync(null, "issuer", "subject"),
+            () => security.CompletePasswordChangeAsync(null, pending, "password"),
+            () => security.BeginTotpEnrollmentAsync(null!),
+            () => security.BeginRequiredTotpEnrollmentAsync(null, pending),
+            () => security.ConfirmTotpEnrollmentAsync(null, pending, "code"),
+            () => security.CompleteWithTotpAsync(null, pending, "code"),
+            () => security.CompleteWithRecoveryCodeAsync(null, pending, "code"),
+            () => security.RegenerateRecoveryCodesAsync(null!),
             () => security.BeginPasskeyRegistrationAsync(null!),
             () => security.BeginRequiredPasskeyRegistrationAsync(null, pending),
             () => security.CompletePasskeyRegistrationAsync(null, pending, "{}"),
@@ -46,6 +56,41 @@ public sealed class SecurityReviewFollowUpTests
             Assert.True(task.IsFaulted);
             await Assert.ThrowsAsync<NotSupportedException>(() => task);
         }
+    }
+
+    [Fact]
+    public void AuditAccessIsExposedThroughTheSecurityFactory()
+    {
+        var factory = typeof(SpoSecurity).GetMethod("CreateAuditAccess", [typeof(ISpoSecurity)]);
+        Assert.NotNull(factory);
+        Assert.Equal(typeof(ISpoAuditAccess), factory.ReturnType);
+        Assert.IsAssignableFrom<ISpoAuditAccess>(factory.Invoke(null, [new MinimalSecurity()]));
+        Assert.False(typeof(SpoSecurity).Assembly.GetType("Frelis.SPO.Security.SecurityAuditAccess")?.IsPublic == true);
+    }
+
+    [Fact]
+    public void TheContextItemsCallbackUsesTheOptionName()
+    {
+        Assert.NotNull(typeof(SpoSecurityOptions).GetMethod("ContextItems"));
+        Assert.Null(typeof(SpoSecurityOptions).GetMethod("UseContextItems"));
+    }
+
+    [Fact]
+    public void RecoveryCodeRegenerationHasOneMethodReturningTheResult()
+    {
+        var method = Assert.Single(typeof(ISpoSecurity).GetMethods(), candidate =>
+            candidate.Name.StartsWith("RegenerateRecoveryCodes", StringComparison.Ordinal));
+        Assert.Equal("RegenerateRecoveryCodesAsync", method.Name);
+        Assert.Equal(typeof(Task<SpoRecoveryCodesResult>), method.ReturnType);
+    }
+
+    [Fact]
+    public void TheNormalizedUserNameIsReadOnlyToApplications()
+    {
+        var name = typeof(SpoUser).GetProperty(nameof(SpoUser.NormalizedUserName));
+        Assert.NotNull(name);
+        Assert.NotNull(name.GetGetMethod());
+        Assert.Null(name.GetSetMethod());
     }
 
     [Fact]

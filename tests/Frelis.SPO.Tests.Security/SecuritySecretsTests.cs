@@ -115,7 +115,7 @@ public abstract class SecuritySecretsTests(ProviderFixture fixture) : Conformanc
         var totpCode = Totp.CodeAt(DecodeBase32(enrollment.Secret), Totp.StepAt(clock.GetUtcNow())).ToString("D6", CultureInfo.InvariantCulture);
         var confirmed = await security.ConfirmTotpEnrollmentAsync(null, enrollment.Pending, totpCode);
         Assert.Equal(SpoSignInStatus.Succeeded, confirmed.Status);
-        var regen = await security.RegenerateRecoveryCodesWithContextAsync(confirmed.Context!);
+        var regen = await security.RegenerateRecoveryCodesAsync(confirmed.Context!);
         Assert.Equal(10, regen.Codes.Count);
 
         // A refused change of an administrator's link leaves nothing of the administrator behind.
@@ -227,7 +227,7 @@ public abstract class SecuritySecretsTests(ProviderFixture fixture) : Conformanc
         var code = Totp.CodeAt(DecodeBase32(enrollment.Secret), Totp.StepAt(clock.GetUtcNow())).ToString("D6", CultureInfo.InvariantCulture);
         var confirmed = await security.ConfirmTotpEnrollmentAsync(null, enrollment.Pending, code);
         Assert.Equal(SpoSignInStatus.Succeeded, confirmed.Status);
-        var codes = await security.RegenerateRecoveryCodesWithContextAsync(confirmed.Context!);
+        var codes = await security.RegenerateRecoveryCodesAsync(confirmed.Context!);
 
         // Step 1: Obtain a valid SecondFactor continuation handle
         var first = await security.SignInWithPasswordAsync(null, "alice", ValidPassword);
