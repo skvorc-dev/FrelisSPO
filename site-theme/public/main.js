@@ -259,21 +259,12 @@ export default {
               </ul>
             </div>
             <div>
-              <h3>Frelis Ecosystem</h3>
-              <ul>
-                <li><a href="https://frelis.dev" target="_blank" rel="noopener noreferrer">Frelis DevTools ↗</a></li>
-                <li><a href="https://docs.frelis.dev" target="_blank" rel="noopener noreferrer">DevTools Docs ↗</a></li>
-                <li><a href="https://frelisone.app" target="_blank" rel="noopener noreferrer">Frelis One ERP ↗</a></li>
-                <li><a href="https://frelis.app" target="_blank" rel="noopener noreferrer">Frelis One Cloud ↗</a></li>
-                <li><a href="https://www.skvorc.dev" target="_blank" rel="noopener noreferrer">Škvorc Development ↗</a></li>
-              </ul>
-            </div>
-            <div>
               <h3>Project</h3>
               <ul>
                 <li><a href="https://github.com/skvorc-dev/FrelisSPO" target="_blank" rel="noopener noreferrer">GitHub ↗</a></li>
                 <li><a href="${siteBase}status.html">Development status</a></li>
                 <li><a href="${siteBase}provider-guide.html">Provider guide</a></li>
+                <li><a href="https://www.skvorc.dev" target="_blank" rel="noopener noreferrer">Škvorc Development ↗</a></li>
               </ul>
             </div>
           </div>
