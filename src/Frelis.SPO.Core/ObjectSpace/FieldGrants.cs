@@ -314,7 +314,7 @@ internal sealed class FieldGrants
     }
 
     /// <summary>
-    /// Refuses a query on <paramref name="table"/> that filters, sorts, groups or projects over a withheld column, before it runs: its
+    /// Refuses a query that filters, sorts, groups or projects over a withheld column, before it runs: its
     /// value could be probed from the rows that match (SPO1169).
     /// </summary>
     public void Refuse(SpoQuery query)

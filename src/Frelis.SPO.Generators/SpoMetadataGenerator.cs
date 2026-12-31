@@ -95,25 +95,20 @@ public sealed partial class SpoMetadataGenerator : IIncrementalGenerator
     /// <inheritdoc />
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
-        var entities = context.SyntaxProvider
+        var entities = RegisterEntityOutput(context, context.SyntaxProvider
             .ForAttributeWithMetadataName(
                 EntityAttribute,
                 static (node, _) => node is TypeDeclarationSyntax,
                 static (ctx, ct) => Analyze(ctx, ct))
-            .WithTrackingName(TrackingName)
-            .Collect();
-
-        context.RegisterSourceOutput(entities, static (spc, models) => Emit(spc, models));
+            .WithTrackingName(TrackingName));
 
         // Card P1.F5b.4: [SpoNonPersistent] classes take the same road as entities up to their metadata, with no table and no entity id.
-        var nonPersistent = context.SyntaxProvider
+        var nonPersistent = RegisterEntityOutput(context, context.SyntaxProvider
             .ForAttributeWithMetadataName(
                 NonPersistentAttribute,
                 static (node, _) => node is TypeDeclarationSyntax,
                 static (ctx, ct) => AnalyzeNonPersistent(ctx, ct))
-            .WithTrackingName(NonPersistentTrackingName)
-            .Collect();
-        context.RegisterSourceOutput(nonPersistent, static (spc, models) => Emit(spc, models));
+            .WithTrackingName(NonPersistentTrackingName));
         context.RegisterSourceOutput(nonPersistent.Combine(context.CompilationProvider), static (spc, input) => ReportWarnings(spc, input.Left, input.Right));
         // Card P1.F5e.5: a [SpoAlias] on a class that no entity attribute marks is never read by the pipelines above, so it is reported here rather than ignored.
         var strayAliases = context.SyntaxProvider
@@ -1136,15 +1131,28 @@ public sealed partial class SpoMetadataGenerator : IIncrementalGenerator
             }
     }
 
-    private static void Emit(SourceProductionContext spc, ImmutableArray<EntityModel> models)
+    private static IncrementalValueProvider<ImmutableArray<EntityModel>> RegisterEntityOutput(
+        IncrementalGeneratorInitializationContext context, IncrementalValuesProvider<EntityModel> models)
     {
-        var duplicates = models
-            .Where(m => m.Id is not null)
-            .GroupBy(m => m.Id!.Value)
-            .Where(g => g.Count() > 1)
-            .SelectMany(g => g.Select(m => (Model: m, Id: g.Key)))
-            .ToDictionary(x => x.Model.DisplayName, x => x.Id);
+        var all = models.Collect();
+        var duplicates = all.Select(static (entities, _) => new EquatableArray<Guid>([.. entities
+            .Where(entity => entity.Id is not null)
+            .GroupBy(entity => entity.Id!.Value)
+            .Where(group => group.Count() > 1)
+            .Select(group => group.Key)
+            .OrderBy(id => id)]));
 
+        // Keep the eligible models separate so a change to one declaration does not rerender its neighbors.
+        var eligible = models.Combine(duplicates)
+            .Where(static input => input.Left.Diagnostics.Items.Length == 0 && input.Left.Id is { } id && !input.Right.Items.Contains(id))
+            .Select(static (input, _) => input.Left);
+        context.RegisterSourceOutput(eligible, static (spc, model) => spc.AddSource(HintName(model), Render(model, model.Id!.Value)));
+        context.RegisterSourceOutput(all.Combine(duplicates), static (spc, input) => ReportEntityDiagnostics(spc, input.Left, input.Right.Items));
+        return all;
+    }
+
+    private static void ReportEntityDiagnostics(SourceProductionContext spc, ImmutableArray<EntityModel> models, ImmutableArray<Guid> duplicates)
+    {
         // D-84: an abstract entity is a root or a parent; it is only worth declaring with a derived class, which may live in another assembly.
         var parents = new HashSet<string>(models.Where(m => m.ParentDisplayName is not null).Select(m => m.ParentDisplayName!), StringComparer.Ordinal);
         foreach (var model in models)
@@ -1160,15 +1168,9 @@ public sealed partial class SpoMetadataGenerator : IIncrementalGenerator
                 spc.ReportDiagnostic(CreateEntityDiagnostic(diagnostic, model.DisplayName));
             }
 
-            if (duplicates.TryGetValue(model.DisplayName, out var duplicateId))
-            {
+            if (model.Id is { } id && duplicates.Contains(id))
                 spc.ReportDiagnostic(Diagnostic.Create(
-                    Diagnostics.DuplicateEntityId, model.ClassLocation.ToLocation(), model.DisplayName, duplicateId.ToString("D")));
-                continue;
-            }
-
-            if (model.Diagnostics.Items.Length == 0 && model.Id is { } id)
-                spc.AddSource(HintName(model), Render(model, id));
+                    Diagnostics.DuplicateEntityId, model.ClassLocation.ToLocation(), model.DisplayName, id.ToString("D")));
         }
     }
 

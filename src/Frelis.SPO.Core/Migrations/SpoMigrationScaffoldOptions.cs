@@ -16,7 +16,7 @@ public sealed class SpoMigrationScaffoldOptions
     /// <summary>The namespace of the migration class.</summary>
     public string Namespace { get; init; } = "Migrations";
 
-    /// <summary>The name of the migration class and of the files <see cref="SpoMigrationScaffoldResult.WriteFiles"/> writes; null for <see cref="Name"/>.</summary>
+    /// <summary>The name of the migration class and of the files <see cref="SpoMigrationScaffoldResult.WriteFiles(string)"/> writes; null for <see cref="Name"/>.</summary>
     public string? ClassName { get; init; }
 
     internal string TypeName => ClassName ?? Name;

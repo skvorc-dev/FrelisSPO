@@ -33,6 +33,14 @@ public interface ISpoRetentionPolicies
         CancellationToken cancellationToken = default);
 
     /// <summary>Synchronous twin of <see cref="SetAsync"/>.</summary>
+    /// <param name="companyId">The company identifier, or null for a tenant-wide policy.</param>
+    /// <param name="purpose">The stable purpose identifier.</param>
+    /// <param name="retention">The retention period, or null to retire the policy.</param>
+    /// <param name="legalBasis">The optional legal basis.</param>
+    /// <param name="lawReference">The optional statutory citation.</param>
+    /// <param name="validFrom">The date on which the rule takes effect.</param>
+    /// <param name="reason">The mandatory reason recorded with the change.</param>
+    /// <param name="backdate">The audit reason required when the effective date is in the past.</param>
     SpoRetentionPolicy Set(
         Guid? companyId,
         string purpose,
@@ -44,6 +52,10 @@ public interface ISpoRetentionPolicies
         string? backdate = null);
 
     /// <summary>Resolves the effective retention rule for <paramref name="purpose"/> on <paramref name="date"/>: company row &gt; tenant default row &gt; attribute default.</summary>
+    /// <param name="companyId">The company identifier, or null for the tenant-wide policy.</param>
+    /// <param name="purpose">The purpose identifier.</param>
+    /// <param name="date">The date for which to resolve the rule.</param>
+    /// <param name="cancellationToken">Cancels the lookup.</param>
     Task<SpoEffectiveRetention> GetEffectiveAsync(
         Guid? companyId,
         string purpose,
@@ -51,15 +63,20 @@ public interface ISpoRetentionPolicies
         CancellationToken cancellationToken = default);
 
     /// <summary>Synchronous twin of <see cref="GetEffectiveAsync"/>.</summary>
+    /// <param name="companyId">The company identifier, or null for the tenant-wide policy.</param>
+    /// <param name="purpose">The purpose identifier.</param>
+    /// <param name="date">The date for which to resolve the rule.</param>
     SpoEffectiveRetention GetEffective(Guid? companyId, string purpose, DateOnly date);
 
     /// <summary>Lists all append-only retention policy rows for the current tenant, ordered by purpose, company, and <c>ValidFrom</c>.</summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
     Task<IReadOnlyList<SpoRetentionPolicy>> ListAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Synchronous twin of <see cref="ListAsync"/>.</summary>
     IReadOnlyList<SpoRetentionPolicy> List();
 
     /// <summary>Checks retention policy completeness and consistency against the model and database.</summary>
+    /// <param name="cancellationToken">Cancels the consistency check.</param>
     Task<SpoPolicyCheckReport> CheckAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Synchronous twin of <see cref="CheckAsync"/>.</summary>

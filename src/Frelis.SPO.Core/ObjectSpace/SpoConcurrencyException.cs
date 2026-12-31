@@ -7,7 +7,7 @@ namespace Frelis.SPO.Core.ObjectSpace;
 /// <remarks>
 /// Nothing of the save is written: the transaction is rolled back, the changes stay pending and the entity keeps its version.
 /// To retry, open a new ObjectSpace (or reload the entity), apply the change again and save. The message and properties name the
-/// entity and ID only, never values or SQL (D-32).
+/// entity and key only, never values or SQL (D-32).
 /// </remarks>
 public sealed class SpoConcurrencyException : Exception
 {
@@ -19,7 +19,6 @@ public sealed class SpoConcurrencyException : Exception
     {
         Entity = entity;
         Key = key;
-        Id = KeyValues.GuidOf(key);
         Object = obj;
     }
 
@@ -32,9 +31,6 @@ public sealed class SpoConcurrencyException : Exception
 
     /// <summary>The name of the entity type whose row changed.</summary>
     public string Entity { get; }
-
-    /// <summary>The key of the row whose version did not match, when that key is a single <see cref="Guid"/>; otherwise <see cref="Guid.Empty"/>.</summary>
-    public Guid Id { get; }
 
     /// <summary>The key of the row whose version did not match (D-60).</summary>
     public SpoKeyValue Key { get; }

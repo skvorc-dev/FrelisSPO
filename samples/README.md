@@ -40,6 +40,13 @@ Console.WriteLine($"{preview.Count} file rows eligible for purge");
 ```
 
 For a tenant model, create the system ObjectSpace with that tenant's scope. [File maintenance guide](../site/files.md#purge-orphan-file-rows)
+## Recover from an interrupted save
+
+When adapting a sample to a data-layer factory, keep the same ObjectSpace after a standalone save returns
+`SPO1260`. After the database is reachable again, call `CommitChangesAsync(cancellationToken)` on that
+space to save its pending changes. With `SPO1014`, open a fresh ObjectSpace and look up the affected keys
+before deciding whether to save again. [Retry and recovery guide](../site/resilience.md)
+
 ## Headless smoke check
 
 Run the sample smoke from the repository root. The validator checks that its inventory includes every sample project, and this command builds and runs the sample applications and checks their output. The shared libraries build through their consumers.

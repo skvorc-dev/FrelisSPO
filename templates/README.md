@@ -18,6 +18,10 @@ In a project that references Core, the item templates create source files in the
 namespace as needed. Register entity metadata in the module's `Entities` list, and register the module with
 `SpoModelBuilder.AddModule<T>()`.
 
+Quote project or item names that contain spaces. Generated C# identifiers can differ from the filenames.
+Before registering an entity, check that its class name uses ASCII letters, digits and underscores and begins
+with a letter or underscore. If the class name needs changing, rename its references as well.
+
 The default entity uses `SPOBaseObject` and a Guid key. The `--base` choices are `base`, `lite` and `full`.
 The `--key` choices are `guid`, `string`, `int` and `long`. For a non-Guid key, `base` uses the corresponding
 `SPOObject<TKey>`. The template engine generates a random entity GUID. The **Assign a new entity ID** code fix creates

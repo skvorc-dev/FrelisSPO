@@ -26,6 +26,7 @@ public static class SpoSecurity
     }
 
     /// <summary>Creates the role administration service for a built-in or external identity model.</summary>
+    /// <param name="definition">The model definition configured with <c>UseSecurity</c>.</param>
     public static ISpoRoleService CreateRoleService(SpoModelDefinition definition)
     {
         ArgumentNullException.ThrowIfNull(definition);

@@ -114,7 +114,7 @@ application's DDL. It is omitted from migration scaffolding and generated migrat
 
 **The application is responsible for isolation inside hand-written views.** A view in tenant mode must expose the
 model's hidden tenant column, `TenantId` under the default convention. A view in company mode must expose
-`CompanyId` under that convention. FrankenSPO filters those columns on every read. A missing or incompatible scope
+`CompanyId` under that convention. Frelis SPO filters those columns on every read. A missing or incompatible scope
 column prevents activation. `[SpoViewUnrestricted]` leaves these requirements in force.
 
 Tests: `ExistingViewTests` and `ViewDiagnosticTests`.

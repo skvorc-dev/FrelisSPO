@@ -438,6 +438,61 @@ public sealed class MiddleTierPipelineTests
     }
 
     [Fact]
+    public async Task ATimeoutWhileReadingTheBodyLeavesTheNextQueryUsable()
+    {
+        const string pauseBody = "Test-Pause-Body";
+        using var waitingBody = new WaitingRequestBody();
+        await using var host = await TestServerHost.StartAsync(o => o.Timeout = TimeSpan.FromSeconds(2),
+            pipeline: app => app.Use(next => http =>
+            {
+                if (http.Request.Headers.ContainsKey(pauseBody))
+                    http.Request.Body = waitingBody;
+                return next(http);
+            }));
+
+        Guid invoiceId;
+        await using (var scope = host.App.Services.CreateAsyncScope())
+        {
+            var space = scope.ServiceProvider.GetRequiredService<ISpoObjectSpace>();
+            var invoice = space.CreateObject<MtInvoice>();
+            invoice.Number = "sample invoice";
+            await space.CommitChangesAsync();
+            invoiceId = invoice.Id;
+        }
+
+        var operationRan = Track(host, RemoteRoute.Read);
+        var query = Read(new SpoRemoteQueryRead { Query = Query() });
+        using var slowRequest = host.Request(SpoWireProtocol.ReadRoute, query);
+        slowRequest.Headers.Add(pauseBody, "1");
+
+        var (status, error, _) = await host.SendAsync(slowRequest);
+
+        Assert.Equal((504, "SPO1214"), (status, error?.Code));
+        Assert.True(waitingBody.ReadStarted);
+        Assert.False(operationRan());
+
+        using var nextRequest = host.Request(SpoWireProtocol.ReadRoute, query);
+        var (nextStatus, nextError, answer) = await host.SendAsync(nextRequest);
+        Assert.Equal(200, nextStatus);
+        Assert.Null(nextError);
+        var rows = SpoWireJson.Read(Encoding.UTF8.GetBytes(answer), SpoWireJsonContext.Default.SpoRemoteRows);
+        Assert.Equal(invoiceId, (Guid)Assert.Single(rows.Rows).Key.ToClr(SpoWireType.Of(typeof(Guid)))!);
+    }
+
+    private sealed class WaitingRequestBody : MemoryStream
+    {
+        public bool ReadStarted { get; private set; }
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            ReadStarted = true;
+            // Keep the fixture bounded even if the request forgets to pass its cancellation token.
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken).WaitAsync(TimeSpan.FromSeconds(10));
+            return 0;
+        }
+    }
+
+    [Fact]
     public async Task TheRequestObjectSpaceRunsUnderTheMappedIdentityNotTheLayersOwnContext()
     {
         await using var host = await TestServerHost.StartAsync(

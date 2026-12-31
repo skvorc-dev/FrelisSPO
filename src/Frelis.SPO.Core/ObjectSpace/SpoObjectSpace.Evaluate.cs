@@ -17,7 +17,7 @@ internal sealed partial class SpoObjectSpace
 
     [RequiresDynamicCode("Runtime evaluation constructs a closed generic query and aggregate.")]
     [RequiresUnreferencedCode("Runtime evaluation reads the mapped CLR property for the aggregate selector.")]
-    public Task<object?> EvaluateAsync(Type entityType, SpoAggregate aggregate, string? field, SpoFilter filter, CancellationToken cancellationToken) =>
+    public Task<object?> EvaluateAsync(Type entityType, SpoAggregate aggregate, string? field, SpoFilter filter, CancellationToken cancellationToken = default) =>
         EvaluateCoreAsync(true, entityType, aggregate, field, filter, cancellationToken);
 
     [RequiresDynamicCode("Runtime evaluation constructs a closed generic query and aggregate.")]

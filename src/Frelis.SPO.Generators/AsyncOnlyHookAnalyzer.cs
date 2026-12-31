@@ -13,8 +13,10 @@ namespace Frelis.SPO.Generators;
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class AsyncOnlyHookAnalyzer : DiagnosticAnalyzer
 {
+    /// <inheritdoc/>
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = [Diagnostics.AsyncOnlyHook];
 
+    /// <inheritdoc/>
     public override void Initialize(AnalysisContext context)
     {
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);

@@ -19,7 +19,7 @@ public interface ISpoWriteGate
     /// <summary>Whether <paramref name="change"/> is allowed in <paramref name="context"/>.</summary>
     /// <param name="change">The object, what the commit does to it, and its changed properties; valid only during the call.</param>
     /// <param name="context">The ObjectSpace's execution context.</param>
-    /// <returns><see cref="SpoGateResult.Allow"/>, or <see cref="SpoGateResult.Deny"/> with the gate's reason code.</returns>
+    /// <returns><see cref="SpoGateResult.Allow"/>, or <see cref="SpoGateResult.Deny(string)"/> with the gate's reason code.</returns>
     SpoGateResult Check(SpoChangeEntry change, ISpoExecutionContext context);
 
     /// <summary>

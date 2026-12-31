@@ -9,6 +9,17 @@ namespace Frelis.SPO.Tests.SQLite;
 
 public sealed class FactorySoakTests(SqliteFixture fixture, ITestOutputHelper output) : global::Frelis.SPO.Tests.Security.FactorySoakTests(fixture, output), IClassFixture<SqliteFixture>
 {
+    private readonly ConnectionTally physical = new();
+
+    protected override (ISpoProvider Provider, IDisposable? Lease) ExtendedProvider() =>
+        (new SqliteProvider(options => options.OnConnectionOpened(physical.Follow)), null);
+
+    protected override (int Open, int CheckedOut) SoakConnections(ISpoProvider provider)
+    {
+        var open = physical.Open;
+        return (open, open - OpenConnections(provider));
+    }
+
     protected override string UnownedConnectionString =>
         new SqliteConnectionStringBuilder(Db.ConnectionString) { Pooling = true }.ToString();
 

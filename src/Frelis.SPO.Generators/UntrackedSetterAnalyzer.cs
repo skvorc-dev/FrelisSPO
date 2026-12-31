@@ -20,9 +20,11 @@ public sealed class UntrackedSetterAnalyzer : DiagnosticAnalyzer
     private const string NonPersistentAttribute = "Frelis.SPO.Abstractions.Metadata.SpoNonPersistentAttribute";
     private const string FieldAttribute = "Frelis.SPO.Abstractions.Metadata.SpoFieldAttribute";
 
+    /// <inheritdoc/>
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
         [Diagnostics.SetterDoesNotTrackChange, Diagnostics.GeneratedValueProperty];
 
+    /// <inheritdoc/>
     public override void Initialize(AnalysisContext context)
     {
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);

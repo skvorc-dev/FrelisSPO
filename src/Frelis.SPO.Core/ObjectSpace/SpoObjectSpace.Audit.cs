@@ -842,6 +842,7 @@ internal sealed partial class SpoObjectSpace
                 Leave(nested);
             }
         }
+        DropStaleBorrow(RootSpace); // an audit call without owed reads does not pass Enter
         if (async)
         {
             await EnsureOpenAsync(true, ct).ConfigureAwait(false);
@@ -1002,13 +1003,30 @@ internal sealed partial class SpoObjectSpace
     {
         RefuseAllTenants();
         ArgumentNullException.ThrowIfNull(obj);
-        var info = model.FindEntity(typeof(T))
-            ?? throw new SpoObjectSpaceException(SpoObjectSpaceException.EntityNotInModel, Core.Resources.CoreMessages.ObjectSpaceEntityNotInModel(typeof(T).Name));
+        ObjectDisposedException.ThrowIf(disposed, this);
+        AuditReader.EnsureAuditEnabled(model);
+        await AuditReader.EnsurePermissionAsync(async, model, context, IsSystem, SpoAuditPermission.Read, "GetStateAt", ct).ConfigureAwait(false);
+        if (!ReferenceEquals(obj.SpoOwner, this))
+            throw new SpoObjectSpaceException(SpoObjectSpaceException.NotTracked, Core.Resources.CoreMessages.ObjectSpaceNotTracked(obj.GetType().Name));
+        var tracked = TrackedOf(obj);
+        if (tracked.IsNew && !IsWrittenInBlock(obj))
+            throw new SpoObjectSpaceException(SpoObjectSpaceException.NotTracked, Core.Resources.CoreMessages.ObjectSpaceNotTracked(obj.GetType().Name));
+
+        var info = tracked.Info;
         var keyText = AuditEntryBuilder.KeyTextOf(info, obj) ?? string.Empty;
-        var keyVal = info.KeyOf(obj);
         var conn = await OpenForAuditAsync(async, ct).ConfigureAwait(false);
-        return await AuditReconstructor.GetStateAtAsync(
-            async, model, conn, context, SystemReason, IsSystem, KeyTenant, info, obj, keyVal, keyText, atUtc, ct, this).ConfigureAwait(false);
+        return await AuditReconstructor.GetStateAtAsync<T>(
+            async, model, conn, context, SystemReason, IsSystem, KeyTenant, info, tracked.Key, keyText, atUtc, ct, this).ConfigureAwait(false);
+    }
+
+    // Read through the ordinary tenant, company and field scope without changing the tracked object or firing load hooks.
+    internal async ValueTask<IReadOnlyList<object?>?> ReadAuditSnapshotRowAsync(bool async, EntityInfo info, SpoKeyValue key, CancellationToken ct)
+    {
+        var stored = async
+            ? await rowScope.ReadRowAsync(connection, info.Table, key, ct, includeDelayed: true).ConfigureAwait(false)
+            : rowScope.ReadRow(connection, info.Table, key, includeDelayed: true);
+        await OpenRowAsync(async, info, stored, ct).ConfigureAwait(false);
+        return RowOf(info, stored);
     }
 
     internal async ValueTask AuditRevertAsync<T>(bool async, T obj, Guid transactionId, bool force, CancellationToken ct) where T : SPOLiteObject

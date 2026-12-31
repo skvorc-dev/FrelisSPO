@@ -78,6 +78,13 @@
     <value>Die Verbindungszeichenfolge, die '{0}' nennt, steht nicht in ConnectionStrings (SPO1140). Der Name wird hier nicht wiederholt.</value>
     <comment>Error codes: SPO1140</comment>
   </data>
+  <data name="DatabaseMissing" xml:space="preserve">
+    <value>Setzen Sie '{0}' auf einen registrierten Provider-Schlüssel oder wählen Sie den Provider im Code.</value>
+  </data>
+  <data name="DatabaseNotRegistered" xml:space="preserve">
+    <value>Die Einstellung '{0}' wählt keinen registrierten Provider aus (SPO1133). Registrierte Schlüssel: {1}. Referenzieren Sie das Provider-Paket oder wählen Sie den Provider im Code.</value>
+    <comment>Error codes: SPO1133</comment>
+  </data>
   <data name="ProviderTwice" xml:space="preserve">
     <value>Die Datenschicht '{0}' nennt in der Konfiguration eine Datenbank und wählt im Code zusätzlich einen Provider. Setzen Sie o.Database = null in der configure-Aktion, um den im Code gewählten Provider zu verwenden, oder entfernen Sie den im Code gewählten Provider.</value>
   </data>

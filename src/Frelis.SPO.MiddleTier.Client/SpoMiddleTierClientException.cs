@@ -68,6 +68,9 @@ public sealed class SpoMiddleTierClientException : Exception
     internal static SpoMiddleTierClientException Unreached(Exception? inner, int? status = null) =>
         new(Unreachable, status is null ? ClientMessages.Unreachable : ClientMessages.UnexpectedAnswer(status.Value), status, null, null, null, inner);
 
+    internal static SpoMiddleTierClientException ProtocolVersionMismatch(int status, string requested, string supported) =>
+        new(Core.Remote.SpoWireProtocol.RouteUnknownCode, ClientMessages.ProtocolVersionMismatch(requested, supported), status, null, null, null, null);
+
     internal static SpoMiddleTierClientException NotDone() => new(NotCommitted, ClientMessages.NotCommitted, null, null, null, null, null);
 
     /// <summary>An error of the server that has no exception type of its own: it keeps the server's code and the safe fields.</summary>

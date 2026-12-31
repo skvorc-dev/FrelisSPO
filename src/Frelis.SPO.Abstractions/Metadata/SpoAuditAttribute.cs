@@ -8,6 +8,8 @@ namespace Frelis.SPO.Abstractions.Metadata;
 public sealed class SpoAuditAttribute : Attribute
 {
     /// <summary>Sets the audit level for this entity class.</summary>
+    /// <param name="level">The audit level for this entity.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="level"/> is not a defined audit level.</exception>
     public SpoAuditAttribute(SpoAuditLevel level)
     {
         if (!Enum.IsDefined(level))

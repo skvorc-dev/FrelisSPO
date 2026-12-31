@@ -82,7 +82,7 @@ internal interface ISqlDialect : ISpoSchemaDialect
     /// <summary>Equality where NULL equals NULL (C# semantics, D-46), for example <c>a IS b</c> or <c>a IS NOT DISTINCT FROM b</c>.</summary>
     string NullSafeEquals(string left, string right);
 
-    /// <summary>The negation of <see cref="NullSafeEquals"/>: true when exactly one side is NULL.</summary>
+    /// <summary>The negation of <see cref="NullSafeEquals(string, string)"/>, including when exactly one side is NULL.</summary>
     string NullSafeNotEquals(string left, string right);
 
     /// <summary>Binary arithmetic (<c>+</c>, <c>-</c>, <c>*</c>) over two already-rendered SQL value expressions (card P1.F5e.2b).</summary>

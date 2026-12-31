@@ -23,7 +23,7 @@ public sealed class SpoAuthenticationOptions
 
     /// <summary>
     /// Maps the host's authenticated <see cref="ClaimsPrincipal"/> to an <see cref="SpoExternalIdentity"/> that
-    /// <see cref="ISpoSecurity.CreateContext"/> seals for the request's scope (external identity mode, D-149).
+    /// <see cref="ISpoSecurity.CreateContext(SpoExternalIdentity, Guid?, IEnumerable{Guid}?)"/> seals for the request's scope (external identity mode, D-149).
     /// </summary>
     /// <param name="map">Returns the external identity for the request, or <see langword="null"/> to reject the request as 403 Forbidden.</param>
     /// <returns>This options instance, for chaining.</returns>

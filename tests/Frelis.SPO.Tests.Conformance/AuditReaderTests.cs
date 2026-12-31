@@ -289,6 +289,16 @@ public abstract class AuditReaderTests(ProviderFixture fixture) : ConformanceTes
             Assert.Equal(SpoAuditKind.Update, ownOnly[0].Kind); // newest first
             Assert.Equal(SpoAuditKind.Create, ownOnly[1].Kind);
 
+            var latest = await reader.Audit.GetStateAtAsync(loaded!, clock.GetUtcNow().UtcDateTime);
+            var prior = await reader.Audit.GetStateAtAsync(loaded!, ownOnly[0].OccurredAtUtc.AddSeconds(-1));
+            Assert.Equal("Contract-1-v2", latest?.GetField(nameof(AuditReadDoc.Title))?.Value);
+            foreach (var snapshot in new[] { latest, prior })
+            {
+                var restricted = snapshot?.GetField(nameof(AuditReadDoc.Restricted));
+                Assert.Equal(SpoAuditFieldStatus.Unknown, restricted?.Status);
+                Assert.Null(restricted?.Value);
+            }
+
             // Shown form: protected is [gdpr], masked is ****4444, denied field is [denied]
             var createEntry = ownOnly[1];
             var secretVal = Assert.Single(createEntry.Values, v => v.FieldName == nameof(AuditReadDoc.Secret));

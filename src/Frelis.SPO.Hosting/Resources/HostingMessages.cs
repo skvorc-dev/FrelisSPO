@@ -21,6 +21,10 @@ internal static class HostingMessages
 
     internal static string ConnectionStringNameMissing(string key) => Format(nameof(ConnectionStringNameMissing), key);
 
+    internal static string DatabaseMissing(string key) => Format(nameof(DatabaseMissing), key);
+
+    internal static string DatabaseNotRegistered(string key, string known) => Format(nameof(DatabaseNotRegistered), key, known);
+
     internal static string ProviderTwice(string layer) => Format(nameof(ProviderTwice), layer);
 
     internal static string ResolverWithDatabase(string layer) => Format(nameof(ResolverWithDatabase), layer);

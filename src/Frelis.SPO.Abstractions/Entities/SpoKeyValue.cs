@@ -113,9 +113,13 @@ public sealed class SpoKeyValue : IEquatable<SpoKeyValue>
     }
 
     /// <summary>Tells whether both keys are null or equal.</summary>
+    /// <param name="left">The first key to compare.</param>
+    /// <param name="right">The second key to compare.</param>
     public static bool operator ==(SpoKeyValue? left, SpoKeyValue? right) => left?.Equals(right) ?? right is null;
 
     /// <summary>Tells whether the keys differ.</summary>
+    /// <param name="left">The first key to compare.</param>
+    /// <param name="right">The second key to compare.</param>
     public static bool operator !=(SpoKeyValue? left, SpoKeyValue? right) => !(left == right);
 
     /// <summary>Formats a single Guid, string, int or long key as invariant text.</summary>

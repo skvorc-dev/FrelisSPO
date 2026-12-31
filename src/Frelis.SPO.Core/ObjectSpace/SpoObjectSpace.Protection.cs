@@ -42,7 +42,7 @@ internal sealed partial class SpoObjectSpace
         }
     }
 
-    /// <summary>The key chain of this ObjectSpace's connection (<see cref="SpoModel.KeysFor"/>), or null without a tenant key provider.</summary>
+    /// <summary>The key chain of this ObjectSpace's connection (<see cref="Model.SpoModel.KeysFor"/>), or null without a tenant key provider.</summary>
     internal KeyChain? TenantKeyChain => model.KeysFor(opened);
 
     /// <summary>Whether the ObjectSpace writes in the application's own transaction, which may still take back what a commit wrote.</summary>

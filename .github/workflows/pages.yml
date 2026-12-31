@@ -5,6 +5,7 @@ on:
     paths:
       - 'site/**'
       - 'branding/**'
+      - 'site-theme/**'
       - 'docfx.json'
       - 'scripts/generate_agent_docs.py'
       - '.github/workflows/pages.yml'

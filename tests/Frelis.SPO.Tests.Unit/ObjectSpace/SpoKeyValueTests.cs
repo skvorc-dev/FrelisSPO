@@ -150,12 +150,11 @@ public sealed class SpoKeyValueTests
     public void ChangeSummaryOfAGuidKeyCarriesTheKey()
     {
         var id = Guid.CreateVersion7();
-        var summary = new SpoChangeSummary("App.Person", id, SpoChangeOperation.Added);
+        var summary = new SpoChangeSummary("App.Person", SpoKeyValue.FromGuid(id), SpoChangeOperation.Added);
         Assert.Equal(SpoKeyValue.FromGuid(id), summary.Key);
-        Assert.Equal(summary, SpoChangeSummary.Of("App.Person", id, SpoChangeOperation.Added));
 
-        var composite = SpoChangeSummary.Of("App.Line", new SpoKeyValue(1L, 2L), SpoChangeOperation.Updated);
-        Assert.Equal(Guid.Empty, composite.Id);
-        Assert.Equal(new SpoKeyValue(1L, 2L), composite.Key);
+        var composite = new SpoChangeSummary("App.Line", new SpoKeyValue(1L, 2L), SpoChangeOperation.Updated);
+        var (entity, key, operation) = composite;
+        Assert.Equal(("App.Line", new SpoKeyValue(1L, 2L), SpoChangeOperation.Updated), (entity, key, operation));
     }
 }

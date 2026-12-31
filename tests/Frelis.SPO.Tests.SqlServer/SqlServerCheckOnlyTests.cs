@@ -35,9 +35,17 @@ public sealed class SqlServerCheckOnlyTests(SqlServerFixture fixture) : IClassFi
     private static SqlServerDatabase Created(SqlServerFixture fixture)
     {
         var db = fixture.CreateDatabase();
-        using var connection = Open(db);
-        connection.EnsureSchema(Model, SpoSchemaMode.CreateOrCheck);
-        return db;
+        try
+        {
+            using var connection = Open(db);
+            connection.EnsureSchema(Model, SpoSchemaMode.CreateOrCheck);
+            return db;
+        }
+        catch
+        {
+            db.Dispose();
+            throw;
+        }
     }
 
     private static IReadOnlyList<SpoSchemaDifference> Differences(SqlServerDatabase db, SpoSchemaMode mode = SpoSchemaMode.CheckOnly)
@@ -49,7 +57,7 @@ public sealed class SqlServerCheckOnlyTests(SqlServerFixture fixture) : IClassFi
     [ConformanceFact]
     public void CreateThenCheckIsCleanInEveryMode()
     {
-        var db = Created(fixture);
+        using var db = Created(fixture);
 
         using var connection = Open(db);
         connection.EnsureSchema(Model, SpoSchemaMode.CheckOnly);
@@ -61,7 +69,7 @@ public sealed class SqlServerCheckOnlyTests(SqlServerFixture fixture) : IClassFi
     [ConformanceFact]
     public async Task TheAsyncPathCreatesAndChecksTheSame()
     {
-        var db = fixture.CreateDatabase();
+        using var db = fixture.CreateDatabase();
         await using var connection = Open(db);
 
         await connection.EnsureSchemaAsync(Model, SpoSchemaMode.CreateOrCheck, CancellationToken.None);
@@ -73,7 +81,7 @@ public sealed class SqlServerCheckOnlyTests(SqlServerFixture fixture) : IClassFi
     [ConformanceFact]
     public void CheckOnlyNeverCreatesAndReportsEveryMissingTable()
     {
-        var db = fixture.CreateDatabase();
+        using var db = fixture.CreateDatabase();
 
         var differences = Differences(db);
 
@@ -84,7 +92,7 @@ public sealed class SqlServerCheckOnlyTests(SqlServerFixture fixture) : IClassFi
     [ConformanceFact]
     public void TwoRowsWithNullInAUniqueNullableColumnAreAllowedAndTwoEqualValuesAreNot()
     {
-        var db = Created(fixture);
+        using var db = Created(fixture);
         var table = $"[{db.Schema}].[Customer]";
         string Insert(int n, string tax) => $"INSERT INTO {table} ([Id], [Name], [TaxNumber], [Balance]) VALUES ('00000000-0000-0000-0000-00000000000{n}', N'n', {tax}, 0)";
 
@@ -101,7 +109,7 @@ public sealed class SqlServerCheckOnlyTests(SqlServerFixture fixture) : IClassFi
     [ConformanceFact]
     public void CheckOnlyReportsAMissingColumnADifferentCollationAndADifferentFilterByName()
     {
-        var db = Created(fixture);
+        using var db = Created(fixture);
         var customer = $"[{db.Schema}].[Customer]";
         db.Execute($"ALTER TABLE {customer} DROP COLUMN [Balance]");
         db.Execute($"ALTER TABLE {customer} ALTER COLUMN [Name] nvarchar(max) COLLATE Latin1_General_100_CI_AS NOT NULL");
@@ -122,7 +130,7 @@ public sealed class SqlServerCheckOnlyTests(SqlServerFixture fixture) : IClassFi
     [ConformanceFact]
     public void AnExtraColumnAndAChangedKeyAreReported()
     {
-        var db = Created(fixture);
+        using var db = Created(fixture);
         var order = $"[{db.Schema}].[Order]";
         db.Execute($"ALTER TABLE {order} ADD [Legacy] int NOT NULL CONSTRAINT [df_legacy] DEFAULT 0, [Loose] int NULL");
         db.Execute($"ALTER TABLE {order} DROP CONSTRAINT [df_legacy]");
@@ -138,8 +146,8 @@ public sealed class SqlServerCheckOnlyTests(SqlServerFixture fixture) : IClassFi
     [ConformanceFact]
     public void TablesOfAnotherSchemaAreNotSeen()
     {
-        var db = Created(fixture);
-        var other = fixture.CreateDatabase();
+        using var db = Created(fixture);
+        using var other = fixture.CreateDatabase();
 
         // The same database, another schema: it is empty for its provider, so CreateOrCheck creates the tables there too.
         using var connection = Open(other);
@@ -152,7 +160,7 @@ public sealed class SqlServerCheckOnlyTests(SqlServerFixture fixture) : IClassFi
     [ConformanceFact]
     public void AFailedCreationLeavesNoTableBehind()
     {
-        var db = fixture.CreateDatabase();
+        using var db = fixture.CreateDatabase();
         var broken = new SchemaModel([SqlServerSchemaCheckTests.Customer,
             new SchemaTable("Orphan", [new SchemaColumn("Id", SpoStorageType.Int32, false), new SchemaColumn("NoneId", SpoStorageType.Int32, false)], ["Id"])
             {
@@ -234,7 +242,7 @@ public sealed class SqlServerCheckOnlyTests(SqlServerFixture fixture) : IClassFi
     [ConformanceFact]
     public async Task ManyInitializersOpeningAtOnceCreateAndCheckCleanly()
     {
-        var db = fixture.CreateDatabase();
+        using var db = fixture.CreateDatabase();
         using var gate = new ManualResetEventSlim(false);
         var tasks = Enumerable.Range(0, 12).Select(i => Task.Run(async () =>
         {

@@ -171,7 +171,6 @@ public abstract class KeyValueTests(ProviderFixture fixture) : ConformanceTests(
         loser.Name = "loser";
 
         var ex = Assert.Throws<SpoConcurrencyException>(first.CommitChanges);
-        Assert.Equal(id, ex.Id);
         Assert.Equal(SpoKeyValue.FromGuid(id), ex.Key);
     }
 

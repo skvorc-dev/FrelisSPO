@@ -19,7 +19,7 @@ internal sealed partial class SpoObjectSpace
     public object? GetObjectByKey(Type entityType, SpoKeyValue key) => Access(entityType).Get(this, key);
 
     [RequiresDynamicCode("Runtime entity access constructs a closed generic entity accessor.")]
-    public Task<object?> GetObjectByKeyAsync(Type entityType, SpoKeyValue key, CancellationToken cancellationToken)
+    public Task<object?> GetObjectByKeyAsync(Type entityType, SpoKeyValue key, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         return Access(entityType).GetAsync(this, key, cancellationToken);
@@ -29,7 +29,7 @@ internal sealed partial class SpoObjectSpace
     public object? FindObject(Type entityType, SpoFilter filter) => Access(entityType, queryable: true).Find(this, filter);
 
     [RequiresDynamicCode("Runtime entity access constructs a closed generic entity accessor.")]
-    public Task<object?> FindObjectAsync(Type entityType, SpoFilter filter, CancellationToken cancellationToken)
+    public Task<object?> FindObjectAsync(Type entityType, SpoFilter filter, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         return Access(entityType, queryable: true).FindAsync(this, filter, cancellationToken);

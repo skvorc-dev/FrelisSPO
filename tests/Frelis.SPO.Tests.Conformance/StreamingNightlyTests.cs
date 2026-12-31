@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.Query;
 using Xunit;
@@ -6,9 +7,8 @@ using Xunit;
 namespace Frelis.SPO.Tests.Conformance;
 
 /// <summary>
-/// The 200 000-row variant of the streaming memory test (card P1.F18.6c, D-96). It runs only in the nightly build (<c>FRANKENSPO_NIGHTLY=1</c>), never in the merge
-/// gate. The bound is about the rows themselves, so parallel tests cannot disturb it: every row the loop has left more than 2 000 rows ago must be collectable at
-/// each checkpoint (a materialized list would keep all 200 000 alive), and the same window allocates the same bytes of this thread early and late.
+/// Provider tests for large saves and streaming reads. They run only with <c>FRANKENSPO_NIGHTLY=1</c>. The 200 000-row streaming memory
+/// test (card P1.F18.6c, D-96) measures row lifetime and compares per-thread allocation during equal windows early and late in the stream.
 /// </summary>
 public abstract class StreamingNightlyTests(ProviderFixture fixture) : ConformanceTests(fixture)
 {
@@ -23,13 +23,74 @@ public abstract class StreamingNightlyTests(ProviderFixture fixture) : Conforman
         using var space = Open(model);
         for (var i = 1; i <= Rows; i++)
         {
-            var row = space.CreateObject<StmRow>(i);
-            (row.Name, row.Value) = ($"r{i:D6}", i);
+            StageRow(space, i);
             if (i % 5_000 == 0)
                 space.CommitChanges();
         }
 
         space.CommitChanges();
+    }
+
+    private static void StageRow(ISpoObjectSpace space, int ordinal)
+    {
+        var row = space.CreateObject<StmRow>(ordinal);
+        (row.Name, row.Value) = ($"r{ordinal:D6}", ordinal);
+    }
+
+    [ConformanceNightlyFact]
+    public async Task OneSavePersistsTenThousandObjects()
+    {
+        const int rows = 10_000;
+        using var model = Model();
+        await using (var write = Open(model))
+        {
+            for (var ordinal = 1; ordinal <= rows; ordinal++)
+                StageRow(write, ordinal);
+
+            var result = await write.CommitChangesAsync();
+            Assert.Equal(rows, result.Inserted.Count);
+        }
+
+        await AssertOrderedStreamAsync(model, rows);
+    }
+
+    [ConformanceNightlyFact]
+    public async Task OrderedAsyncStreamDeliversOneHundredThousandRows()
+    {
+        const int rows = 100_000;
+        const int batchSize = 5_000;
+        using var model = Model();
+        for (var first = 1; first <= rows; first += batchSize)
+        {
+            await using var write = Open(model);
+            for (var ordinal = first; ordinal < first + batchSize; ordinal++)
+                StageRow(write, ordinal);
+
+            var result = await write.CommitChangesAsync();
+            Assert.Equal(batchSize, result.Inserted.Count);
+        }
+
+        await AssertOrderedStreamAsync(model, rows);
+    }
+
+    private async Task AssertOrderedStreamAsync(SpoModel model, int expectedRows)
+    {
+        await using var read = Open(model);
+        var query = read.Query<StmRow>().ReadOnly().OrderBy(row => row.Value);
+        var delivered = 0;
+        long checksum = 0;
+        await foreach (var row in query.AsAsyncEnumerable())
+        {
+            delivered++;
+            Assert.Equal(delivered, row.Id);
+            Assert.Equal(delivered, row.Value);
+            Assert.Equal($"r{delivered:D6}", row.Name);
+            checksum += row.Value;
+        }
+
+        Assert.Equal(expectedRows, delivered);
+        Assert.Equal((long)expectedRows * (expectedRows + 1) / 2, checksum);
+        Assert.Equal(expectedRows, read.Query<StmRow>().Count());
     }
 
     [ConformanceNightlyFact]

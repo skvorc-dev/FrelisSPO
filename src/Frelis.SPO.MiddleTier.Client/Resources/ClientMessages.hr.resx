@@ -84,6 +84,9 @@
     <value>Poslužitelj je odbio zahtjev s {0} (HTTP {1}).</value>
     <comment>Error codes: SPO1206, SPO1207, SPO1208, SPO1209, SPO1210, SPO1211, SPO1212, SPO1213, SPO1214, SPO1215, SPO1219, SPO1220, SPO1221, SPO1222, SPO1223, SPO1225, SPO1239, SPO1352</comment>
   </data>
+  <data name="ProtocolVersionMismatch" xml:space="preserve">
+    <value>Klijent je zatražio protokol srednjeg sloja {0}. Poslužitelj podržava {1}.</value>
+  </data>
   <data name="BaseAddressInvalid" xml:space="preserve">
     <value>Osnovna adresa mora biti apsolutna http ili https adresa rute srednjeg sloja (SPO1240).</value>
   </data>

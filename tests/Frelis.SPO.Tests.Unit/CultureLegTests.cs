@@ -13,6 +13,15 @@ public sealed class CultureLegTests
     [Fact]
     public void ReportsTheCultureAndTimeZoneOfTheTestProcess()
     {
+        var expectedCulture = Environment.GetEnvironmentVariable("LC_ALL") switch
+        {
+            "hr_HR.UTF-8" => "hr-HR",
+            "tr_TR.UTF-8" => "tr-TR",
+            _ => null,
+        };
+        if (expectedCulture is not null)
+            Assert.Equal(expectedCulture, CultureInfo.CurrentCulture.Name);
+
         var zone = TimeZoneInfo.Local;
         var line = string.Create(CultureInfo.InvariantCulture,
             $"culture={CultureInfo.CurrentCulture.Name} decimal={1.5m.ToString(CultureInfo.CurrentCulture)} zone={zone.Id} offsets={zone.GetUtcOffset(new DateTime(2026, 1, 15)).TotalMinutes}/{zone.GetUtcOffset(new DateTime(2026, 7, 15)).TotalMinutes}");

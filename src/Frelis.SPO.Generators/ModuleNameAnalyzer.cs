@@ -16,9 +16,11 @@ public sealed class ModuleNameAnalyzer : DiagnosticAnalyzer
     private const string ModuleInterface = "ISpoModule";
     private const string ModuleSuffix = "Module";
 
+    /// <inheritdoc/>
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
         [Diagnostics.ModuleNameMustEndInModule];
 
+    /// <inheritdoc/>
     public override void Initialize(AnalysisContext context)
     {
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);

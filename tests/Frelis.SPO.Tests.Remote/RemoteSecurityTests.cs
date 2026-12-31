@@ -398,6 +398,32 @@ public abstract partial class RemoteSecurityTests(ProviderFixture fixture) : Con
     }
 
     [ConformanceFact]
+    public async Task ARemoteCommitWithWithdrawnWriteAccessLeavesTheRowUnchanged()
+    {
+        await using var host = await StartHostAsync(external: true);
+        host.Tokens["dyn"] = new SpoRemoteIdentity
+        {
+            UserId = "u-dyn", TenantId = TenantA, Roles = ["Rs.Dynamic"], AllowedCompanyIds = [CompanyA],
+        };
+        await using var writer = await host.OpenClientAsync("dyn");
+        var doc = await Frelis.SPO.Core.Query.SpoQueryableExtensions.SingleAsync(writer.Query<RsDoc>());
+        var expected = (doc.Id, doc.Amount, doc.Version);
+        doc.Amount++;
+
+        using (var admin = host.ServerFactory.CreateSystemObjectSpace("update assigned role", SpoTenantScope.ForTenant(TenantA)))
+        {
+            admin.Query<SpoAccessRule>().Single(r => r.Role.Name == "Rs.Dynamic").Operations = (int)SpoOperations.Read;
+            await admin.CommitChangesAsync();
+        }
+
+        var denied = await Assert.ThrowsAsync<SpoAccessDeniedException>(() => writer.CommitChangesAsync());
+        Assert.Equal("SPO1168", denied.Code);
+        await using var reader = await host.OpenClientAsync("dyn");
+        var stored = await Frelis.SPO.Core.Query.SpoQueryableExtensions.SingleAsync(reader.Query<RsDoc>());
+        Assert.Equal(expected, (stored.Id, stored.Amount, stored.Version));
+    }
+
+    [ConformanceFact]
     public async Task AdministratorLockedUserCanRecoverOnlyAnExistingOwnCommitOutcome()
     {
         await using var host = await StartHostAsync(external: false);

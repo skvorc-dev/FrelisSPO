@@ -7,6 +7,7 @@ import xml.etree.ElementTree as ET
 
 CODE = re.compile(r"SPO[0-9]{4}(?![0-9])")
 SOURCE_CODE = re.compile(r'"(SPO[0-9]{4})"')
+COMPILER_DESCRIPTOR = re.compile(r'\bDiagnosticDescriptor\s+\w+\s*=\s*(?:Error|Warning)\(\s*"(SPO[0-9]{4})"')
 CATALOG_ROW = re.compile(r"^\|\s*`(SPO[0-9]{4})`\s*\|")
 CELL_SEPARATOR = re.compile(r"(?<!\\)\|")
 REGISTRATION = re.compile(r"^\s*Error codes:\s*(SPO[0-9]{4}(?:\s*,\s*SPO[0-9]{4})*)\s*$", re.MULTILINE)
@@ -15,10 +16,16 @@ ACTIVE_SECTIONS = {"## Analyzer codes": 4, "## Runtime codes": 5}
 CATALOG_SECTIONS = {*ACTIVE_SECTIONS, "## Retired generator codes"}
 
 
-def declared_codes(source):
-    return {match for file in source.rglob("*.cs")
-            if not {"obj", "bin"}.intersection(file.relative_to(source).parts)
-            for match in SOURCE_CODE.findall(file.read_text(encoding="utf-8-sig"))}
+def source_codes(source):
+    declarations = set()
+    compiler_descriptors = set()
+    for file in source.rglob("*.cs"):
+        if {"obj", "bin"}.intersection(file.relative_to(source).parts):
+            continue
+        text = file.read_text(encoding="utf-8-sig")
+        declarations.update(SOURCE_CODE.findall(text))
+        compiler_descriptors.update(COMPILER_DESCRIPTOR.findall(text))
+    return declarations, compiler_descriptors
 
 
 def catalog_rows(catalog):
@@ -57,7 +64,7 @@ def resource_registrations(file):
     return registered
 
 
-def validate_localizations(source, declarations):
+def validate_localizations(source, declarations, compiler_descriptors):
     problems = []
     runtime = set()
     analyzer = set()
@@ -85,21 +92,21 @@ def validate_localizations(source, declarations):
             for key in sorted(registrations.keys() - neutral.keys()):
                 problems.append(f"{localized.name}:{key}: error-code registration is absent from {base.name}")
     for code in sorted(declarations):
-        if code < "SPO1000":
+        if code < "SPO1000" or code in compiler_descriptors:
             for suffix in ("Title", "Message"):
                 if (code, f"{code}_{suffix}") not in analyzer:
                     problems.append(f"DiagnosticMessages.resx: missing {code}_{suffix}")
-        elif code not in runtime:
+        if code >= "SPO1000" and code not in runtime:
             problems.append(f"{code}: missing runtime error-code resource registration")
     return problems
 
 
 def validate_error_catalog(root: Path):
     source = root / "src"
-    declarations = declared_codes(source)
+    declarations, compiler_descriptors = source_codes(source)
     active, retired, problems = catalog_rows(root / "docs/error-codes.md")
     problems.extend(f"{code}: missing active error catalog row" for code in sorted(declarations - active))
     problems.extend(f"{code}: active catalog row has no source code" for code in sorted(active - declarations))
     problems.extend(f"{code}: retired code is still declared in source" for code in sorted(declarations & retired))
-    problems.extend(validate_localizations(source, declarations))
+    problems.extend(validate_localizations(source, declarations, compiler_descriptors))
     return problems

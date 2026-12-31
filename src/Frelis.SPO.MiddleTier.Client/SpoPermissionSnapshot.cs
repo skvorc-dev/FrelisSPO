@@ -68,6 +68,7 @@ public sealed class SpoPermissionSnapshot
     public IReadOnlyCollection<string> NamedOperations { get; }
 
     /// <summary>The permissions for exposed class <typeparamref name="T"/>, or null when <typeparamref name="T"/> is not exposed by the server.</summary>
+    /// <typeparam name="T">The persistent entity class whose permissions are requested.</typeparam>
     public SpoEntityPermissions? For<T>()
         where T : SPOLiteObject
     {
@@ -76,9 +77,11 @@ public sealed class SpoPermissionSnapshot
     }
 
     /// <summary>The permissions for the exposed class with model ID <paramref name="entityId"/>, or null when not exposed.</summary>
+    /// <param name="entityId">The model identifier of the exposed entity.</param>
     public SpoEntityPermissions? For(Guid entityId) => byId.GetValueOrDefault(entityId);
 
     /// <summary>Whether the caller holds the named operation <paramref name="name"/> in the current company.</summary>
+    /// <param name="name">The exact named operation to look up.</param>
     public bool HasOperation(string name) => IsValidOperationName(name) && (administrative || operations.Contains(name));
 
     private static SpoPermissionGrant MapGrant(SpoRemoteGrant grant) => grant switch

@@ -99,6 +99,16 @@ When read audit is enabled, `IncludeReads` adds a `reads` array containing recor
 - **Erased is final:** any later commit (including from a system ObjectSpace) that writes a personal, non-retained field of a row in an erased person's set fails before any statement with `SpoSubjectErasedException` (`SPO1481`). Retained and unrelated fields stay writable, and a returning person is created as a new row with a new key. Calling erase twice is idempotent (`AlreadyErased == true`).
 - **Memory and backups:** ObjectSpaces that loaded plain values before erasure keep them in memory until released. Restoring an older database backup restores its key rows; manage backup retention separately.
 
+### Verify a restored backup before reopening
+
+Restore the backup to an isolated target with application access and background jobs disabled. Recover external file stores to the corresponding point and use the key material authorized for that backup. In isolation, verify that representative protected content can be read with the recovered keys.
+
+1. If the application seals its audit trail, verify the restored [audit chain](audit.md#threat-model-and-tamper-evidence). At the audit level `Basic`, or with `NoSeals()`, there is no chain to verify: note that in the external operations log and go on to step 2. Compare the database and chain identity, latest seal number, covered sequence and hash with records kept outside the restored database. A valid older chain can omit valid later entries. Preserve any surviving evidence of the missing interval and record the recovery in the external operations log.
+2. Reconcile erasure and restriction requests after the backup from your independent request record. Use an authorized system ObjectSpace to reapply erasures for the original subject keys and restore the effective restrictions. Verify erasure for the affected non-retained fields and content, confirm the expected restriction state, and check that the audit trail records the replay operations when enabled. Keep the restored data isolated if you cannot account for requests in the lost interval.
+3. Reconcile each [number series](sequential-numbers.md) with an independent record of issued numbers. `CheckNumbers` compares counters with restored rows. If a counter would reuse a number issued after the backup, use `SetNextNumber` to advance it above the highest reconciled number for that series. Include the applicable tenant, company, property and series values in the reconciliation.
+
+Review the reconciliation before reopening application access or restarting background jobs.
+
 ## Restrict and lift
 
 `sys.PersonalData.RestrictSubjectAsync<T>(key, reason)` and `LiftRestrictionAsync<T>(key, reason)` (and their synchronous twins) manage processing restrictions in `spo_subject_state`, each audited (`PrivacyRestrict`, `PrivacyLift`). Restricting an erased subject is refused with `SPO1481`.

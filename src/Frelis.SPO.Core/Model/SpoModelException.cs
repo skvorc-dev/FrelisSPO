@@ -109,7 +109,7 @@ public sealed class SpoModelException : Exception
     /// <summary>A provider factory was given a setting it does not know, or a value it cannot read; the message names the key, never the value. The same code in every language.</summary>
     public const string ProviderSettingInvalid = "SPO1135";
 
-    /// <summary><see cref="Migrations.SpoMigrationScaffoldResult.WriteFiles"/> on a migration scaffold with a change it cannot express, or invalid mappings for entity scaffolding. No file is written. The same code in every language.</summary>
+    /// <summary><see cref="Migrations.SpoMigrationScaffoldResult.WriteFiles(string)"/> on a migration scaffold with a change it cannot express, or invalid mappings for entity scaffolding. No file is written. The same code in every language.</summary>
     public const string ScaffoldRefused = "SPO1142";
 
     /// <summary>The previous snapshot given to the migration scaffolder cannot be read, is inconsistent, or holds a name that is not a valid identifier (card P1.F9.4b). The same code in every language.</summary>

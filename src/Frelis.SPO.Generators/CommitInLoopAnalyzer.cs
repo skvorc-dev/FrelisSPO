@@ -20,8 +20,10 @@ namespace Frelis.SPO.Generators;
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class CommitInLoopAnalyzer : DiagnosticAnalyzer
 {
+    /// <inheritdoc/>
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = [Diagnostics.CommitInLoop];
 
+    /// <inheritdoc/>
     public override void Initialize(AnalysisContext context)
     {
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);

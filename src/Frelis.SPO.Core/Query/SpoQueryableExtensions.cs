@@ -25,7 +25,7 @@ public static class SpoQueryableExtensions
     /// <typeparam name="TProperty">The type of the navigation.</typeparam>
     /// <param name="source">A query from <c>ISpoObjectSpace.Query</c>.</param>
     /// <param name="navigation">The navigation property, for example <c>o =&gt; o.Customer</c>: a reference or an inverse reference.</param>
-    /// <returns>The query, which <see cref="ThenInclude{T, TPrevious, TNext}"/> can extend.</returns>
+    /// <returns>The query, which <see cref="ThenInclude{T, TPrevious, TNext}(ISpoIncludableQueryable{T, TPrevious}, Expression{Func{TPrevious, TNext}})"/> can extend.</returns>
     /// <remarks>
     /// A reference, an inverse reference or a collection. Children are found by the child's foreign-key fields and hidden when soft-deleted
     /// unless the query uses <see cref="IncludeDeleted{T}"/>; a loaded collection is a read-only snapshot.
@@ -100,7 +100,9 @@ public static class SpoQueryableExtensions
     }
 
     /// <summary>Asynchronously updates the selected rows in one set-based operation.</summary>
-    /// <inheritdoc cref="ExecuteUpdate{T}(IQueryable{T}, Func{SpoSetBuilder{T}, SpoSetBuilder{T}})" path="/typeparam|/param|/returns|/remarks|/exception"/>
+    /// <inheritdoc cref="ExecuteUpdate{T}(IQueryable{T}, Func{SpoSetBuilder{T}, SpoSetBuilder{T}})" path="/typeparam|/returns|/remarks|/exception"/>
+    /// <param name="source">The ObjectSpace query that selects the rows to update.</param>
+    /// <param name="set">Builds the column assignments for the selected rows.</param>
     /// <param name="cancellationToken">Cancels the update before its transaction commits.</param>
     public static Task<int> ExecuteUpdateAsync<T>(this IQueryable<T> source, Func<SpoSetBuilder<T>, SpoSetBuilder<T>> set, CancellationToken cancellationToken = default) where T : class
     {
@@ -154,7 +156,7 @@ public static class SpoQueryableExtensions
         return space.ExecuteBulkAsync<T>(true, EntityOf(source), source.Expression, null, purge, cancellationToken);
     }
 
-    /// <summary>The async twin of <see cref="ExecuteDelete{T}"/>.</summary>
+    /// <summary>The async twin of <see cref="ExecuteDelete{T}(IQueryable{T})"/>.</summary>
     /// <typeparam name="T">The entity type.</typeparam>
     /// <param name="source">A query from <c>ISpoObjectSpace.Query</c>.</param>
     /// <param name="cancellationToken">Cancels the call before the statement starts.</param>
@@ -351,7 +353,11 @@ public static class SpoQueryableExtensions
         Paging.RunAsync(false, source, page, size, count, default).GetAwaiter().GetResult();
 
     /// <summary>Asynchronously reads a page by its one-based page number.</summary>
-    /// <inheritdoc cref="ToPage{T}(IQueryable{T}, int, int, bool)" path="/typeparam|/param|/returns|/remarks|/exception"/>
+    /// <inheritdoc cref="ToPage{T}(IQueryable{T}, int, int, bool)" path="/typeparam|/returns|/remarks|/exception"/>
+    /// <param name="source">An ordered ObjectSpace query without <c>Skip</c> or <c>Take</c>.</param>
+    /// <param name="page">The page number, starting at 1.</param>
+    /// <param name="size">The rows per page, up to the model’s maximum.</param>
+    /// <param name="count">Whether to query the total number of matching rows.</param>
     /// <param name="cancellationToken">Cancels the paging queries.</param>
     public static Task<SpoPage<T>> ToPageAsync<T>(this IQueryable<T> source, int page, int size, bool count = true, CancellationToken cancellationToken = default)
         where T : class =>
@@ -614,13 +620,13 @@ public static class SpoQueryableExtensions
         return ChunkedStreaming.Async(source, chunkSize, cancellationToken);
     }
 
-    /// <summary>The async twin of <see cref="AsEnumerable{T}"/>: <c>await foreach</c> over the rows as they arrive (card P1.F18.6a).</summary>
+    /// <summary>The async twin of <see cref="AsEnumerable{T}(IQueryable{T})"/>: <c>await foreach</c> over the rows as they arrive (card P1.F18.6a).</summary>
     /// <typeparam name="T">The element type.</typeparam>
     /// <param name="source">A query from <c>ISpoObjectSpace.Query</c>.</param>
     /// <param name="cancellationToken">Cancels between rows; the reader is closed.</param>
     /// <returns>A sequence that runs the statement when it is first read.</returns>
-    /// <exception cref="SpoQueryNotSupportedException">SPO1013: as for <see cref="AsEnumerable{T}"/>, or the query is not an ObjectSpace query.</exception>
-    /// <remarks>The same busy rules as <see cref="AsEnumerable{T}"/>. Experimental (D-64).</remarks>
+    /// <exception cref="SpoQueryNotSupportedException">SPO1013: as for <see cref="AsEnumerable{T}(IQueryable{T})"/>, or the query is not an ObjectSpace query.</exception>
+    /// <remarks>The same busy rules as <see cref="AsEnumerable{T}(IQueryable{T})"/>. Experimental (D-64).</remarks>
     public static IAsyncEnumerable<T> AsAsyncEnumerable<T>(this IQueryable<T> source, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(source);
@@ -751,6 +757,10 @@ public static class SpoQueryableExtensions
     public static Task<bool> AnyAsync<T>(this IQueryable<T> source, Expression<Func<T, bool>> predicate, CancellationToken cancellationToken = default) => Run<T, bool>(source, nameof(Queryable.Any), Terminals<T>.AnyWhere, predicate, cancellationToken);
 
     /// <summary>Returns true if every row matches the predicate, including when there are no rows.</summary>
+    /// <typeparam name="T">The type of the query result.</typeparam>
+    /// <param name="source">The ObjectSpace query to execute.</param>
+    /// <param name="predicate">The condition every row must satisfy.</param>
+    /// <param name="cancellationToken">Cancels execution of the query.</param>
     public static Task<bool> AllAsync<T>(this IQueryable<T> source, Expression<Func<T, bool>> predicate, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(predicate);
@@ -758,14 +768,25 @@ public static class SpoQueryableExtensions
     }
 
     /// <summary>Returns true if the query contains the value or entity key.</summary>
+    /// <typeparam name="T">The type of the query result.</typeparam>
+    /// <param name="source">The ObjectSpace query to execute.</param>
+    /// <param name="value">The value or entity key to find.</param>
+    /// <param name="cancellationToken">Cancels execution of the query.</param>
     public static Task<bool> ContainsAsync<T>(this IQueryable<T> source, T value, CancellationToken cancellationToken = default) =>
         RunArgument<T, bool>(source, Terminals<T>.Contains, Expression.Constant(value, typeof(T)), cancellationToken);
 
     /// <summary>Returns the last row of an explicitly ordered query.</summary>
+    /// <typeparam name="T">The type of the query result.</typeparam>
+    /// <param name="source">The ObjectSpace query to execute.</param>
+    /// <param name="cancellationToken">Cancels execution of the query.</param>
     public static Task<T> LastAsync<T>(this IQueryable<T> source, CancellationToken cancellationToken = default) =>
         Run<T, T>(source, nameof(Queryable.Last), Terminals<T>.Last, null, cancellationToken);
 
     /// <summary>Returns the last matching row of an explicitly ordered query.</summary>
+    /// <typeparam name="T">The type of the query result.</typeparam>
+    /// <param name="source">The ObjectSpace query to execute.</param>
+    /// <param name="predicate">The filter applied before selecting the last row.</param>
+    /// <param name="cancellationToken">Cancels execution of the query.</param>
     public static Task<T> LastAsync<T>(this IQueryable<T> source, Expression<Func<T, bool>> predicate, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(predicate);
@@ -773,10 +794,17 @@ public static class SpoQueryableExtensions
     }
 
     /// <summary>Returns the last row of an explicitly ordered query, or the default value.</summary>
+    /// <typeparam name="T">The type of the query result.</typeparam>
+    /// <param name="source">The ObjectSpace query to execute.</param>
+    /// <param name="cancellationToken">Cancels execution of the query.</param>
     public static Task<T?> LastOrDefaultAsync<T>(this IQueryable<T> source, CancellationToken cancellationToken = default) =>
         Run<T, T?>(source, nameof(Queryable.LastOrDefault), Terminals<T>.LastOrDefault, null, cancellationToken);
 
     /// <summary>Returns the last matching row of an explicitly ordered query, or the default value.</summary>
+    /// <typeparam name="T">The type of the query result.</typeparam>
+    /// <param name="source">The ObjectSpace query to execute.</param>
+    /// <param name="predicate">The filter applied before selecting the last row.</param>
+    /// <param name="cancellationToken">Cancels execution of the query.</param>
     public static Task<T?> LastOrDefaultAsync<T>(this IQueryable<T> source, Expression<Func<T, bool>> predicate, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(predicate);
@@ -784,23 +812,48 @@ public static class SpoQueryableExtensions
     }
 
     /// <summary>Returns the row at a zero-based offset in an explicitly ordered query.</summary>
+    /// <typeparam name="T">The type of the query result.</typeparam>
+    /// <param name="source">The ObjectSpace query to execute.</param>
+    /// <param name="index">The zero-based position in the ordered result.</param>
+    /// <param name="cancellationToken">Cancels execution of the query.</param>
     public static Task<T> ElementAtAsync<T>(this IQueryable<T> source, int index, CancellationToken cancellationToken = default) =>
         RunArgument<T, T>(source, Terminals<T>.ElementAt, Expression.Constant(index), cancellationToken);
 
     /// <summary>Returns the row at a zero-based offset in an explicitly ordered query, or the default value.</summary>
+    /// <typeparam name="T">The type of the query result.</typeparam>
+    /// <param name="source">The ObjectSpace query to execute.</param>
+    /// <param name="index">The zero-based position in the ordered result.</param>
+    /// <param name="cancellationToken">Cancels execution of the query.</param>
     public static Task<T?> ElementAtOrDefaultAsync<T>(this IQueryable<T> source, int index, CancellationToken cancellationToken = default) =>
         RunArgument<T, T?>(source, Terminals<T>.ElementAtOrDefault, Expression.Constant(index), cancellationToken);
 
     /// <summary>Asynchronously executes the query and returns its rows as an array.</summary>
+    /// <typeparam name="T">The type of the query result.</typeparam>
+    /// <param name="source">The ObjectSpace query to execute.</param>
+    /// <param name="cancellationToken">Cancels execution of the query.</param>
     public static async Task<T[]> ToArrayAsync<T>(this IQueryable<T> source, CancellationToken cancellationToken = default) =>
         (await source.ToListAsync(cancellationToken).ConfigureAwait(false)).ToArray();
 
     /// <summary>Asynchronously executes the query and indexes the results by the selected key.</summary>
+    /// <typeparam name="T">The type of the query result.</typeparam>
+    /// <typeparam name="TKey">The dictionary key type.</typeparam>
+    /// <param name="source">The ObjectSpace query to execute.</param>
+    /// <param name="keySelector">Selects a dictionary key from each result.</param>
+    /// <param name="comparer">Compares dictionary keys, or null for the default equality comparer.</param>
+    /// <param name="cancellationToken">Cancels execution of the query.</param>
     public static Task<Dictionary<TKey, T>> ToDictionaryAsync<T, TKey>(this IQueryable<T> source, Func<T, TKey> keySelector,
         IEqualityComparer<TKey>? comparer = null, CancellationToken cancellationToken = default) where TKey : notnull =>
         ToDictionaryAsync(source, keySelector, static value => value, comparer, cancellationToken);
 
     /// <summary>Asynchronously executes the query and builds a dictionary from the selected keys and values.</summary>
+    /// <typeparam name="T">The type of the query result.</typeparam>
+    /// <typeparam name="TKey">The dictionary key type.</typeparam>
+    /// <typeparam name="TValue">The dictionary value type.</typeparam>
+    /// <param name="source">The ObjectSpace query to execute.</param>
+    /// <param name="keySelector">Selects a dictionary key from each result.</param>
+    /// <param name="elementSelector">Selects the dictionary value for each result.</param>
+    /// <param name="comparer">Compares dictionary keys, or null for the default equality comparer.</param>
+    /// <param name="cancellationToken">Cancels execution of the query.</param>
     public static async Task<Dictionary<TKey, TValue>> ToDictionaryAsync<T, TKey, TValue>(this IQueryable<T> source, Func<T, TKey> keySelector,
         Func<T, TValue> elementSelector, IEqualityComparer<TKey>? comparer = null, CancellationToken cancellationToken = default) where TKey : notnull
     {
@@ -957,6 +1010,7 @@ public static class SpoQueryableExtensions
 
     /// <summary>Finds the smallest value of a column in the database, as <c>Queryable.Min</c> (S-05b1).</summary>
     /// <typeparam name="T">The entity type.</typeparam>
+    /// <typeparam name="TResult">The selected column’s value type.</typeparam>
     /// <param name="source">A query from <c>ISpoObjectSpace.Query</c>.</param>
     /// <param name="selector">The column, as <c>x => x.Column</c>.</param>
     /// <param name="cancellationToken">Cancels the call before it starts.</param>
@@ -966,6 +1020,7 @@ public static class SpoQueryableExtensions
 
     /// <summary>Finds the largest value of a column in the database, as <c>Queryable.Max</c> (S-05b1).</summary>
     /// <typeparam name="T">The entity type.</typeparam>
+    /// <typeparam name="TResult">The selected column’s value type.</typeparam>
     /// <param name="source">A query from <c>ISpoObjectSpace.Query</c>.</param>
     /// <param name="selector">The column, as <c>x => x.Column</c>.</param>
     /// <param name="cancellationToken">Cancels the call before it starts.</param>

@@ -136,7 +136,7 @@ public sealed class SpoMigrationBuilder
     /// <param name="referencedSchema">The schema of the referred table, or null for the provider's default schema.</param>
     /// <returns>This builder, for chaining.</returns>
     /// <remarks>
-    /// Add the index of the column with <see cref="CreateIndex"/> (a created schema has one on every reference column), or a unique
+    /// Add the index of the column with <see cref="CreateIndex(string, string, IEnumerable{string}, string?)"/> (a created schema has one on every reference column), or a unique
     /// index for a one-to-one reference. SQLite can add a foreign key only with a column that is nullable and has no default; it
     /// refuses any other (SPO1051): add the column as nullable there. Experimental (D-64).
     /// </remarks>
@@ -168,7 +168,7 @@ public sealed class SpoMigrationBuilder
     /// <param name="schema">The schema of the table, or null for the provider's default schema (D-135). An identifier, without a dot.</param>
     /// <returns>This builder, for chaining.</returns>
     /// <remarks>
-    /// Add the index of the key with <see cref="CreateIndex"/>, as for the other overload. SQLite cannot add a foreign key of more than
+    /// Add the index of the key with <see cref="CreateIndex(string, string, IEnumerable{string}, string?)"/>, as for the other overload. SQLite cannot add a foreign key of more than
     /// one column to an existing table and refuses it (SPO1051). Experimental (D-64).
     /// </remarks>
     public SpoMigrationBuilder AddColumn(string table, SpoMigrationColumn column, SpoMigrationForeignKey foreignKey, string? schema = null)
@@ -355,12 +355,6 @@ public sealed class SpoMigrationBuilder
         return this;
     }
 
-    /// <summary>Runs raw SQL for one provider (a documented trust boundary).</summary>
-    /// <param name="provider">The provider this text is for (<c>ISpoProvider.Name</c>); add one call per provider.</param>
-    /// <param name="sql">A constant of application code, never built from input.</param>
-    /// <param name="parameters">Named values passed as parameters, or null. Supported types are those of <see cref="SpoMigrationColumn.DefaultValue"/>.</param>
-    /// <returns>This builder, for chaining.</returns>
-    /// <remarks>A migration with raw SQL but no text for the running provider fails before the upgrade starts (a later release).</remarks>
     /// <summary>
     /// Deletes the counters of one sequential property (D-87), so every series of it starts again behind the highest number
     /// stored in the table. Belongs in the migration that changes <c>SeriesBy</c> of a <c>[SpoSequential]</c> property (behind
@@ -569,6 +563,13 @@ public sealed class SpoMigrationBuilder
     /// <summary>The counter table's column with the field number.</summary>
     internal const string SequenceFieldNumberColumn = "field_no";
 
+    /// <summary>Adds a raw SQL operation for one provider.</summary>
+    /// <param name="provider">The provider this text is for (<c>ISpoProvider.Name</c>). Call once per provider with its SQL.</param>
+    /// <param name="sql">A constant from the application, never built from user input.</param>
+    /// <param name="parameters">Named values passed as parameters, or null. Supported: null, bool, int, long, double, string and byte arrays.
+    /// Raw SQL names no column whose stored form a date, a <see cref="Guid"/> or a decimal could follow, so applying a migration with one fails (SPO1052);
+    /// pass it in the form the column stores.</param>
+    /// <returns>This builder, for chaining.</returns>
     public SpoMigrationBuilder Sql(string provider, string sql, IReadOnlyDictionary<string, object?>? parameters = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(provider);

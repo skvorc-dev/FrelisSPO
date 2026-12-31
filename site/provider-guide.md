@@ -50,5 +50,5 @@ Keep golden SQL alongside your tests and copy it to the test output under `Golde
 Review the diff when updating a golden file. Use the disposable-database fixture for tests of actual driver behavior.
 
 Preserve applicable licenses and attribution for adapted source. Record its origin and license with your package and
-see FrankenSPO's [third-party notices](https://github.com/skvorc-dev/FrelisSPO/blob/main/THIRD-PARTY-NOTICES.md) for
+see Frelis SPO's [third-party notices](https://github.com/skvorc-dev/FrelisSPO/blob/main/THIRD-PARTY-NOTICES.md) for
 the repository's conventions.

@@ -13,8 +13,10 @@ namespace Frelis.SPO.Generators;
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class HookLockAnalyzer : DiagnosticAnalyzer
 {
+    /// <inheritdoc/>
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = [Diagnostics.HookLockMisplaced];
 
+    /// <inheritdoc/>
     public override void Initialize(AnalysisContext context)
     {
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);

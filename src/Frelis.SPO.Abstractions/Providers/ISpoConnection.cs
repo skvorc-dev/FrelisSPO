@@ -12,12 +12,14 @@ namespace Frelis.SPO.Abstractions.Providers;
 /// </remarks>
 public interface ISpoConnection : IDisposable, IAsyncDisposable
 {
-    /// <summary>Creates the schema in an empty database, or checks that an existing one matches.</summary>
+    /// <summary>Prepares or checks the database schema according to the requested mode.</summary>
     /// <param name="model">The schema the model needs.</param>
+    /// <param name="mode">The mode that determines whether to create, migrate or check the database.</param>
     void EnsureSchema(SchemaModel model, SpoSchemaMode mode);
 
-    /// <summary>Creates the schema in an empty database, or checks that an existing one matches.</summary>
+    /// <summary>Prepares or checks the database schema according to the requested mode.</summary>
     /// <param name="model">The schema the model needs.</param>
+    /// <param name="mode">The mode that determines whether to create, migrate or check the database.</param>
     /// <param name="cancellationToken">Cancels the call before it starts.</param>
     Task EnsureSchemaAsync(SchemaModel model, SpoSchemaMode mode, CancellationToken cancellationToken);
 
@@ -148,9 +150,6 @@ public interface ISpoConnection : IDisposable, IAsyncDisposable
     /// <param name="cancellationToken">Cancels the call before it starts.</param>
     Task<long> CountAsync(SpoQuery query, CancellationToken cancellationToken);
 
-    /// <summary>Tells whether a query selects at least one row, after its Skip and Take.</summary>
-    /// <param name="query">The neutral query.</param>
-    /// <returns>True when there is a row.</returns>
     /// <summary>Computes one aggregate of a column over the rows the query selects, after Where, Skip and Take (D-32, S-05b1).</summary>
     /// <param name="query">The query; its columns are ignored.</param>
     /// <param name="aggregate">The aggregate.</param>
@@ -166,6 +165,9 @@ public interface ISpoConnection : IDisposable, IAsyncDisposable
     /// <param name="cancellationToken">Cancels the call before it starts.</param>
     Task<object?> AggregateAsync(SpoQuery query, SpoAggregate aggregate, string column, CancellationToken cancellationToken);
 
+    /// <summary>Tells whether a query selects at least one row, after its Skip and Take.</summary>
+    /// <param name="query">The neutral query.</param>
+    /// <returns>True when there is a row.</returns>
     bool Any(SpoQuery query);
 
     /// <summary>Tells whether a query selects at least one row, after its Skip and Take.</summary>

@@ -6,6 +6,9 @@ namespace Frelis.SPO.Abstractions.Metadata;
 public sealed class SpoSecretFieldExemptionAttribute : Attribute
 {
     /// <summary>Creates the exemption with a mandatory non-empty reason.</summary>
+    /// <param name="reason">The reviewed reason for the exemption.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="reason"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="reason"/> is empty or consists only of whitespace.</exception>
     public SpoSecretFieldExemptionAttribute(string reason)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(reason);
@@ -13,6 +16,10 @@ public sealed class SpoSecretFieldExemptionAttribute : Attribute
     }
 
     /// <summary>Exempts a named inherited field on the class where the security relevance is introduced.</summary>
+    /// <param name="fieldName">The inherited property named by the exemption.</param>
+    /// <param name="reason">The reviewed reason for the exemption.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="fieldName"/> or <paramref name="reason"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="fieldName"/> or <paramref name="reason"/> is empty or consists only of whitespace.</exception>
     public SpoSecretFieldExemptionAttribute(string fieldName, string reason) : this(reason)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(fieldName);

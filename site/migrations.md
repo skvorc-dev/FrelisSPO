@@ -115,7 +115,7 @@ After you save the generated migration class, the source generator creates a lis
 
 ## Declared column defaults
 
-A stored scalar field can declare the database default used by a fresh schema and by scaffolded migrations. Supply
+**Experimental.** A stored scalar field can declare the database default used by a fresh schema and by scaffolded migrations. Supply
 one expression for each provider your application uses. Model activation refuses a missing or invalid expression
 with `SPO1510`.
 

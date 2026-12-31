@@ -12,6 +12,9 @@ namespace Frelis.SPO.Hosting;
 internal sealed class SpoHostingRegistrations
 {
     private readonly List<Layer> layers = [];
+    private static readonly Action<ILogger, string, string, Exception?> IgnoredProviderSettings =
+        LoggerMessage.Define<string, string>(LogLevel.Warning, new EventId(2800, nameof(IgnoredProviderSettings)),
+            "Data layer '{DataLayer}' has no Database key. Ignored provider settings: {IgnoredSettings}.");
 
     /// <summary>One registered layer: its name (null for the default), definition, options and the section it was read from, if any.</summary>
     internal sealed record Layer(string? Name, SpoModelDefinition Definition, SpoHostingOptions Options, IConfigurationSection? Section, bool FilesRead = false);
@@ -43,11 +46,12 @@ internal sealed class SpoHostingRegistrations
                 SpoConfigurationReader.RefuseUnknownKeys(section, sections, layer.FilesRead);
 
         var logger = loggerFactory is null ? null : new SpoLoggerTrace(loggerFactory);
+        var configurationLogger = loggerFactory?.CreateLogger("Frelis.SPO.Hosting");
         return SpoDataLayers.Create(builder =>
         {
             foreach (var layer in layers)
             {
-                var options = OptionsOf(layer);
+                var options = OptionsOf(layer, configurationLogger);
                 if (logger is not null)
                     options.Trace = layer.Definition.Options.Trace is { } own ? new SpoTraceFanOut(logger, own) : logger;
                 builder.AddReady(layer.Name, layer.Definition, options, ResolverOf(layer, services));
@@ -64,13 +68,27 @@ internal sealed class SpoHostingRegistrations
     }
 
     // A copy for this factory, with the provider chosen by key when Database is set.
-    private static SpoDataLayerOptions OptionsOf(Layer layer)
+    private static SpoDataLayerOptions OptionsOf(Layer layer, ILogger? logger)
     {
         if (layer.Options.Resolver is not null && (layer.Options.Database is { Length: > 0 } || layer.Options.ConnectionString is not null))
             throw new ArgumentException(HostingMessages.ResolverWithDatabase(layer.Name ?? CoreMessages.DefaultDataLayer), nameof(layer));
         var options = layer.Options.DataLayer.Copy();
         if (layer.Options.Database is not { Length: > 0 } key)
+        {
+            if (logger?.IsEnabled(LogLevel.Warning) == true)
+            {
+                var ignored = new List<string>();
+                if (layer.Options.ConnectionString is not null)
+                    ignored.Add(SpoConfigurationReader.ConnectionString);
+                foreach (var setting in layer.Options.ProviderOptions.Keys.Order(StringComparer.OrdinalIgnoreCase))
+                    ignored.Add(SpoConfigurationReader.Options + ":" + setting);
+                if (ignored.Count != 0)
+                    IgnoredProviderSettings(logger, layer.Name ?? CoreMessages.DefaultDataLayer, string.Join(", ", ignored), null);
+            }
+            if (layer.Section is not null && options.Choices == 0 && layer.Options.Resolver is null)
+                throw new ArgumentException(HostingMessages.DatabaseMissing(PathOf(layer, SpoConfigurationReader.Database)), "configure");
             return options;
+        }
         if (options.Choices > 0)
             throw new ArgumentException(HostingMessages.ProviderTwice(layer.Name ?? CoreMessages.DefaultDataLayer), nameof(layer));
 
@@ -83,7 +101,14 @@ internal sealed class SpoHostingRegistrations
         }
         if (layer.Options.ConnectionString is { } connectionString)
             settings.Add(new(SpoProviderSettings.ConnectionStringKey, connectionString));
-        return options.UseProvider(key, new SpoProviderSettings(settings));
+        if (SpoProviderRegistry.Find(key) is not { } factory)
+        {
+            var known = SpoProviderRegistry.Keys;
+            throw new SpoModelException(SpoModelException.UnknownProviderKey,
+                HostingMessages.DatabaseNotRegistered(PathOf(layer, SpoConfigurationReader.Database),
+                    known.Count == 0 ? "-" : string.Join(", ", known)));
+        }
+        return options.UseProvider(factory, new SpoProviderSettings(settings));
     }
 
     private static string PathOf(Layer layer, string key) => layer.Section is { } section ? ConfigurationPath.Combine(section.Path, key) : key;

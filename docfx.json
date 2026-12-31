@@ -3,7 +3,8 @@
     "content": [
       {
         "files": [
-          "**/*.md"
+          "**/*.md",
+          "toc.yml"
         ],
         "src": "site"
       }
@@ -13,7 +14,8 @@
         "files": [
           "assets/**",
           "llms.txt",
-          "llms-full.txt"
+          "llms-full.txt",
+          "versions.json"
         ],
         "src": "site"
       }
@@ -28,9 +30,9 @@
       "_appTitle": "Frelis SPO",
       "_appName": "Frelis SPO",
       "_enableSearch": true,
-      "_appFooter": "Frelis SPO by Skvorc Dev · Early development",
+      "_appFooter": "Frelis SPO · Open-source .NET ORM by Škvorc Development",
       "_appLogoPath": "assets/logo.svg",
-      "_appLogoUrl": "/",
+      "_appLogoUrl": "index.html",
       "_appFaviconPath": "assets/favicon.svg",
       "_lang": "en"
     }

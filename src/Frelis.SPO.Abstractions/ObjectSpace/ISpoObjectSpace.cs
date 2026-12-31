@@ -25,16 +25,35 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     bool IsDisposed { get; }
 
     /// <summary>Queries the registered entity or view whose CLR type is supplied at run time.</summary>
+    /// <param name="entityType">The registered CLR type of the entity or view.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="entityType"/> is null.</exception>
+    /// <exception cref="ObjectDisposedException">This ObjectSpace is disposed.</exception>
+    /// <exception cref="T:Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException">The type is unavailable for queries (SPO1088), the type is non-persistent (SPO1318), or this ObjectSpace is discarded (SPO1015).</exception>
     [RequiresDynamicCode("A query for a runtime entity type constructs a closed generic query type.")]
     IQueryable Query(Type entityType);
 
     /// <summary>Gets a registered entity or view by key and runtime CLR type.</summary>
+    /// <param name="entityType">The registered CLR type of the entity or view.</param>
+    /// <param name="key">The key of the requested row.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="entityType"/> or <paramref name="key"/> is null.</exception>
+    /// <exception cref="ArgumentException">The key does not fit the entity or view key.</exception>
+    /// <exception cref="ObjectDisposedException">This ObjectSpace is disposed.</exception>
+    /// <exception cref="T:Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException">The type is outside this model (SPO1008), or this ObjectSpace is discarded (SPO1015).</exception>
     [RequiresDynamicCode("Runtime entity access constructs a closed generic entity accessor.")]
     object? GetObjectByKey(Type entityType, SpoKeyValue key);
 
     /// <summary>Asynchronously gets a registered entity or view by key and runtime CLR type.</summary>
+    /// <param name="entityType">The registered CLR type of the entity or view.</param>
+    /// <param name="key">The key of the requested row.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="entityType"/> or <paramref name="key"/> is null.</exception>
+    /// <exception cref="ArgumentException">The key does not fit the entity or view key.</exception>
+    /// <exception cref="ObjectDisposedException">This ObjectSpace is disposed.</exception>
+    /// <exception cref="T:Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException">The type is outside this model (SPO1008), or this ObjectSpace is discarded (SPO1015).</exception>
+    /// <exception cref="OperationCanceledException">The read was cancelled.</exception>
     [RequiresDynamicCode("Runtime entity access constructs a closed generic entity accessor.")]
-    Task<object?> GetObjectByKeyAsync(Type entityType, SpoKeyValue key, CancellationToken cancellationToken);
+    [SuppressMessage("ApiDesign", "RS0026", Justification = "The runtime overload takes a required Type and key. The generic overload takes a type argument and a key.")]
+    Task<object?> GetObjectByKeyAsync(Type entityType, SpoKeyValue key, CancellationToken cancellationToken = default);
 
     /// <summary>Formats the class and canonical key of a registered persistent object as a stable URL-safe handle.</summary>
     /// <param name="entity">The persistent object whose key is already assigned.</param>
@@ -45,7 +64,8 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     string GetObjectHandle(object entity) => throw new NotSupportedException();
 
     /// <summary>Formats a registered persistent object's handle, observing cancellation before reading its key.</summary>
-    /// <inheritdoc cref="GetObjectHandle(object)" path="/param|/returns|/remarks|/exception"/>
+    /// <inheritdoc cref="GetObjectHandle(object)" path="/returns|/remarks|/exception"/>
+    /// <param name="entity">The persistent object whose key is already assigned.</param>
     /// <param name="cancellationToken">Cancels formatting before the key is read.</param>
     Task<string> GetObjectHandleAsync(object entity, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
@@ -58,17 +78,35 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     object? GetObjectByHandle(string handle) => throw new NotSupportedException();
 
     /// <summary>Asynchronously gets the object identified by a handle through the current ObjectSpace.</summary>
-    /// <inheritdoc cref="GetObjectByHandle(string)" path="/param|/returns|/remarks|/exception"/>
+    /// <inheritdoc cref="GetObjectByHandle(string)" path="/returns|/remarks|/exception"/>
+    /// <param name="handle">The handle produced by <see cref="GetObjectHandle"/>.</param>
     /// <param name="cancellationToken">Cancels resolution and any database read.</param>
     Task<object?> GetObjectByHandleAsync(string handle, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
     /// <summary>Finds the first match for a filter over a registered runtime CLR type.</summary>
+    /// <param name="entityType">The registered CLR type of the entity or view.</param>
+    /// <param name="filter">The filter used to select the first matching row.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="entityType"/> or <paramref name="filter"/> is null.</exception>
+    /// <exception cref="ArgumentException">The filter targets a type incompatible with the requested type.</exception>
+    /// <exception cref="ObjectDisposedException">This ObjectSpace is disposed.</exception>
+    /// <exception cref="T:Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException">The type is unavailable for queries (SPO1088), the type is non-persistent (SPO1318), or this ObjectSpace is discarded (SPO1015).</exception>
+    /// <exception cref="T:Frelis.SPO.Core.Query.SpoQueryNotSupportedException">The filter or query shape is unsupported.</exception>
     [RequiresDynamicCode("Runtime entity access constructs a closed generic entity accessor.")]
     object? FindObject(Type entityType, Query.SpoFilter filter);
 
     /// <summary>Asynchronously finds the first match for a filter over a registered runtime CLR type.</summary>
+    /// <param name="entityType">The registered CLR type of the entity or view.</param>
+    /// <param name="filter">The filter used to select the first matching row.</param>
+    /// <param name="cancellationToken">Cancels the query.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="entityType"/> or <paramref name="filter"/> is null.</exception>
+    /// <exception cref="ArgumentException">The filter targets a type incompatible with the requested type.</exception>
+    /// <exception cref="ObjectDisposedException">This ObjectSpace is disposed.</exception>
+    /// <exception cref="T:Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException">The type is unavailable for queries (SPO1088), the type is non-persistent (SPO1318), or this ObjectSpace is discarded (SPO1015).</exception>
+    /// <exception cref="T:Frelis.SPO.Core.Query.SpoQueryNotSupportedException">The filter or query shape is unsupported.</exception>
+    /// <exception cref="OperationCanceledException">The read was cancelled.</exception>
     [RequiresDynamicCode("Runtime entity access constructs a closed generic entity accessor.")]
-    Task<object?> FindObjectAsync(Type entityType, Query.SpoFilter filter, CancellationToken cancellationToken);
+    [SuppressMessage("ApiDesign", "RS0026", Justification = "The runtime overload takes a required Type and filter. The generic overload requires a type argument or a typed predicate.")]
+    Task<object?> FindObjectAsync(Type entityType, Query.SpoFilter filter, CancellationToken cancellationToken = default);
 
     /// <summary>Evaluates an aggregate over the visible rows that match a filter for a runtime entity type.</summary>
     /// <param name="entityType">The registered CLR type of the entity or view.</param>
@@ -83,11 +121,15 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     object? Evaluate(Type entityType, Query.SpoAggregate aggregate, string? field, Query.SpoFilter filter) => throw new NotSupportedException();
 
     /// <summary>Asynchronously evaluates an aggregate over the visible rows that match a filter for a runtime entity type.</summary>
-    /// <inheritdoc cref="Evaluate(Type, Query.SpoAggregate, string, Query.SpoFilter)" path="/param|/returns|/remarks"/>
+    /// <inheritdoc cref="Evaluate(Type, Query.SpoAggregate, string, Query.SpoFilter)" path="/returns|/remarks"/>
+    /// <param name="entityType">The registered CLR type of the entity or view.</param>
+    /// <param name="aggregate">The aggregate to run in the database.</param>
+    /// <param name="field">A mapped scalar property name, or null for Count and Exists.</param>
+    /// <param name="filter">The filter applied before aggregation.</param>
     /// <param name="cancellationToken">Cancels the query.</param>
     [RequiresDynamicCode("Runtime evaluation constructs a closed generic query and aggregate.")]
     [RequiresUnreferencedCode("Runtime evaluation reads the mapped CLR property for the aggregate selector.")]
-    Task<object?> EvaluateAsync(Type entityType, Query.SpoAggregate aggregate, string? field, Query.SpoFilter filter, CancellationToken cancellationToken) =>
+    Task<object?> EvaluateAsync(Type entityType, Query.SpoAggregate aggregate, string? field, Query.SpoFilter filter, CancellationToken cancellationToken = default) =>
         throw new NotSupportedException();
 
     /// <summary>The execution context this ObjectSpace was opened with; <see cref="SpoExecutionContext.Empty"/> (never null) when none was passed (CTX-01).</summary>
@@ -199,7 +241,7 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     /// Experimental (D-64, D-82).
     /// </remarks>
     /// <exception cref="ObjectDisposedException">This ObjectSpace is disposed.</exception>
-    /// <exception cref="SpoObjectSpaceException">This ObjectSpace is discarded after an uncertain commit (SPO1015), or is busy (SPO1010).</exception>
+    /// <exception cref="T:Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException">This ObjectSpace is discarded after an uncertain commit (SPO1015), or is busy (SPO1010).</exception>
     ISpoObjectSpace CreateNestedObjectSpace();
 
     /// <summary>Whether this ObjectSpace was made by <see cref="CreateNonPersistentObjectSpace"/> (or <c>SpoModel.CreateNonPersistentObjectSpace</c>): it holds any objects and never writes.</summary>
@@ -227,13 +269,13 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     /// Experimental (D-64, D-112).
     /// </remarks>
     /// <exception cref="ObjectDisposedException">This ObjectSpace is disposed.</exception>
-    /// <exception cref="SpoObjectSpaceException">This ObjectSpace is discarded after an uncertain commit (SPO1015), or is busy (SPO1010).</exception>
+    /// <exception cref="T:Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException">This ObjectSpace is discarded after an uncertain commit (SPO1015), or is busy (SPO1010).</exception>
     ISpoObjectSpace CreateNonPersistentObjectSpace();
 
     /// <summary>Creates a new entity that belongs to this ObjectSpace; it is inserted by the next save.</summary>
     /// <typeparam name="T">The entity type; it must be in the model.</typeparam>
     /// <returns>The new, tracked entity, after its <c>AfterConstruction</c> hook ran.</returns>
-    /// <exception cref="SpoObjectSpaceException">The key is a string and is still null or empty after construction (SPO1065); use <see cref="CreateObject{T}(SpoKeyValue)"/>.</exception>
+    /// <exception cref="T:Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException">The key is a string and is still null or empty after construction (SPO1065); use <see cref="CreateObject{T}(SpoKeyValue)"/>.</exception>
     /// <remarks>
     /// An empty <see cref="Guid"/> <c>Id</c> is filled with a UUIDv7 from the model's time provider, and <c>0</c>
     /// is a valid <see cref="int"/> or <see cref="long"/> key, so a second new object that still has <c>0</c> is a duplicate. For a
@@ -248,7 +290,7 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     /// <param name="key">The <c>Id</c> of the new entity; a <see cref="string"/>, <see cref="int"/>, <see cref="long"/> or <see cref="Guid"/> converts implicitly. An empty <see cref="Guid"/> is filled with a UUIDv7.</param>
     /// <returns>The new, tracked entity, after its <c>AfterConstruction</c> hook ran.</returns>
     /// <exception cref="ArgumentException">The key does not have the type of the entity's <c>Id</c>, or another tracked entity of the type already has it.</exception>
-    /// <exception cref="SpoObjectSpaceException">The key is an empty string (SPO1065).</exception>
+    /// <exception cref="T:Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException">The key is an empty string (SPO1065).</exception>
     /// <remarks>
     /// The key is checked before an instance is created, so a refused key runs no hook and tracks nothing. Experimental (D-64, D-80).
     /// </remarks>
@@ -258,7 +300,7 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     /// <param name="type">The entity type; it must be an entity of the model.</param>
     /// <returns>The new, tracked entity, after its <c>AfterConstruction</c> hook ran.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="type"/> is null.</exception>
-    /// <exception cref="SpoObjectSpaceException">The type is not an entity of the model (SPO1008), or its string key is still empty after construction (SPO1065).</exception>
+    /// <exception cref="T:Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException">The type is not an entity of the model (SPO1008), or its string key is still empty after construction (SPO1065).</exception>
     /// <remarks>The instance comes from the generated factory; no reflection. Experimental (D-64, D-80).</remarks>
     SPOLiteObject CreateObject(Type type);
 
@@ -270,6 +312,7 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     /// Ordinary references and many-to-many links keep their targets. File and image properties get independent owned copies.
     /// Clone assigns new keys and system values through the normal creation and commit pipeline.
     /// </remarks>
+    /// <typeparam name="T">The requested CLR type of the source and result.</typeparam>
     [UnsupportedOSPlatform("browser")]
     T Clone<T>(T source, SpoCloneOptions? options = null) where T : SPOLiteObject;
 
@@ -278,6 +321,7 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     /// <param name="options">The copy options. Null copies only ordinary readable values.</param>
     /// <param name="cancellationToken">Cancels the clone and its source loads.</param>
     /// <returns>The new object and its owned graph, with independent copies of its file and image properties.</returns>
+    /// <typeparam name="T">The requested CLR type of the source and result.</typeparam>
     Task<T> CloneAsync<T>(T source, SpoCloneOptions? options = null, CancellationToken cancellationToken = default) where T : SPOLiteObject;
 
     /// <summary>Marks a tracked object for delete; the next commit soft-deletes an entity with soft delete (sets <c>IsDeleted</c> and <c>DeletedAt</c>) and deletes the row of any other.</summary>
@@ -293,7 +337,7 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
 
     /// <summary>Marks a soft-deleted object to be made live again by the next commit.</summary>
     /// <param name="obj">A tracked object that was loaded as deleted (<c>IsDeleted</c> is true), for example from a query with <c>OnlyDeleted()</c>.</param>
-    /// <exception cref="SpoObjectSpaceException">The object is not deleted (SPO1094), or not tracked (SPO1012).</exception>
+    /// <exception cref="T:Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException">The object is not deleted (SPO1094), or not tracked (SPO1012).</exception>
     /// <remarks>
     /// The commit writes it as a change: the deleted columns are cleared, <c>ModifiedAt</c> and <c>ModifiedBy</c> are stamped and the
     /// version goes up, with the version check; <c>OnSaving</c>, <c>OnSavingServer</c> and <c>OnSaved</c> run for it. A class without
@@ -304,7 +348,7 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
 
     /// <summary>Marks an object of a class with soft delete to be removed for real by the next commit.</summary>
     /// <param name="obj">A tracked object that is soft-deleted, or one marked for delete in this unit.</param>
-    /// <exception cref="SpoObjectSpaceException">The object is neither deleted nor marked for delete (SPO1094), is not tracked (SPO1012), or belongs to a remote ObjectSpace (SPO1216).</exception>
+    /// <exception cref="T:Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException">The object is neither deleted nor marked for delete (SPO1094), is not tracked (SPO1012), or belongs to a remote ObjectSpace (SPO1216).</exception>
     /// <remarks>
     /// The commit runs <c>OnDeleting</c> with <c>IsPurge</c> true and <c>IsSoftDelete</c> false, sends one <c>DELETE</c> with the
     /// version check (no soft-delete update before it), then <c>OnDeleted</c>. A row that is no longer there fails the commit: a
@@ -320,9 +364,11 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     /// ObjectSpace (using one with it afterwards is "not tracked", SPO1012); objects marked for delete stay tracked and are no longer
     /// marked; restore and purge marks are cleared. The old values are restored through the system path: no <c>OnChanging</c> or <c>OnChanged</c> runs, and
     /// <c>PropertyChanged</c> is raised once per restored property, so a bound view updates. A failed commit undoes nothing; this
-    /// does, the values hooks set included. Refused from a commit, a hook or an event handler (SPO1085). Reference properties are
+    /// does, the values hooks set included. In a transaction block, this discards in-memory changes made since the last write. Reentrant calls during a commit and restricted hook or event calls are refused (SPO1085). Reference properties are
     /// restored like other values; a loaded navigation whose key went back reads as not loaded. Sync only. Experimental (D-64, D-80).
     /// </remarks>
+    /// <exception cref="ObjectDisposedException">This ObjectSpace is disposed.</exception>
+    /// <exception cref="T:Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException">This ObjectSpace is discarded or busy, or the current hook or event does not permit the call.</exception>
     void Rollback();
 
     /// <summary>Discards the pending change of one object in memory; the other objects keep theirs. No database call (card P1.F5b.10).</summary>
@@ -343,7 +389,7 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
 
     /// <summary>Reads a tracked object's row again and applies it, dropping the object's changes.</summary>
     /// <param name="obj">A stored object this ObjectSpace tracks; any untracked one is SPO1012.</param>
-    /// <exception cref="SpoObjectSpaceException">The row is gone or soft-deleted (SPO1092: the changes are dropped and the object leaves the ObjectSpace; <c>Key</c> is the key), or the object is new and has no row (SPO1093: it stays tracked as new).</exception>
+    /// <exception cref="T:Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException">The row is gone or soft-deleted (SPO1092: the changes are dropped and the object leaves the ObjectSpace; <c>Key</c> is the key), or the object is new and has no row (SPO1093: it stays tracked as new).</exception>
     /// <remarks>
     /// Read first: only when the row is there are the changes and a delete mark dropped and the row applied, so a cancelled or failed
     /// read leaves the object exactly as it was. The row is applied while loading: <c>OnLoading</c> and <c>OnLoaded</c> run again,
@@ -641,9 +687,12 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     /// <summary>Returns the entity or view row with the given key: for an entity the tracked instance if there is one, otherwise it is loaded; for a view a fresh untracked instance.</summary>
     /// <typeparam name="T">An entity or view class of the model (card P1.F19.3); any other type fails with SPO1008.</typeparam>
     /// <param name="key">The key; a <see cref="Guid"/>, <see cref="string"/>, <see cref="int"/> or <see cref="long"/> converts implicitly.</param>
-    /// <returns>The entity or view row, or null when there is no such row, it is soft-deleted, or it is pending delete in this ObjectSpace.</returns>
+    /// <returns>The matching entity or view row, or null when the row is absent from the result. Database reads exclude soft-deleted rows.</returns>
     /// <exception cref="ArgumentException">The key does not fit the entity's or view's key.</exception>
     /// <remarks>For entities the identity map is looked at first; a hit runs no SQL. Experimental (D-64, D-80).</remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="key"/> is null.</exception>
+    /// <exception cref="ObjectDisposedException">This ObjectSpace is disposed.</exception>
+    /// <exception cref="T:Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException">The type is outside this model (SPO1008), or this ObjectSpace is discarded (SPO1015).</exception>
     [UnsupportedOSPlatform("browser")]
     T? GetObjectByKey<T>(SpoKeyValue key) where T : class;
 
@@ -651,10 +700,15 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     /// <typeparam name="T">An entity or view class of the model (card P1.F19.3); any other type fails with SPO1008.</typeparam>
     /// <param name="key">The key; a <see cref="Guid"/>, <see cref="string"/>, <see cref="int"/> or <see cref="long"/> converts implicitly.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
-    /// <returns>The entity or view row, or null when there is no such row, it is soft-deleted, or it is pending delete in this ObjectSpace.</returns>
+    /// <returns>The matching entity or view row, or null when the row is absent from the result. Database reads exclude soft-deleted rows.</returns>
     /// <exception cref="ArgumentException">The key does not fit the entity's or view's key.</exception>
     /// <remarks>Experimental (D-64, D-80).</remarks>
-    [SuppressMessage("ApiDesign", "RS0027", Justification = "The runtime overload takes a distinct leading Type and requires an explicit token.")]
+    /// <exception cref="ArgumentNullException"><paramref name="key"/> is null.</exception>
+    /// <exception cref="ObjectDisposedException">This ObjectSpace is disposed.</exception>
+    /// <exception cref="T:Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException">The type is outside this model (SPO1008), or this ObjectSpace is discarded (SPO1015).</exception>
+    /// <exception cref="OperationCanceledException">The read was cancelled.</exception>
+    [SuppressMessage("ApiDesign", "RS0026", Justification = "The runtime overload takes a required Type and key. The generic overload takes a type argument and a key.")]
+    [SuppressMessage("ApiDesign", "RS0027", Justification = "The runtime overload takes a required Type and key. The generic overload takes a type argument and a key.")]
     Task<T?> GetObjectByKeyAsync<T>(SpoKeyValue key, CancellationToken cancellationToken = default) where T : class;
 
     /// <summary>
@@ -664,11 +718,14 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     /// <typeparam name="T">An entity or view class of the model; any other type fails with SPO1008.</typeparam>
     /// <param name="keys">The keys; the sequence is read once, before anything else.</param>
     /// <returns>The results; empty when no key has one.</returns>
-    /// <exception cref="ArgumentException">A key does not fit the entity's or view's key; nothing is read then.</exception>
+    /// <exception cref="ArgumentException">A key does not fit the entity or view key. The built-in implementation checks all keys before reading rows.</exception>
     /// <remarks>
     /// The identity map is looked at first. The rows of all other keys are read with one statement, or one per chunk where the provider's
     /// parameter limit needs it; the default implementation of this member reads key by key. Experimental (D-64, D-96).
     /// </remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="keys"/> is null. The built-in implementation also refuses null elements.</exception>
+    /// <exception cref="ObjectDisposedException">This ObjectSpace is disposed.</exception>
+    /// <exception cref="T:Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException">The type is outside this model (SPO1008), or this ObjectSpace is discarded (SPO1015).</exception>
     [UnsupportedOSPlatform("browser")]
     IReadOnlyList<T> GetObjectsByKey<T>(IEnumerable<SpoKeyValue> keys) where T : class
     {
@@ -685,8 +742,12 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     /// <param name="keys">The keys; the sequence is read once, before anything else.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The results; empty when no key has one.</returns>
-    /// <exception cref="ArgumentException">A key does not fit the entity's or view's key; nothing is read then.</exception>
+    /// <exception cref="ArgumentException">A key does not fit the entity or view key. The built-in implementation checks all keys before reading rows.</exception>
     /// <remarks>Experimental (D-64, D-96).</remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="keys"/> is null. The built-in implementation also refuses null elements.</exception>
+    /// <exception cref="ObjectDisposedException">This ObjectSpace is disposed.</exception>
+    /// <exception cref="T:Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException">The type is outside this model (SPO1008), or this ObjectSpace is discarded (SPO1015).</exception>
+    /// <exception cref="OperationCanceledException">The read was cancelled.</exception>
     async Task<IReadOnlyList<T>> GetObjectsByKeyAsync<T>(IEnumerable<SpoKeyValue> keys, CancellationToken cancellationToken = default) where T : class
     {
         ArgumentNullException.ThrowIfNull(keys);
@@ -697,29 +758,31 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
         return results;
     }
 
-    /// <summary>Starts a query over the entities of type <typeparamref name="T"/>.</summary>
-    /// <typeparam name="T">A queryable type of the model: today an entity.</typeparam>
+    /// <summary>Starts a query for <typeparamref name="T"/>.</summary>
+    /// <typeparam name="T">A registered entity, view, or non-persistent type with a query source.</typeparam>
     /// <returns>
-    /// A queryable supporting Where, OrderBy/ThenBy (and descending), Skip and Take; use <c>ToList()</c>, <c>ToListAsync</c> and
-    /// <c>IncludeDeleted()</c>. Anything else throws a <c>SpoQueryNotSupportedException</c> (SPO1013) when the query runs.
+    /// A queryable that supports documented LINQ operations, including <c>Where</c>, <c>OrderBy</c>, <c>Skip</c> and <c>Take</c>.
+    /// An unsupported query shape throws <c>SpoQueryNotSupportedException</c> (SPO1013) on execution.
     /// </returns>
     /// <remarks>
-    /// Results are tracked: an already tracked instance is returned as it is. Soft-deleted rows and entities pending deletion are left out
-    /// (<c>IncludeDeleted()</c> keeps the former); added, unsaved entities are not in the results.
-    /// A type that is not a queryable type of the model fails at this call, not when the query runs: a <c>SpoObjectSpaceException</c>
-    /// with code SPO1088 whose message names the type only.
+    /// Persistent entity results are tracked by default. An already tracked instance is returned as it is. Use <c>IncludeDeleted()</c>
+    /// to include soft-deleted rows. Pending additions and deletions are excluded. View rows are untracked.
     /// </remarks>
+    /// <exception cref="ObjectDisposedException">This ObjectSpace is disposed.</exception>
+    /// <exception cref="T:Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException">The type is unavailable for queries (SPO1088), the non-persistent type has no applicable source (SPO1318), or this ObjectSpace is discarded (SPO1015).</exception>
     IQueryable<T> Query<T>() where T : class;
 
     /// <summary>Returns the object of this ObjectSpace for the row of <paramref name="obj"/>.</summary>
     /// <typeparam name="T">The entity type.</typeparam>
     /// <param name="obj">An object of this ObjectSpace, a read-only object, or an object of another ObjectSpace.</param>
     /// <returns><paramref name="obj"/> itself when this ObjectSpace tracks it; otherwise the tracked object with the same key, read if it is not tracked yet.</returns>
-    /// <exception cref="SpoObjectSpaceException">The row no longer exists or is soft-deleted (SPO1021, <c>Key</c> is the key), or the object was never saved and has no row (SPO1090).</exception>
+    /// <exception cref="T:Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException">The row no longer exists or is soft-deleted (SPO1021, <c>Key</c> is the key), or the object was never saved and has no row (SPO1090).</exception>
     /// <remarks>
     /// The way from a read-only object (<c>ReadOnly()</c>) or from another ObjectSpace's object to one that can be changed and saved here.
     /// The identity map is looked at first; a hit runs no statement. The object passed in is not changed. Experimental (D-64, D-118).
     /// </remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="obj"/> is null.</exception>
+    /// <exception cref="ObjectDisposedException">This ObjectSpace is disposed.</exception>
     [UnsupportedOSPlatform("browser")]
     T GetObject<T>(T obj) where T : SPOLiteObject;
 
@@ -728,6 +791,7 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     /// <param name="obj">An object of this ObjectSpace, a read-only object, or an object of another ObjectSpace.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <inheritdoc cref="GetObject{T}(T)" path="/returns|/exception|/remarks"/>
+    /// <exception cref="OperationCanceledException">The read was cancelled.</exception>
     Task<T> GetObjectAsync<T>(T obj, CancellationToken cancellationToken = default) where T : SPOLiteObject;
 
     /// <summary>Returns the first entity that matches the predicate, in key order, or null when no row matches.</summary>
@@ -741,6 +805,10 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     /// client. Objects that are only pending in memory are not searched. The predicate is translated once per expression shape.
     /// Experimental (D-64, D-80).
     /// </remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="predicate"/> is null.</exception>
+    /// <exception cref="ObjectDisposedException">This ObjectSpace is disposed.</exception>
+    /// <exception cref="T:Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException">The type is unavailable for queries (SPO1088), the non-persistent type has no applicable source (SPO1318), or this ObjectSpace is discarded (SPO1015).</exception>
+    /// <exception cref="T:Frelis.SPO.Core.Query.SpoQueryNotSupportedException">The predicate cannot be translated.</exception>
     [UnsupportedOSPlatform("browser")]
     T? FindObject<T>(Expression<Func<T, bool>> predicate) where T : class;
 
@@ -750,8 +818,13 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The entity, or null when no row matches.</returns>
     /// <remarks>Experimental (D-64, D-80).</remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="predicate"/> is null.</exception>
+    /// <exception cref="ObjectDisposedException">This ObjectSpace is disposed.</exception>
+    /// <exception cref="T:Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException">The type is unavailable for queries (SPO1088), the non-persistent type has no applicable source (SPO1318), or this ObjectSpace is discarded (SPO1015).</exception>
+    /// <exception cref="T:Frelis.SPO.Core.Query.SpoQueryNotSupportedException">The predicate cannot be translated.</exception>
+    /// <exception cref="OperationCanceledException">The read was cancelled.</exception>
 #pragma warning disable RS0026 // P1.F5.1 (D-81): every async call takes an optional token; the overloads differ in a required parameter, so no call is ambiguous
-    [SuppressMessage("ApiDesign", "RS0027", Justification = "The runtime overload takes a distinct leading Type and requires an explicit token.")]
+    [SuppressMessage("ApiDesign", "RS0027", Justification = "The runtime overload takes a required Type and filter. The generic overload requires a type argument or a typed predicate.")]
     Task<T?> FindObjectAsync<T>(Expression<Func<T, bool>> predicate, CancellationToken cancellationToken = default) where T : class;
 
     /// <summary>Returns the first entity that matches a <see cref="Query.SpoFilter"/>, in key order, or null when no row matches (card P1.F18.5b).</summary>
@@ -769,6 +842,10 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     /// <c>Id == value</c> looks in the identity map first. A field the provider cannot compare exactly is <c>SPO1013</c>.
     /// Experimental (D-64, D-80).
     /// </remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="filter"/> is null.</exception>
+    /// <exception cref="ObjectDisposedException">This ObjectSpace is disposed.</exception>
+    /// <exception cref="T:Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException">The type is unavailable for queries (SPO1088), the non-persistent type has no applicable source (SPO1318), or this ObjectSpace is discarded (SPO1015).</exception>
+    /// <exception cref="T:Frelis.SPO.Core.Query.SpoQueryNotSupportedException">The filter or query shape is unsupported.</exception>
     [UnsupportedOSPlatform("browser")]
     T? FindObject<T>(Query.SpoFilter filter) where T : class;
 
@@ -779,7 +856,12 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     /// <returns>The entity, or null when no row matches.</returns>
     /// <exception cref="ArgumentException">The filter was built for a class <typeparamref name="T"/> does not derive from.</exception>
     /// <remarks>Experimental (D-64, D-80).</remarks>
-    [SuppressMessage("ApiDesign", "RS0027", Justification = "The runtime overload takes a distinct leading Type and requires an explicit token.")]
+    /// <exception cref="ArgumentNullException"><paramref name="filter"/> is null.</exception>
+    /// <exception cref="ObjectDisposedException">This ObjectSpace is disposed.</exception>
+    /// <exception cref="T:Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException">The type is unavailable for queries (SPO1088), the non-persistent type has no applicable source (SPO1318), or this ObjectSpace is discarded (SPO1015).</exception>
+    /// <exception cref="T:Frelis.SPO.Core.Query.SpoQueryNotSupportedException">The filter or query shape is unsupported.</exception>
+    /// <exception cref="OperationCanceledException">The read was cancelled.</exception>
+    [SuppressMessage("ApiDesign", "RS0027", Justification = "The runtime overload takes a required Type and filter. The generic overload requires a type argument or a typed predicate.")]
     Task<T?> FindObjectAsync<T>(Query.SpoFilter filter, CancellationToken cancellationToken = default) where T : class;
 #pragma warning restore RS0026
 
@@ -898,6 +980,15 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     /// A failure in a post-commit hook throws <c>SpoAfterCommitException</c> (SPO1087) with the accepted changes.
     /// </remarks>
     /// <exception cref="OperationCanceledException">The call was cancelled before the database commit started.</exception>
+    /// <exception cref="ObjectDisposedException">This ObjectSpace is disposed.</exception>
+    /// <exception cref="T:Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException">This ObjectSpace is discarded or busy, the current hook or event does not permit the call, or another transaction deleted an updated row of a class without a version (SPO1021).</exception>
+    /// <exception cref="T:Frelis.SPO.Core.ObjectSpace.SpoCommitRejectedException">A saving rule or hook rejected the changes.</exception>
+    /// <exception cref="T:Frelis.SPO.Core.ObjectSpace.SpoNestedConflictException">A nested change conflicts with the parent ObjectSpace.</exception>
+    /// <exception cref="T:Frelis.SPO.Core.ObjectSpace.SpoCommitUncertainException">The database commit outcome could not be determined. The ObjectSpace is discarded.</exception>
+    /// <exception cref="T:Frelis.SPO.Core.ObjectSpace.SpoAfterCommitException">A hook or notification failed after the changes were accepted. The exception includes the accepted changes.</exception>
+    /// <exception cref="T:Frelis.SPO.Core.ObjectSpace.SpoConcurrencyException">The row of a class with a version was changed or deleted by another transaction, also when the update itself checks no version.</exception>
+    /// <exception cref="Exceptions.SpoConstraintViolationException">The provider reported a mapped constraint violation.</exception>
+    /// <exception cref="Exceptions.SpoAccessDeniedException">The configured write policy denied a pending change.</exception>
     [UnsupportedOSPlatform("browser")]
     SpoCommitResult CommitChanges();
 
@@ -1095,7 +1186,7 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     Task<int> ExecuteSqlAsync(string sql, SpoSqlParameters parameters, SpoSqlWriteOptions? options = null, CancellationToken cancellationToken = default);
 
     /// <summary>Runs a block of work in one database transaction: all of it is committed, or none of it (D-86).</summary>
-    /// <param name="block">The work. Its normal end commits the transaction; an exception rolls it back and passes on unchanged.</param>
+    /// <param name="block">The work. Normal completion commits the transaction. An exception rolls it back and propagates, with recognized provider errors mapped to typed exceptions.</param>
     /// <param name="options">The options of this block; null means the defaults of the model.</param>
     /// <param name="cancellationToken">Cancels the block before it starts and before its commit; the commit itself is never cancelled (D-29).</param>
     /// <remarks>
@@ -1108,33 +1199,46 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     /// no longer be used. A provider without savepoints refuses the block (<c>SPO1001</c>). Calling this from a hook or an event
     /// handler is refused (SPO1085). Experimental (D-64).</para>
     /// </remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="block"/> is null.</exception>
+    /// <exception cref="ObjectDisposedException">This ObjectSpace is disposed.</exception>
+    /// <exception cref="T:Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException">The current ObjectSpace state, mode or transaction options do not allow this block.</exception>
+    /// <exception cref="OperationCanceledException">The block was cancelled before its database commit started or before a nested block released its savepoint.</exception>
+    /// <exception cref="Providers.SpoCapabilityMissingException">The provider does not support savepoints or the requested isolation control.</exception>
+    /// <exception cref="T:Frelis.SPO.Core.ObjectSpace.SpoCommitUncertainException">The database commit outcome could not be determined. The ObjectSpace is discarded.</exception>
+    /// <exception cref="T:Frelis.SPO.Core.ObjectSpace.SpoAfterCommitException">A hook or notification failed after the block committed. The exception includes the accepted changes.</exception>
+    /// <exception cref="Exceptions.SpoConstraintViolationException">The provider reported a mapped constraint violation.</exception>
+    /// <exception cref="Exceptions.SpoTransientLockException">A mapped transient lock error escaped the block after any configured retries.</exception>
+    /// <exception cref="Exceptions.SpoTransientException">A mapped transient database error escaped the block after any configured retries.</exception>
     [UnsupportedOSPlatform("browser")]
     void ExecuteInTransaction(Action<ISpoTransactionScope> block, SpoTransactionOptions? options = null, CancellationToken cancellationToken = default);
 
     /// <summary>Runs a block of work in one database transaction and returns the block's value; see <see cref="ExecuteInTransaction(Action{ISpoTransactionScope}, SpoTransactionOptions?, CancellationToken)"/>.</summary>
     /// <typeparam name="TResult">The type of the block's value.</typeparam>
-    /// <param name="block">The work. Its normal end commits the transaction; an exception rolls it back and passes on unchanged.</param>
+    /// <param name="block">The work. Normal completion commits the transaction. An exception rolls it back and propagates, with recognized provider errors mapped to typed exceptions.</param>
     /// <param name="options">The options of this block; null means the defaults of the model.</param>
     /// <param name="cancellationToken">Cancels the block before it starts and before its commit.</param>
     /// <returns>What the block returned, after the commit.</returns>
     /// <remarks>Experimental (D-64).</remarks>
+    /// <inheritdoc cref="ExecuteInTransaction(Action{ISpoTransactionScope}, SpoTransactionOptions?, CancellationToken)" path="/exception"/>
     [UnsupportedOSPlatform("browser")]
     TResult ExecuteInTransaction<TResult>(Func<ISpoTransactionScope, TResult> block, SpoTransactionOptions? options = null, CancellationToken cancellationToken = default);
 
     /// <summary>Runs a block of work in one database transaction; the async twin of <see cref="ExecuteInTransaction(Action{ISpoTransactionScope}, SpoTransactionOptions?, CancellationToken)"/>.</summary>
-    /// <param name="block">The work. Its normal end commits the transaction; an exception rolls it back and passes on unchanged.</param>
+    /// <param name="block">The work. Normal completion commits the transaction. An exception rolls it back and propagates, with recognized provider errors mapped to typed exceptions.</param>
     /// <param name="options">The options of this block; null means the defaults of the model.</param>
     /// <param name="cancellationToken">Cancels the block before it starts and before its commit; the commit itself is never cancelled (D-29).</param>
     /// <remarks>Experimental (D-64).</remarks>
+    /// <inheritdoc cref="ExecuteInTransaction(Action{ISpoTransactionScope}, SpoTransactionOptions?, CancellationToken)" path="/exception"/>
     Task ExecuteInTransactionAsync(Func<ISpoTransactionScope, Task> block, SpoTransactionOptions? options = null, CancellationToken cancellationToken = default);
 
     /// <summary>Runs a block of work in one database transaction and returns the block's value; the async twin of <see cref="ExecuteInTransaction{TResult}"/>.</summary>
     /// <typeparam name="TResult">The type of the block's value.</typeparam>
-    /// <param name="block">The work. Its normal end commits the transaction; an exception rolls it back and passes on unchanged.</param>
+    /// <param name="block">The work. Normal completion commits the transaction. An exception rolls it back and propagates, with recognized provider errors mapped to typed exceptions.</param>
     /// <param name="options">The options of this block; null means the defaults of the model.</param>
     /// <param name="cancellationToken">Cancels the block before it starts and before its commit.</param>
     /// <returns>What the block returned, after the commit.</returns>
     /// <remarks>Experimental (D-64).</remarks>
+    /// <inheritdoc cref="ExecuteInTransaction(Action{ISpoTransactionScope}, SpoTransactionOptions?, CancellationToken)" path="/exception"/>
     Task<TResult> ExecuteInTransactionAsync<TResult>(Func<ISpoTransactionScope, Task<TResult>> block, SpoTransactionOptions? options = null, CancellationToken cancellationToken = default);
 #pragma warning restore RS0026
 }

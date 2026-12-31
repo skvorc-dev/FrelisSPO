@@ -21,6 +21,7 @@ int removed = await space.Query<LogLine>()
 ```
 
 - Runs immediately — inside an open `ExecuteInTransaction` block behind a savepoint, or in its own transaction otherwise — never deferred to `CommitChanges`.
+- Cancellation observed before COMMIT or savepoint release rolls back the call. The ObjectSpace keeps its pending tracked changes. Once COMMIT starts, the database determines the outcome.
 - **Tracked objects are not refreshed:** a versioned bulk update moves the row version, so a later version-checked write from a stale tracked object fails with `SpoConcurrencyException`. An update of only `[SpoNotVersioned]` fields does not move the version, and a class without versioning has no such guard. Reload the affected tracked rows to read the new values. Source: `NotVersionedTests.ABulkUpdateOfOnlySuchFieldsRaisesNoVersionAndAnyOtherFieldDoes`.
 - **Numeric predicates:** the [comparison issue in `0.1.0-alpha.6`](querying.md#where-operators) also affected bulk conditions. Fixed in `0.1.0-alpha.7`; affected older builds require constants of the column’s own type and no narrowing casts.
 - **Query shapes:** `Where`, `IncludeDeleted`, `OnlyDeleted` and `IgnoreFilter`; any other operator (`OrderBy`, `Skip`, `Take`, `Select`, `Join`, `GroupBy`, `Include`) fails with `SPO1013`.

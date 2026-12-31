@@ -23,8 +23,10 @@ public sealed class RawSqlStringAnalyzer : DiagnosticAnalyzer
 
     private const int MaxDepth = 8;
 
+    /// <inheritdoc/>
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = [Diagnostics.RawSqlTextFromValues];
 
+    /// <inheritdoc/>
     public override void Initialize(AnalysisContext context)
     {
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);

@@ -350,6 +350,30 @@ public abstract class QueryFilterSeamTests(ProviderFixture fixture) : Conformanc
     }
 
     [ConformanceFact]
+    public void ADeepIncludeKeepsRowFiltersAndReusesLoadedObjects()
+    {
+        using var alice = Open(Seeded(), Alice);
+
+        var notes = alice.Query<QfNote>().OrderBy(n => n.Id)
+            .Include(n => n.Folder).ThenInclude(f => f!.Notes).ThenInclude(n => n.Tags).ToList();
+
+        Assert.Equal([1, 2, 4], notes.Select(n => n.Id));
+        var folder = Assert.IsType<QfFolder>(notes[0].Folder);
+        Assert.Equal(1, folder.Id);
+        Assert.Same(folder, notes[1].Folder);
+        Assert.Null(notes[2].Folder);
+
+        var children = folder.Notes.OrderBy(n => n.Id).ToList();
+        Assert.Equal([1, 2], children.Select(n => n.Id));
+        Assert.Same(notes[0], children[0]);
+        Assert.Same(notes[1], children[1]);
+
+        var red = Assert.Single(children[0].Tags);
+        Assert.Equal("red", red.Id);
+        Assert.Same(red, Assert.Single(children[1].Tags));
+    }
+
+    [ConformanceFact]
     public void BatchedLazyLoadsLeaveHiddenRowsOut()
     {
         using var alice = Open(Seeded(), Alice);

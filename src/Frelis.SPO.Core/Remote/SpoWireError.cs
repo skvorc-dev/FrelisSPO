@@ -37,6 +37,7 @@ internal sealed record SpoWireError
     /// <summary>
     /// The reason code of a denial (<c>SPO1168</c>): a built-in <c>spo.</c> code or the write gate's own stable code, never a value (card P1.F26.24b).
     /// Of a rejected commit (<c>SPO1081</c>), the first rejection's code when it is one the server sends.
+    /// Of an unsupported protocol version (<c>SPO1208</c>), the requested and supported numeric version labels.
     /// </summary>
     public string? Reason { get; init; }
 

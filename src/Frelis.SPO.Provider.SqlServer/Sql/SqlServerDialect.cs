@@ -79,7 +79,7 @@ internal sealed class SqlServerDialect(string schema) : ISqlDialect
 
     public string ParameterMarker(int index) => Marker(index);
 
-    /// <summary>The marker of the parameter at <paramref name="index"/>; the same for every instance.</summary>
+    /// <summary>Cached parameter markers, indexed by parameter position and shared by every instance.</summary>
     private static readonly string[] Markers = [.. Enumerable.Range(0, 128).Select(static i => "@p" + i)];
 
     public static string Marker(int index) => (uint)index < (uint)Markers.Length ? Markers[index] : "@p" + index;
@@ -753,7 +753,7 @@ internal sealed class SqlServerDialect(string schema) : ISqlDialect
     /// The duplicate key error is caught in the batch, so it must not doom the transaction: an application's connection (D-59) may
     /// run with <c>XACT_ABORT ON</c>, which the batch turns off for itself and turns on again on every path. A transaction that is
     /// doomed anyway (<c>XACT_STATE() = -1</c>) and every other error are thrown again unchanged, so a lock timeout or a deadlock
-    /// still maps to its typed error (<see cref="MapLockError"/>).
+    /// still maps to its typed error (<see cref="MapLockError(Exception)"/>).
     /// </para>
     /// <para>
     /// The start value is read with <c>READCOMMITTED</c>, which under the required <c>READ_COMMITTED_SNAPSHOT</c> reads committed

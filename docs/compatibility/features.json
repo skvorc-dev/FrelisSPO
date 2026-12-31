@@ -111,6 +111,60 @@
     "reproducible_package_build": "tested"
   },
   "evidence": {
+    "existing_column_types": [
+      "ExistingColumnTypeTests and ExistingColumnParityTests exercise catalog-bound columns in reads, predicates and writes. The parity suite compares the logical values and verifies the catalog is unchanged."
+    ],
+    "existing_views": [
+      "ViewCheckOnlyTests installs views outside the factory, checks that missing or incompatible definitions are reported, and queries a matching view without creating it through the factory."
+    ],
+    "update_scripts": [
+      "UpdateScriptTests covers order relative to migrations and seeders, running a script once, storing its history, and retrying a failed script with no partial updates. AppUpdateInterruptionTests covers interruption on SQLite."
+    ],
+    "database_generated_keys": [
+      "DatabaseKeySchemaTests checks provider-generated key forms, generated-key readback, schema validation and reading, changing and deleting rows with a generated key."
+    ],
+    "legacy_system_columns": [
+      "LegacyDeleteMarkerTests checks delete, query, restore and purge with the legacy marker. LegacyLockCounterTests checks version conflicts from an external writer. LegacyAuditColumnTests checks the additive migration and subsequent inserts by an older application."
+    ],
+    "legacy_type_column": [
+      "LegacyTypeColumnTests checks reuse of existing discriminator IDs, allocation for missing type rows, persisted discriminator values and the difference between CheckOnly and migration."
+    ],
+    "database_filled_columns": [
+      "DatabaseValueTests verifies readback of generated column values on SQLite and PostgreSQL and checks earlier tracked values after failed or rolled-back writes."
+    ],
+    "declared_column_defaults": [
+      "ColumnDefaultTests checks live SQLite default readback and preservation of existing values when a default changes. PostgreSqlColumnDefaultGoldenTests and SqlServerColumnDefaultGoldenTests check generated SQL without executing it on those providers."
+    ],
+    "database_schemas": [
+      "SchemaNameTests runs against PostgreSQL and checks named-schema migrations and saving, including, reading and deleting objects across schemas."
+    ],
+    "sqlite": [
+      "The SQLite fixture runs QueryTests, ConcurrencyTests, MigrationRunnerTests and ValueRoundTripTests against SQLite, covering queries, conflicting writes, migration replay and scalar values."
+    ],
+    "postgresql": [
+      "The PostgreSQL fixture runs QueryTests, ConcurrencyTests, MigrationRunnerTests and ValueRoundTripTests against PostgreSQL, covering queries, conflicting writes, migration replay and scalar values."
+    ],
+    "sqlserver": [
+      "The SQL Server fixture runs QueryTests, ConcurrencyTests, MigrationRunnerTests and ValueRoundTripTests against SQL Server, covering queries, conflicting writes, migration replay and scalar values."
+    ],
+    "objectspace_clone": [
+      "CloneTests checks that clones copy scalar values and three levels of owned objects, keep external references and links, create supported keys, and leave no new objects when validation or cancellation stops the clone."
+    ],
+    "middle_tier": [
+      "ClientRoundTripTests exercises the client and host over the in-process HTTP pipeline. SampleSmokeTests verifies the sample client flow through the sample server, including sign-in and persisted writes."
+    ],
+    "entity_id_and_setter_code_fixes": [
+      "NewEntityIdCodeFixTests checks new and duplicate IDs, registry updates and preservation of field identities. UntrackedSetterCodeFixTests checks generated tracking calls and leaves custom setter logic for manual editing."
+    ],
+    "availability_monitor": [
+      "AvailabilityMonitorTests checks retry schedules, state transitions and recovery. AvailabilityLayerTests checks per-layer monitor ownership and disposal. AvailabilityStartupTests checks startup refusal and cancellation when the database is unavailable."
+    ],
+    "browser_local_sqlite": [
+      "scripts/platforms/wasm-sqlite.sh publishes the SQLite browser sample and runs its headless browser verifier. The verifier checks the result checksum and, where browser storage is available, reloads the page and checks the committed data again."
+    ],
+    "runtime_message_localization": [
+      "RuntimeTranslationTests checks culture fallback, application overrides, regional precedence, placeholder validation and preservation of literal runtime error codes."
+    ],
     "mcp_development_sql_tools": [
       "scripts/test_mcp_tool.py exercises connection-free SQLite LINQ and migration previews and installed-tool SELECT authorization against a local SQLite file, with bound parameters and protected-column and write refusals"
     ],
@@ -145,7 +199,7 @@
     "data_layer_configuration": [
       "Tests.Conformance, run on SQLite, PostgreSQL and SQL Server: DataLayerTests (default and named layers, subsets, activation, migrate and migration status through the factory, system ObjectSpace), ModelDefinitionTests",
       "Layers resolved at run time (experimental): ResolvedDataLayerTests (Tests.Conformance, on SQLite, PostgreSQL and SQL Server), SqliteResolvedLayerTests (eviction, the bound, no connection string in messages), ResolvedLayerScopeTests (Tests.Hosting)",
-      "Tests.Hosting: AddSpoTests, ConfigurationReaderTests (every key, the unknown-key rule, connection strings never in messages), ScopedObjectSpaceTests, StartupCheckTests, LoggerTraceTests",
+      "Tests.Hosting: AddSpoTests, ConfigurationReaderTests (known settings, unknown keys, and value-free diagnostics for missing or unknown configured database providers), ScopedObjectSpaceTests, StartupCheckTests, LoggerTraceTests",
       "In-process request lifetime: ClientRoundTripTests and RemoteBarrierTests assert that the server disposes the request ObjectSpace before the response completion callbacks run",
       "Provider factories and keys: SpoProviderRegistryTests (Tests.Unit), ProviderRegistryGenerationTests (Tests.Generators), SqliteDataLayerTests, PostgreSqlDataLayerOwnershipTests, SqlServerDataLayerChoiceTests",
       "SQLite pooled memory validation: SchemaCheckOnceTests covers warm physical reuse, fresh handles, unpooled and temporary-schema fallback, and refusal after catalog changes on sync and async opens. File coverage includes index definitions and fallback with temporary or attached schemas.",
@@ -319,7 +373,8 @@
       "SignInTests covers password and external identity sign-in, lockout, concurrency, continuation expiry, tenant isolation, stamp-preserving credential upgrades and redacted failure audit events on SQLite. SecurityQueryFilterTests pins the internal sign-in state read grants and exclusions. Live PostgreSQL and SQL Server are left to the provider gate."
     ],
     "users_roles_login": [
-      "Umbrella for built-in users, roles and sign-in: the evidence of user_administration, password_external_signin, authenticator_recovery and passkey_sign_in. Not included: a public API to create or edit roles at runtime, and screens (site/security.md)."
+      "UserServiceTests, RoleServiceTests, SignInTests, SecondFactorTests and PasskeyTests exercise user and role services and password, external, second-factor and passkey sign-in.",
+      "This entry combines user_administration, role_administration, password_external_signin, authenticator_recovery and passkey_sign_in. Applications supply their own user interface (site/security.md)."
     ],
     "role_administration": [
       "Tests.Security: RoleServiceTests exercises sync and async data-role snapshots, no-op saves, concurrency, permission refresh, tenant isolation, stored problem rows, role deletion in both identity modes, and the existing commit rights. SQLite runs locally; the same suite is registered for PostgreSQL and SQL Server."
@@ -360,7 +415,7 @@
       "Tests.Generators: SqlResultGenerationTests, RawSqlStringAnalyzerTests (SPO0077)"
     ],
     "bulk_update_delete": [
-      "Tests.Conformance, run on SQLite, PostgreSQL and SQL Server: BulkStatementTests, BulkGuardTests, BulkAuditTests (the row limit, the event, purge, one audit entry per changed row at levels Changes and Values, the entries in the seal chain, refusal of a hierarchy class and of link-row removal), AuditCoverageTests (a raw write on an audited class is refused, SPO1383, a bulk call is audited), BulkSetTargetTests (protected set targets, declared text lengths, and copies between columns of another size, type or stored form are refused before any SQL)"
+      "Tests.Conformance, run on SQLite, PostgreSQL and SQL Server: BulkStatementTests, BulkGuardTests, BulkAuditTests (the row limit, the event, purge, one audit entry per changed row at levels Changes and Values, the entries in the seal chain, refusal of a hierarchy class and of link-row removal), AuditCoverageTests (a raw write on an audited class is refused, SPO1383, a bulk call is audited), BulkSetTargetTests (protected set targets, declared text lengths, and copies between columns of another size, type or stored form are refused before any SQL), CommitRetryTests (a bulk update, bulk delete or raw write canceled before COMMIT rolls back and the ObjectSpace remains usable)"
     ],
     "raw_sql_write": [
       "Tests.Conformance, run on SQLite, PostgreSQL and SQL Server: RawSqlWriteTests, AuditCoverageTests (a raw write on an audited class is refused, SPO1383); RawSqlWriteTests also prove AcceptUnaudited, the one RawWrite entry in the statement's transaction, GetStateAt unknown and Revert refused across it, and notification of each declared security-relevant class",
@@ -385,9 +440,9 @@
       "Tests.MiddleTier: FailureLogTests (provider value error codes and every nested aggregate branch in sanitized failure logs)"
     ],
     "connection_resilience": [
-      "Tests.Conformance, run on SQLite by Tests.SQLite (the PostgreSQL and SQL Server wrappers run in the test gate): TransientErrorTests, TransactionBlockTests, AvailabilityTests, RetryTests (the retry of whole reads: once and twice, the maximum, the back-off cap, the per-call timeout, cancellation, nothing in a block or on an application connection, the counter and the warning), CommitRetryTests (the retry of whole commits)",
+      "Tests.Conformance, run on SQLite by Tests.SQLite (the PostgreSQL and SQL Server wrappers run in the test gate): TransientErrorTests, TransactionBlockTests, AvailabilityTests, RetryTests (the retry of whole reads: once and twice, the maximum, the back-off cap, the per-call timeout, cancellation, nothing in a block or on an application connection, the counter and the warning), CommitRetryTests (whole commits, a fresh connection after an interrupted save, and no retry of an uncertain commit)",
       "Tests.SQLite: SqliteTransientDialectTests",
-      "Tests.SqlServer: SqlServerOpenFailureDialectTests (offline connection-open classification, including Windows native connection refusal and wait timeout)"
+      "Tests.SqlServer: SqlServerOpenFailureDialectTests (connection-open classification, including Windows native connection refusal and wait timeout), SqlServerTransientDialectTests (managed TCP connection termination after a request may have been sent)"
     ],
     "application_connection": [
       "Tests.Conformance, run on SQLite by Tests.SQLite and on PostgreSQL by Tests.PostgreSQL: ApplicationConnectionTests"
@@ -536,7 +591,7 @@
       "ConformanceMetadataTests checks capability coverage, ContractObjectSpaceTests and ContractQueryTests run against the package, and LocklessRowLockTests exercises capability skips"
     ],
     "reproducible_package_build": [
-      "tests/PackageSmoke/verify_packages.py checks metadata, dependency groups, bundled resources, Source Link, and repeat archive hashes"
+      "tests/PackageSmoke/verify_packages.py checks metadata, dependency groups, bundled resources and Source Link. With --compare, it checks archive hashes against an independent pack output."
     ]
   },
   "since": {

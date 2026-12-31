@@ -11,6 +11,41 @@ internal static class SpoWireProtocol
 
     public const string VersionSegment = "v1";
 
+    internal const string RouteUnknownCode = "SPO1208";
+    private const string VersionMismatchPrefix = "spo.protocol-version.";
+
+    // Only canonical numeric segments can be echoed, even when the remaining route contains arbitrary input.
+    internal static string? VersionMismatchReason(string? route)
+    {
+        var requested = route.AsSpan();
+        var slash = requested.IndexOf('/');
+        if (slash >= 0)
+            requested = requested[..slash];
+        return IsVersionSegment(requested) && !requested.SequenceEqual(VersionSegment)
+            ? $"{VersionMismatchPrefix}{requested}.{VersionSegment}"
+            : null;
+    }
+
+    internal static bool TryReadVersionMismatch(string? reason, out string requested, out string supported)
+    {
+        requested = supported = string.Empty;
+        if (reason is null || !reason.StartsWith(VersionMismatchPrefix, StringComparison.Ordinal))
+            return false;
+        var versions = reason.AsSpan(VersionMismatchPrefix.Length);
+        var separator = versions.IndexOf('.');
+        if (separator < 0 || !IsVersionSegment(versions[..separator]) || !IsVersionSegment(versions[(separator + 1)..])
+            || versions[..separator].SequenceEqual(versions[(separator + 1)..]))
+            return false;
+        requested = versions[..separator].ToString();
+        supported = versions[(separator + 1)..].ToString();
+        return true;
+    }
+
+    private static bool IsVersionSegment(ReadOnlySpan<char> segment) =>
+        segment.Length is >= 2 and <= 11 && segment[0] == 'v' && (segment.Length == 2 || segment[1] != '0')
+        && segment[1..].IndexOfAnyExceptInRange('0', '9') < 0
+        && int.TryParse(segment[1..], NumberStyles.None, CultureInfo.InvariantCulture, out _);
+
     public const string SessionRoute = "session";
     public const string ReadRoute = "read";
     public const string ScalarRoute = "scalar";

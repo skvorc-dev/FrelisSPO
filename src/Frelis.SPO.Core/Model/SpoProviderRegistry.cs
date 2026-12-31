@@ -49,14 +49,18 @@ public static class SpoProviderRegistry
         }
     }
 
+    /// <summary>Looks up a provider without including a configuration value in an error.</summary>
+    internal static ISpoProviderFactory? Find(string key)
+    {
+        lock (Gate)
+            return Factories.GetValueOrDefault(key);
+    }
+
     /// <summary>The factory of a key; an unknown key is SPO1133, which lists the registered keys.</summary>
     internal static ISpoProviderFactory Resolve(string key)
     {
-        lock (Gate)
-        {
-            if (Factories.TryGetValue(key, out var factory))
-                return factory;
-        }
+        if (Find(key) is { } factory)
+            return factory;
         var known = Keys;
         throw new SpoModelException(SpoModelException.UnknownProviderKey,
             CoreMessages.ModelUnknownProviderKey(key, known.Count == 0 ? "-" : string.Join(", ", known)));

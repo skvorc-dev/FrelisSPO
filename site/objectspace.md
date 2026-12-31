@@ -247,7 +247,7 @@ A database call can be cancelled by any of these:
 - a per-call timeout or a request-aborted token given when the ObjectSpace is opened:
 
 ```csharp
-using var space = model.OpenObjectSpace(connectionString, new SpoObjectSpaceOptions
+using var space = model.OpenObjectSpace(connectionString: connectionString, options: new SpoObjectSpaceOptions
 {
     Timeout = TimeSpan.FromSeconds(30),          // for each database call, not for the lifetime of the ObjectSpace
     RequestAborted = httpContext.RequestAborted, // the web request went away
@@ -279,4 +279,3 @@ Source: `TraceTests`.
 
 - Blocks on a nested ObjectSpace: refused (`SPO1300`), see [Nested ObjectSpace](nested.md). Transactions that span several commits and row locks are on the [Transactions](transactions.md) page.
 - The factory and dependency injection are described in [Data layers](data-layers.md). Nested and non-persistent ObjectSpaces are on their own pages: [Nested ObjectSpace](nested.md), [Non-persistent classes and ObjectSpace](non-persistent.md). The commit result is described [here](commit-result.md).
-- An opt-in for searches over pending changes is planned for the developer preview.

@@ -44,6 +44,25 @@ class ErrorCatalogTests(unittest.TestCase):
     def test_catalog_accepts_all_four_complete_cultures(self):
         self.assertEqual(validate_error_catalog(self.root), [])
 
+    def test_runtime_code_also_used_by_compiler_needs_both_resource_registrations(self):
+        self.write("src/Compiler.cs", 'private static readonly DiagnosticDescriptor CrossLayer = Error("SPO1001");')
+        problems = validate_error_catalog(self.root)
+        self.assertIn("DiagnosticMessages.resx: missing SPO1001_Title", problems)
+        self.assertIn("DiagnosticMessages.resx: missing SPO1001_Message", problems)
+
+        messages = ANALYZER_MESSAGES.replace("</root>", """
+  <data name="SPO1001_Title"><value>Missing database capability</value></data>
+  <data name="SPO1001_Message"><value>Use a compatible provider</value></data>
+</root>
+""")
+        for suffix in ("", ".de", ".hr", ".es"):
+            self.write(f"src/DiagnosticMessages{suffix}.resx", messages)
+        self.assertEqual(validate_error_catalog(self.root), [])
+
+        for suffix in ("", ".de", ".hr", ".es"):
+            self.write(f"src/CoreMessages{suffix}.resx", "<root />")
+        self.assertIn("SPO1001: missing runtime error-code resource registration", validate_error_catalog(self.root))
+
     def test_missing_localized_analyzer_message_is_rejected(self):
         self.write("src/DiagnosticMessages.es.resx", ANALYZER_MESSAGES.replace(
             '<data name="SPO0001_Message"><value>Declare the entity partial</value></data>', "",

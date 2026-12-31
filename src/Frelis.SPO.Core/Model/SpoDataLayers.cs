@@ -8,8 +8,9 @@ namespace Frelis.SPO.Core.Model;
 /// <remarks>
 /// <para>
 /// Experimental (D-64). <c>SpoDataLayers.Create(d =&gt; d.Default(definition, provider, connectionString).Add("archive", subset, provider2, archive))</c>
-/// binds each layer's definition to its provider at once (provider limits and capabilities are checked here) and does no database work:
-/// a layer activates at <see cref="ISpoObjectSpaceFactory.ActivateAsync"/> or at the first database call of one of its ObjectSpaces.
+/// binds each fixed layer to its provider at once, checking provider limits and capabilities without opening the database. A resolved
+/// layer binds when the factory acquires a target. Fixed layers activate at explicit factory activation or on their first database call.
+/// Resolved targets activate at explicit activation for their target key or on their first database call.
 /// </para>
 /// <para>The factory is meant to live as long as the application: one per application, safe to share between threads.</para>
 /// </remarks>
@@ -18,7 +19,8 @@ public static class SpoDataLayers
     /// <summary>Creates the factory.</summary>
     /// <param name="configure">Registers the default layer (required) and any named layers.</param>
     /// <returns>The factory; dispose it when the application ends.</returns>
-    /// <exception cref="ArgumentException">No default layer was registered.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="configure"/> is null.</exception>
+    /// <exception cref="ArgumentException">No default layer was registered, or a fixed layer selected zero or multiple providers.</exception>
     /// <exception cref="Frelis.SPO.Abstractions.Providers.SpoCapabilityMissingException">A layer's provider lacks a required capability (SPO1001).</exception>
     /// <exception cref="SpoModelException">A layer's definition does not fit its provider, for example a name over the identifier limit (SPO1003).</exception>
     public static ISpoObjectSpaceFactory Create(Action<SpoDataLayersBuilder> configure)

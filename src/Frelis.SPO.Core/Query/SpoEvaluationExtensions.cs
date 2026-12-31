@@ -17,6 +17,7 @@ public static class SpoEvaluationExtensions
     /// <param name="aggregate">Count, LongCount or Any directly over the query parameter, or Sum, Min, Max or Average with a selector.</param>
     /// <returns>The aggregate result with the same empty-set rules as the corresponding LINQ query.</returns>
     /// <exception cref="SpoQueryNotSupportedException">The expression is not one supported aggregate directly over the input query.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="space"/>, <paramref name="filter"/>, or <paramref name="aggregate"/> is null.</exception>
     /// <remarks>Experimental (D-64).</remarks>
     [UnsupportedOSPlatform("browser")]
     public static TResult Evaluate<T, TResult>(this ISpoObjectSpace space, SpoFilter filter, Expression<Func<IQueryable<T>, TResult>> aggregate)
@@ -27,8 +28,12 @@ public static class SpoEvaluationExtensions
     }
 
     /// <summary>Asynchronously evaluates one aggregate over the visible rows that match a filter.</summary>
-    /// <inheritdoc cref="Evaluate{T,TResult}" path="/typeparam|/param|/returns|/exception|/remarks"/>
+    /// <inheritdoc cref="Evaluate{T,TResult}" path="/typeparam|/returns|/exception|/remarks"/>
+    /// <param name="space">The ObjectSpace that owns the query and its read scope.</param>
+    /// <param name="filter">The filter applied before aggregation.</param>
+    /// <param name="aggregate">The supported aggregate expression over the filtered query.</param>
     /// <param name="cancellationToken">Cancels the query.</param>
+    /// <exception cref="OperationCanceledException">The cancellation token was canceled.</exception>
     public static Task<TResult> EvaluateAsync<T, TResult>(this ISpoObjectSpace space, SpoFilter filter,
         Expression<Func<IQueryable<T>, TResult>> aggregate, CancellationToken cancellationToken = default)
         where T : class

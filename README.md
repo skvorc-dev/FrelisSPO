@@ -19,20 +19,21 @@ It is built for modern .NET only: it targets the newest .NET LTS (today .NET 10 
 
 ## Try it
 
-The packages are on the [0.1.0-alpha.10 release page](https://github.com/skvorc-dev/FrelisSPO/releases/tag/v0.1.0-alpha.10), not on NuGet.
+Download the `.nupkg` files from the [0.1.0-alpha.10 release page](https://github.com/skvorc-dev/FrelisSPO/releases/tag/v0.1.0-alpha.10)
+into a folder named `frelis-packages`. With the .NET 10 SDK installed, run these commands from its parent directory
+outside the repository checkout.
 
 ```bash
-# Create the project outside any clone of this repository: its nuget.config allows nuget.org only.
-# download the .nupkg files from the release into ./frelis-packages, then:
-dotnet nuget add source "$PWD/frelis-packages" -n frelis-local
-dotnet new console -n TryFrelis && cd TryFrelis
-dotnet add package Frelis.SPO.Core --version 0.1.0-alpha.10
-dotnet add package Frelis.SPO.Provider.SQLite --version 0.1.0-alpha.10
+dotnet new console -n TryFrelis -f net10.0
+cd TryFrelis
+dotnet add package Frelis.SPO.Core --version 0.1.0-alpha.10 --no-restore
+dotnet add package Frelis.SPO.Provider.SQLite --version 0.1.0-alpha.10 --no-restore
+dotnet restore --source ../frelis-packages --source https://api.nuget.org/v3/index.json
 ```
 
-The source generator ships inside `Frelis.SPO.Core` as an analyzer, so there is nothing else to install. Paste the
-[first look](#a-first-look) below into `Program.cs`, or start from the [samples](samples/README.md) (SQLite and PostgreSQL;
-[getting started](site/first-steps.md)). It needs .NET 10.
+`Frelis.SPO.Core` includes the source generator. Paste the [first look](#a-first-look) below into `Program.cs`, then run
+`dotnet run --no-restore`. The example creates `invoices.db` and saves an invoice. See the [first steps](site/first-steps.md)
+for a longer walkthrough or the [samples](samples/README.md) for SQLite and PostgreSQL projects.
 
 ## What works today, and what does not
 

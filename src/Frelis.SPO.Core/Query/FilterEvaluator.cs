@@ -386,6 +386,10 @@ internal sealed class FilterEvaluator
         public void Clear()
         {
             Context = null;
+            Entity = null;
+            Original = false;
+            Company = null;
+            slotColumns = null;
             Array.Clear(values); // drop the strings and byte arrays, so a reused row keeps nothing alive
         }
 

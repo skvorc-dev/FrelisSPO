@@ -34,6 +34,22 @@ public sealed class SqlServerTransientDialectTests
     }
 
     [Fact]
+    public void AManagedTcpConnectionTerminationHasAnUncertainSendPhase()
+    {
+        const string terminated = "Transport error (provider: TCP Provider, error: 2 - Connection was terminated)";
+        var server = SqlServerTestErrors.Create(0, 20, terminated);
+        Assert.Equal(terminated, server.Errors[0].Message);
+
+        var mapped = Assert.IsType<SpoTransientException>(Dialect.MapTransientError(server));
+
+        Assert.Equal(SpoTransientPhase.AfterSend, mapped.Phase);
+        Assert.Same(server, mapped.InnerException);
+        Assert.Null(Dialect.MapTransientError(SqlServerTestErrors.Create(0, 16, terminated)));
+        Assert.Null(Dialect.MapTransientError(SqlServerTestErrors.Create(0, 20, "Unrelated driver error")));
+        Assert.Null(Dialect.MapTransientError(SqlServerTestErrors.Create(0, 20, "TCP Provider, error: 40 - Failed. Detail: 2 - Other.")));
+    }
+
+    [Fact]
     public void OneNumberThatMayHaveArrivedLaterMakesTheWholeAnswerAfterSend()
     {
         var inner = new InvalidOperationException("x");

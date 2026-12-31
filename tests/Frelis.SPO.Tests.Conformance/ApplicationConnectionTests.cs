@@ -1,6 +1,7 @@
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Model;
+using Frelis.SPO.Core.Query;
 using Xunit;
 
 namespace Frelis.SPO.Tests.Conformance;
@@ -185,6 +186,51 @@ public abstract class ApplicationConnectionTests(ProviderFixture fixture) : Conf
         Assert.Equal(2, CountIn(app, "LiteNote")); // the application's row and the first block's
         app.Commit();
         Assert.Equal(2, Committed("LiteNote"));
+    }
+
+    [ConformanceFact]
+    public async Task AFailedNestedBlockLeavesTheApplicationTransactionUsableAndItsRollbackUndoesTheRest()
+    {
+        var model = Prepared();
+        using var app = Db.OpenApplicationConnection();
+        app.Begin();
+        app.Execute("INSERT INTO \"LiteNote\" (\"Id\", \"Text\", \"Rank\") VALUES (" + Db.GuidLiteral(Guid.NewGuid()) + ", 'app work', 1)");
+
+        await using (var space = app.OpenObjectSpace(model, inTransaction: true))
+        {
+            await space.ExecuteInTransactionAsync(async _ =>
+            {
+                var kept = space.CreateObject<LiteNote>(Guid.NewGuid());
+                (kept.Text, kept.Rank) = ("outer work", 2);
+                await space.CommitChangesAsync();
+
+                LiteNote? rejected = null;
+                var failure = new InvalidOperationException("stop nested block");
+                Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(() => space.ExecuteInTransactionAsync(async _ =>
+                {
+                    rejected = space.CreateObject<LiteNote>(Guid.NewGuid());
+                    (rejected.Text, rejected.Rank) = ("nested work", 3);
+                    await space.CommitChangesAsync();
+                    Assert.Equal(3, await space.Query<LiteNote>().CountAsync());
+                    throw failure;
+                })));
+
+                Assert.True(space.IsNewObject(rejected!));
+                Assert.Equal(["app work", "outer work"], await space.Query<LiteNote>().OrderBy(note => note.Rank)
+                    .Select(note => note.Text).ToListAsync());
+                space.Delete(rejected!);
+
+                var later = space.CreateObject<LiteNote>(Guid.NewGuid());
+                (later.Text, later.Rank) = ("continued work", 4);
+                await space.CommitChangesAsync();
+            });
+        }
+
+        Assert.True(app.IsOpen);
+        Assert.Equal(3, CountIn(app, "LiteNote"));
+        app.Rollback();
+        Assert.Equal(0, CountIn(app, "LiteNote"));
+        Assert.Equal(0, Committed("LiteNote"));
     }
 
     [ConformanceFact]

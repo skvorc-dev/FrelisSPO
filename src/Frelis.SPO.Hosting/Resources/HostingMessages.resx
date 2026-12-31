@@ -78,6 +78,13 @@
     <value>The connection string that '{0}' names is not in ConnectionStrings (SPO1140). The name is not repeated here.</value>
     <comment>Error codes: SPO1140</comment>
   </data>
+  <data name="DatabaseMissing" xml:space="preserve">
+    <value>Set '{0}' to a registered provider key or choose the provider in code.</value>
+  </data>
+  <data name="DatabaseNotRegistered" xml:space="preserve">
+    <value>The setting '{0}' does not select a registered provider (SPO1133). Registered keys: {1}. Reference the provider package or choose the provider in code.</value>
+    <comment>Error codes: SPO1133</comment>
+  </data>
   <data name="ProviderTwice" xml:space="preserve">
     <value>The data layer '{0}' names a database in configuration and also chooses a provider in code. Set o.Database = null in the configure action to use the provider chosen in code, or remove the provider chosen in code.</value>
   </data>

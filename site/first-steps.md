@@ -6,16 +6,15 @@ This example uses two entity classes, one factory and a SQLite database created 
 
 ## Start with a template
 
-The templates are available since `0.1.0-alpha.7`.
-
-Build and pack `Frelis.SPO.Templates` from the repository with the matching Core, Abstractions and SQLite packages.
-Install the local template package and make the library packages available on a local NuGet feed. The same build and feed
-setup is exercised by [the template gate](https://github.com/skvorc-dev/FrelisSPO/blob/main/scripts/test-templates.sh).
+The templates are available since `0.1.0-alpha.7`. Download the `.nupkg` files from the
+[0.1.0-alpha.10 release page](https://github.com/skvorc-dev/FrelisSPO/releases/tag/v0.1.0-alpha.10) into `frelis-packages`.
+Run the commands below from its parent directory, outside the repository checkout. Use matching template and library
+package versions if you are working from a different release or a local pack.
 
 ```bash
-dotnet new install ./Frelis.SPO.Templates.*.nupkg
+dotnet new install ./frelis-packages/Frelis.SPO.Templates.0.1.0-alpha.10.nupkg
 dotnet new spo-app -n Notes
-dotnet restore Notes --source /path/to/local/feed --source https://api.nuget.org/v3/index.json
+dotnet restore Notes --source ./frelis-packages --source https://api.nuget.org/v3/index.json
 dotnet run --project Notes --no-restore
 ```
 
@@ -40,7 +39,7 @@ dotnet new console -n Shop -f net10.0
 cd Shop
 dotnet add package Frelis.SPO.Core --version 0.1.0-alpha.10 --no-restore
 dotnet add package Frelis.SPO.Provider.SQLite --version 0.1.0-alpha.10 --no-restore
-dotnet restore --source /path/to/local/feed --source https://api.nuget.org/v3/index.json
+dotnet restore --source ../frelis-packages --source https://api.nuget.org/v3/index.json
 ```
 
 Use the version in your feed if it differs from the example. Replace the generated `Program.cs` with steps 2 through 5, then run `dotnet run --no-restore`.
@@ -178,7 +177,7 @@ memory: for example, SQLite stores a `decimal` as text, so filtering or sorting 
 
 ## 6. The same, asynchronously
 
-This block uses `factory` and `adaId` from the preceding example.
+Append this block to `Program.cs`. It uses `factory` and `adaId` from the preceding example. Each run inserts a new customer and order into `shop.db`. To see the output from one customer, append this step before the first run or use a new database file.
 
 ```csharp
 await using (var space = factory.CreateObjectSpace())

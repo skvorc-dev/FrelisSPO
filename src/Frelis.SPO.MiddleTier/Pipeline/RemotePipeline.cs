@@ -118,7 +118,11 @@ internal sealed class RemotePipeline(SpoMiddleTierOptions options, RemoteOperati
     public Task UnknownAsync(HttpContext http) =>
         !Authenticated(http)
             ? WriteErrorAsync(http, StatusCodes.Status401Unauthorized, new SpoWireError { Code = RemoteErrorCodes.AuthenticationRequired })
-            : WriteErrorAsync(http, StatusCodes.Status404NotFound, new SpoWireError { Code = RemoteErrorCodes.RouteUnknown });
+            : WriteErrorAsync(http, StatusCodes.Status404NotFound, new SpoWireError
+            {
+                Code = RemoteErrorCodes.RouteUnknown,
+                Reason = SpoWireProtocol.VersionMismatchReason(http.Request.RouteValues["rest"] as string),
+            });
 
     // The request log keeps a marker for RequestLogRetention plus RequestIdFutureSkew (the age is read on the system clock, which made the id), so an id is answered from a marker or applied once, and it must not
     // outlive its marker: a commit or action id whose own time (UUIDv7) is older than the retention, and any id far ahead of the clock, is

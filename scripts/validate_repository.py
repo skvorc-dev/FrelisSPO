@@ -20,17 +20,24 @@ for field in ("providers", "features"):
         assert status in allowed, f"Unknown feature status: {field}.{name}={status}"
 import re
 
-# A feature declared tested names the test classes that prove it, and each of them exists (S-09).
+# Implemented capabilities name the tests that exercise them, including experimental ones (S-09).
 evidence = capabilities.get("evidence", {})
+evidence_statuses = {"implemented", "experimental", "tested", "provider-verified", "release-ready"}
+claims = capabilities["providers"] | capabilities["features"]
 test_sources = "\n".join(f.read_text(encoding="utf-8") for f in (root / "tests").rglob("*.cs") if "/obj/" not in f.as_posix() and "/bin/" not in f.as_posix())
-for name, status in capabilities["features"].items():
-    if status in ("tested", "provider-verified", "release-ready"):
-        assert evidence.get(name), f"features.{name} is {status} but has no evidence"
+for name, status in claims.items():
+    if status in evidence_statuses:
+        assert evidence.get(name), f"{name} is {status} but has no evidence"
 for name, entries in evidence.items():
-    assert capabilities["features"].get(name) in ("tested", "provider-verified", "release-ready"), f"evidence.{name} is for a feature that is not tested"
-    for entry in entries:
-        for test_class in re.findall(r"\b([A-Z][A-Za-z]+Tests)\b", entry):
-            assert re.search(rf"class {test_class}\b", test_sources), f"evidence.{name}: test class {test_class} not found"
+    assert claims.get(name) in evidence_statuses, f"evidence.{name} does not refer to an implemented capability"
+    description = "\n".join(entries)
+    test_classes = re.findall(r"\b([A-Z][A-Za-z0-9]+Tests)\b", description)
+    test_scripts = re.findall(r"\b((?:scripts|tests)/[\w/.-]+\.(?:py|sh))\b", description)
+    assert test_classes or test_scripts, f"evidence.{name} does not name a test class or script"
+    for test_class in test_classes:
+        assert re.search(rf"class {test_class}\b", test_sources), f"evidence.{name}: test class {test_class} not found"
+    for script in test_scripts:
+        assert (root / script).is_file(), f"evidence.{name}: test script {script} not found"
 
 architecture = root / "docs/architecture"
 overview = (architecture / "OVERVIEW.md").read_text(encoding="utf-8")

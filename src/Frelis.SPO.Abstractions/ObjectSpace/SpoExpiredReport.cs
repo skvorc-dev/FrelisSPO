@@ -2,6 +2,9 @@ namespace Frelis.SPO.Abstractions.ObjectSpace;
 
 /// <summary>A data subject who has no non-null personal-data fields left in storage (D-94, card P1.F17.5).</summary>
 /// <remarks>Experimental (D-64).</remarks>
+/// <param name="Entity">The entity CLR name.</param>
+/// <param name="SubjectKey">The recorded key of the data subject.</param>
+/// <param name="CompanyId">The owner company identifier, or null for a shared subject.</param>
 public sealed record SpoExpiredSubject(string Entity, string SubjectKey, Guid? CompanyId);
 
 /// <summary>

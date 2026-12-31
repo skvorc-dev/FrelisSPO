@@ -31,10 +31,12 @@ public sealed class SpoAuditSnapshot<T> where T : SPOLiteObject
     public IReadOnlyDictionary<string, SpoAuditFieldState> Fields { get; }
 
     /// <summary>Gets the reconstructed state of a field by its current property name, or null if not present.</summary>
+    /// <param name="propertyName">The mapped property name.</param>
     public SpoAuditFieldState? GetField(string propertyName) =>
         Fields.TryGetValue(propertyName, out var state) ? state : null;
 
     /// <summary>Gets the reconstructed state of a field by its stable <c>[SpoField]</c> number, or null if not present.</summary>
+    /// <param name="fieldNumber">The stable field number of the property.</param>
     public SpoAuditFieldState? GetFieldByNumber(int fieldNumber) =>
         byNumber.TryGetValue(fieldNumber, out var state) ? state : null;
 }

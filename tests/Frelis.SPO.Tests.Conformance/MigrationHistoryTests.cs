@@ -1,3 +1,4 @@
+using Frelis.SPO.Abstractions.Migrations;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Model;
@@ -212,6 +213,82 @@ public abstract class MigrationHistoryTests(ProviderFixture fixture) : Conforman
 
         Assert.Equal("SPO1043", ex.Code);
         Assert.Equal("crm", ex.Name);
+    }
+
+    private sealed class BumpVisitVersion(string provider, string sql) : SpoMigration
+    {
+        protected override void Up(SpoMigrationBuilder migration) => migration.Sql(provider, sql);
+    }
+
+    [ConformanceTheory]
+    [InlineData(SpoSchemaMode.RequireCurrent)]
+    [InlineData(SpoSchemaMode.Migrate)]
+    public async Task AnOlderApplicationCannotWriteAfterADataOnlyUpgrade(SpoSchemaMode mode)
+    {
+        Stamp();
+        using (var baseline = Open(SpoSchemaMode.RequireCurrent))
+        {
+            var visit = baseline.CreateObject<Visit>();
+            visit.Day = new DateOnly(2026, 12, 1);
+            visit.Start = new TimeOnly(9, 0);
+            baseline.CommitChanges();
+        }
+
+        var provider = NewProvider();
+        var bump = new BumpVisitVersion(provider.Name, Db.NativeSql("UPDATE \"Visit\" SET \"Version\" = \"Version\" + 1"));
+        var registration = new SpoMigrationRegistration("app", 1, "BumpVisitVersion", bump);
+        var newer = new SpoModelBuilder().AddModule<VisitModule>().UseMigrations([registration]).Build(provider);
+        await Db.ApplyMigrationsAsync(newer);
+
+        var schema = Db.SchemaFingerprint();
+        var historySql = $"SELECT * FROM \"{HistoryTable}\" ORDER BY \"stream\", \"version\"";
+        var history = Db.Rows(historySql);
+        var dataSql = "SELECT * FROM \"Visit\" ORDER BY \"Id\"";
+        var data = Assert.Single(Db.Rows(dataSql));
+        Assert.Equal(2, history.Count);
+        Assert.Equal(2L, Convert.ToInt64(Db.Scalar("SELECT \"Version\" FROM \"Visit\"")));
+
+        ISpoObjectSpaceFactory Older() =>
+            Db.CreateFactory(new SpoModelBuilder().AddModule<VisitModule>().Define(), options => options.SchemaMode = mode);
+
+        void AssertDatabaseUnchanged()
+        {
+            Assert.Equal(schema, Db.SchemaFingerprint());
+            Assert.Equal(data.ToArray(), Assert.Single(Db.Rows(dataSql)).ToArray());
+            var after = Db.Rows(historySql);
+            Assert.Equal(history.Count, after.Count);
+            for (var i = 0; i < history.Count; i++)
+                Assert.Equal(history[i].ToArray(), after[i].ToArray());
+            Assert.Equal(SpoMigrationState.Current, Db.GetMigrationStatus(newer).State);
+        }
+
+        using (var older = Older())
+        {
+            Assert.Equal(SpoMigrationState.Newer, (await older.GetMigrationStatusAsync()).State);
+            AssertNewer(await Assert.ThrowsAsync<SpoMigrationStateException>(() => older.ActivateAsync()));
+        }
+        AssertDatabaseUnchanged();
+
+        using (var writeFirst = Older())
+        {
+            AssertNewer(await Assert.ThrowsAsync<SpoMigrationStateException>(async () =>
+            {
+                await using var space = writeFirst.CreateObjectSpace();
+                var visit = space.CreateObject<Visit>();
+                visit.Day = new DateOnly(2026, 12, 2);
+                visit.Start = new TimeOnly(10, 0);
+                await space.CommitChangesAsync();
+            }));
+        }
+        AssertDatabaseUnchanged();
+    }
+
+    private static void AssertNewer(SpoMigrationStateException error)
+    {
+        Assert.Equal(SpoMigrationStateException.NewerCode, error.Code);
+        Assert.Equal(SpoMigrationStateKind.Newer, error.Kind);
+        Assert.Equal("app", error.Name);
+        Assert.Equal(1L, error.Version);
     }
 
     [ConformanceFact]
