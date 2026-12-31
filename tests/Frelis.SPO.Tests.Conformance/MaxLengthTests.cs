@@ -246,6 +246,37 @@ public abstract class MaxLengthTests(ProviderFixture fixture) : ConformanceTests
     }
 
     [ConformanceFact]
+    public void CheckOnlyReportsModelDriftAndLeavesTheEditedSchemaAndRowsIntact()
+    {
+        using (var seed = Open(Model()))
+        {
+            var note = seed.CreateObject<MlNote>();
+            (note.Code, note.Tag) = ("abcde", "xyz");
+            seed.CommitChanges();
+        }
+
+        Db.ApplyOperations(new Ops(m => m.DropIndex("MlNote", "ix_MlNote_Tag")
+            .ChangeMaxLength("MlNote", Code(9), previousMaxLength: 5)).GetOperations());
+        Db.Execute(Db.Ddl("CREATE TABLE \"Unrelated\" (\"Marker\" TEXT NOT NULL)"));
+        Db.Execute("INSERT INTO \"Unrelated\" (\"Marker\") VALUES ('keep')");
+        var schema = Db.SchemaFingerprint();
+
+        var error = Assert.Throws<SpoSchemaMismatchException>(() => Open(Model(SpoSchemaMode.CheckOnly)).Dispose());
+        Assert.Equal("SPO1004", error.Code);
+        (SpoSchemaMismatchKind Kind, string Table, string? Column, string? Index)[] expected = Bounded
+            ? [(SpoSchemaMismatchKind.ColumnDiffers, "MlNote", "Code", null), (SpoSchemaMismatchKind.MissingIndex, "MlNote", null, "ix_MlNote_Tag")]
+            : [(SpoSchemaMismatchKind.MissingIndex, "MlNote", null, "ix_MlNote_Tag")];
+        Assert.Equal(expected, error.Differences.Select(d => (d.Kind, d.Table, d.Column, d.Index)));
+
+        Assert.Equal(schema, Db.SchemaFingerprint());
+        Assert.Equal(Bounded ? 9 : null, Db.ColumnLength("MlNote", "Code"));
+        Assert.Equal(1L, Count("MlNote"));
+        Assert.Equal(1L, Count("Unrelated"));
+        Assert.Equal("abcde", Db.Scalar("SELECT \"Code\" FROM \"MlNote\""));
+        Assert.Equal("keep", Db.Scalar("SELECT \"Marker\" FROM \"Unrelated\""));
+    }
+
+    [ConformanceFact]
     public void NarrowingNeedsAllowDataLossAndThenFailsClosedOnALongerStoredValue()
     {
         var model = Model();

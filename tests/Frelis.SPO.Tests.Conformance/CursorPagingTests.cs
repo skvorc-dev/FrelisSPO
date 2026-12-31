@@ -254,6 +254,81 @@ public abstract class CursorPagingTests(ProviderFixture fixture) : ConformanceTe
     }
 
     [ConformanceFact]
+    public void ACommittedChangeDoesNotMoveTheCursorOfATiedPage()
+    {
+        static Guid Id(byte suffix) => new(0x0199f1d0, 0x7a10, 0x7b2c, 0x9e, 0x41, 0x3d, 0x5a, 0x6b, 0x7c, 0x8d, suffix);
+
+        static void Add(ISpoObjectSpace space, byte suffix)
+        {
+            var row = space.CreateObject<KsRow>(Id(suffix));
+            row.Name = suffix.ToString(CultureInfo.InvariantCulture);
+            row.Bucket = 1;
+        }
+
+        var model = Model();
+        using (var seed = Open(model))
+        {
+            foreach (byte suffix in new byte[] { 10, 20, 30, 40, 50 })
+                Add(seed, suffix);
+            seed.CommitChanges();
+        }
+
+        string firstCursor;
+        using (var read = Open(model))
+        {
+            var first = read.Query<KsRow>().OrderBy(r => r.Bucket).ToPageAfter(null, 2, count: true);
+            Assert.Equal([Id(10), Id(20)], first.Items.Select(r => r.Id));
+            Assert.Equal(5, first.TotalCount);
+            firstCursor = Assert.IsType<string>(first.NextCursor);
+        }
+
+        using (var write = Open(model))
+        {
+            write.Delete(write.GetObjectByKey<KsRow>(Id(10))!);
+            write.Delete(write.GetObjectByKey<KsRow>(Id(20))!);
+            write.Delete(write.GetObjectByKey<KsRow>(Id(40))!);
+            Add(write, 15);
+            Add(write, 25);
+            write.CommitChanges();
+        }
+
+        string secondCursor;
+        using (var read = Open(model))
+        {
+            var query = read.Query<KsRow>().OrderBy(r => r.Bucket);
+            var second = query.ToPageAfter(firstCursor, 2, count: true);
+            Assert.Equal([Id(25), Id(30)], second.Items.Select(r => r.Id));
+            Assert.Equal(4, second.TotalCount);
+            secondCursor = Assert.IsType<string>(second.NextCursor);
+
+            var last = query.ToPageAfter(secondCursor, 2, count: true);
+            Assert.Equal(Id(50), Assert.Single(last.Items).Id);
+            Assert.Equal(4, last.TotalCount);
+            Assert.False(last.HasNext);
+            Assert.Null(last.NextCursor);
+
+            var offset = query.ToPage(2, 2);
+            Assert.Equal([Id(30), Id(50)], offset.Items.Select(r => r.Id));
+            Assert.Equal(4, offset.TotalCount);
+            Assert.False(offset.HasNext);
+            Assert.Empty(query.ToPage(3, 2).Items);
+        }
+
+        using (var write = Open(model))
+        {
+            write.Delete(write.GetObjectByKey<KsRow>(Id(50))!);
+            write.CommitChanges();
+        }
+
+        using var reader = Open(model);
+        var beyond = reader.Query<KsRow>().OrderBy(r => r.Bucket).ToPageAfter(secondCursor, 2, count: true);
+        Assert.Empty(beyond.Items);
+        Assert.Equal(3, beyond.TotalCount);
+        Assert.False(beyond.HasNext);
+        Assert.Null(beyond.NextCursor);
+    }
+
+    [ConformanceFact]
     public void AnEmptyTableGivesAnEmptyPage()
     {
         using var space = Open(Model());

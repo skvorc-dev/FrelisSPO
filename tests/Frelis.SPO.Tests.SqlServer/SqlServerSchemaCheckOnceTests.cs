@@ -16,24 +16,25 @@ public sealed class SqlServerSchemaCheckOnceTests(SqlServerFixture fixture) : IC
     [ConformanceFact]
     public void TheDatabaseIdentityNamesServerDatabaseAndSchemaAndIsTheSameOnEveryConnection()
     {
-        var db = fixture.CreateDatabase();
+        using var db = fixture.CreateDatabase();
         using var first = Open(db);
         using var second = Open(db);
 
         var identity = first.DatabaseIdentity(SpoSchemaMode.CheckOnly);
 
         Assert.NotNull(identity);
-        Assert.EndsWith($"|{SqlServerDatabase.RunDatabaseName}|{db.Schema}", identity, StringComparison.Ordinal);
+        Assert.EndsWith($"|{db.DatabaseName}|{db.Schema}", identity, StringComparison.Ordinal);
         Assert.Equal(identity, second.DatabaseIdentity(SpoSchemaMode.CreateOrCheck));
         // Another schema of the same database is another identity: its tables are checked on their own.
-        using var other = Open(fixture.CreateDatabase());
+        using var otherDatabase = fixture.CreateDatabase();
+        using var other = Open(otherDatabase);
         Assert.NotEqual(identity, other.DatabaseIdentity(SpoSchemaMode.CheckOnly));
     }
 
     [ConformanceFact]
     public void TheSchemaTokenIsStableUntilTheSchemaChangesAlsoThroughAnotherConnection()
     {
-        var db = fixture.CreateDatabase();
+        using var db = fixture.CreateDatabase();
         using var connection = Open(db);
         // No token while a model table is missing: that state is never one to skip the check for.
         Assert.Null(connection.ReadSchemaToken(Model, SpoSchemaMode.CheckOnly));
@@ -57,7 +58,7 @@ public sealed class SqlServerSchemaCheckOnceTests(SqlServerFixture fixture) : IC
     [ConformanceFact]
     public void TheMigrationModesHaveNoToken()
     {
-        var db = fixture.CreateDatabase();
+        using var db = fixture.CreateDatabase();
         using var connection = Open(db);
         connection.EnsureSchema(Model, SpoSchemaMode.CreateOrCheck);
 

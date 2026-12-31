@@ -383,6 +383,35 @@ public abstract class MigrationDataTests(ProviderFixture fixture) : ConformanceT
         }
     }
 
+    [ConformanceTheory]
+    [InlineData(nameof(MdRow.Kind), false)]
+    [InlineData(nameof(MdRow.Mood), true)]
+    public void RenamingAnEnumMemberOnlyRequiresADataMigrationForTextStorage(string property, bool storedAsText)
+    {
+        var before = Scaffold(Full, false, null, 1);
+        Assert.Empty(before.Refused);
+        var renamed = Row(p => p.ClrName == property
+            ? new PropertyMetadata(p.Number, p.ClrName, p.ClrType, p.IsNullable, p.EnumUnderlyingType, p.GetValue, p.SetValue,
+                [.. p.EnumMembers!.Select(member => member.Name == nameof(MdKind.Minus) ? member with { Name = "BelowZero" } : member)], p.ColumnName)
+            {
+                EnumFormat = p.EnumFormat,
+            }
+            : p);
+
+        var result = Scaffold(renamed, false, before.Snapshot, 2);
+
+        Assert.False(result.HasChanges);
+        Assert.Empty(result.Operations);
+        if (storedAsText)
+        {
+            var refusal = Assert.Single(result.Refused);
+            Assert.Equal((SpoScaffoldRefusalKind.EnumMembersChange, property, Table, property),
+                (refusal.Kind, refusal.Property, refusal.Table, refusal.Column));
+        }
+        else
+            Assert.Empty(result.Refused);
+    }
+
     [ConformanceFact]
     public void TakingOneOfTwoDerivedClassesOutDropsItsColumnAndKeepsTheOtherValues()
     {

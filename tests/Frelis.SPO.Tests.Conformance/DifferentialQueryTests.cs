@@ -1,4 +1,6 @@
 using System.Linq.Expressions;
+using System.Text;
+using System.Text.Json;
 using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Modules;
@@ -153,6 +155,107 @@ public abstract class DifferentialQueryTests(ProviderFixture fixture) : Conforma
 
         CheckNumericTerminals(query.Where(row => row.Id < 0), [], $"Seed {seed}, no matching rows");
         CheckNumericTerminals(query.Where(row => row.Id == 1), memory.Take(1), $"Seed {seed}, only null values");
+    }
+
+    [ConformanceFact]
+    public void TwoHundredTextFilterOrdersAgreeWithLinqToObjects()
+    {
+        var provider = NewProvider();
+        using var model = new SpoModelBuilder().AddModule<DifferentialQueryModule>().Build(provider);
+        string?[] textValues = ["a ", "", null, "a", "A", "á", "Á", "a\u0301", "\uE000", "\U0001F600", "A ", "áa", " a"];
+        var memory = new List<DifferentialEntity>();
+        using (var seed = Open(model))
+        {
+            foreach (var text in textValues.Concat(textValues.Reverse()))
+            {
+                var row = seed.CreateObject<DifferentialEntity>(memory.Count + 1);
+                row.Text = text;
+                row.Quantity = memory.Count % 3 == 0 ? null : memory.Count % 3;
+                memory.Add(row);
+            }
+            seed.CommitChanges();
+        }
+
+        // Default PostgreSQL/SQLite binary order compares UTF-8 bytes. SQL Server compares UTF-16
+        // code units and gives space-padded strings the same sort key. Filtering remains ordinal.
+        IComparer<string?> textOrder = provider.Name == "SQL Server"
+            ? Comparer<string?>.Create(static (left, right) => StringComparer.Ordinal.Compare(left?.TrimEnd(' '), right?.TrimEnd(' ')))
+            : Comparer<string?>.Create(CompareUtf8);
+        var filters = new List<(string Name, Expression<Func<DifferentialEntity, bool>> Predicate)>();
+        foreach (var value in textValues.Take(10))
+        {
+            var label = JsonSerializer.Serialize(value);
+            filters.Add(($"text == {label}", row => row.Text == value));
+            filters.Add(($"text != {label}", row => row.Text != value));
+        }
+        filters.AddRange([
+            ("all seed rows", row => row.Id > 0),
+            ("ordinal contains a", row => row.Text != null && row.Text.Contains("a", StringComparison.Ordinal)),
+            ("ordinal starts with A", row => row.Text != null && row.Text.StartsWith("A", StringComparison.Ordinal)),
+            ("ordinal ends with acute accent", row => row.Text != null && row.Text.EndsWith("\u0301", StringComparison.Ordinal)),
+            ("NULL text or empty text", row => row.Text == null || row.Text == ""),
+        ]);
+
+        var orders = new (
+            string Name,
+            Func<IQueryable<DifferentialEntity>, IOrderedQueryable<DifferentialEntity>> Sql,
+            Func<IEnumerable<DifferentialEntity>, IOrderedEnumerable<DifferentialEntity>> Memory)[]
+        {
+            ("text asc, id asc", q => q.OrderBy(r => r.Text).ThenBy(r => r.Id),
+                rs => rs.OrderBy(r => r.Text, textOrder).ThenBy(r => r.Id)),
+            ("text asc, id desc", q => q.OrderBy(r => r.Text).ThenByDescending(r => r.Id),
+                rs => rs.OrderBy(r => r.Text, textOrder).ThenByDescending(r => r.Id)),
+            ("text desc, id asc", q => q.OrderByDescending(r => r.Text).ThenBy(r => r.Id),
+                rs => rs.OrderByDescending(r => r.Text, textOrder).ThenBy(r => r.Id)),
+            ("text desc, id desc", q => q.OrderByDescending(r => r.Text).ThenByDescending(r => r.Id),
+                rs => rs.OrderByDescending(r => r.Text, textOrder).ThenByDescending(r => r.Id)),
+            ("quantity asc, text asc", q => q.OrderBy(r => r.Quantity).ThenBy(r => r.Text).ThenBy(r => r.Id),
+                rs => rs.OrderBy(r => r.Quantity).ThenBy(r => r.Text, textOrder).ThenBy(r => r.Id)),
+            ("quantity asc, text desc", q => q.OrderBy(r => r.Quantity).ThenByDescending(r => r.Text).ThenBy(r => r.Id),
+                rs => rs.OrderBy(r => r.Quantity).ThenByDescending(r => r.Text, textOrder).ThenBy(r => r.Id)),
+            ("quantity desc, text asc", q => q.OrderByDescending(r => r.Quantity).ThenBy(r => r.Text).ThenBy(r => r.Id),
+                rs => rs.OrderByDescending(r => r.Quantity).ThenBy(r => r.Text, textOrder).ThenBy(r => r.Id)),
+            ("quantity desc, text desc", q => q.OrderByDescending(r => r.Quantity).ThenByDescending(r => r.Text).ThenBy(r => r.Id),
+                rs => rs.OrderByDescending(r => r.Quantity).ThenByDescending(r => r.Text, textOrder).ThenBy(r => r.Id)),
+        };
+
+        Assert.Equal(200, filters.Count * orders.Length);
+        using var space = Open(model);
+        var query = space.Query<DifferentialEntity>();
+        var info = model.FindEntity(typeof(DifferentialEntity))!;
+        var mismatches = new List<string>();
+        foreach (var (filterName, predicate) in filters)
+        {
+            var saved = SpoFilter.FromJson<DifferentialEntity>(SpoFilter.FromLambda(predicate).ToJson());
+            var evaluator = FilterEvaluator.Create(saved, info);
+            var expectedRows = memory.Where(predicate.Compile()).ToArray();
+            var evaluatedRows = memory.Where(row => evaluator.Matches(row, null)).ToArray();
+            foreach (var (orderName, sqlOrder, memoryOrder) in orders)
+            {
+                var expected = memoryOrder(expectedRows).Select(row => row.Id).ToArray();
+                var context = $"{provider.Name}, {filterName}, {orderName}";
+                CheckTextOrder(expected, sqlOrder(query.Where(predicate)).Select(row => row.Id), context + " (LINQ SQL)", mismatches);
+                CheckTextOrder(expected, sqlOrder(query.Where(saved)).Select(row => row.Id), context + " (saved filter SQL)", mismatches);
+                CheckTextOrder(expected, memoryOrder(evaluatedRows).Select(row => row.Id), context + " (saved filter in memory)", mismatches);
+            }
+        }
+
+        Assert.True(mismatches.Count == 0, string.Join(Environment.NewLine, mismatches));
+    }
+
+    private static int CompareUtf8(string? left, string? right)
+    {
+        if (left is null || right is null)
+            return StringComparer.Ordinal.Compare(left, right);
+
+        return Encoding.UTF8.GetBytes(left).AsSpan().SequenceCompareTo(Encoding.UTF8.GetBytes(right));
+    }
+
+    private static void CheckTextOrder(int[] expected, IEnumerable<int> result, string context, List<string> mismatches)
+    {
+        var actual = result.ToArray();
+        if (!expected.SequenceEqual(actual))
+            mismatches.Add($"{context}: expected [{string.Join(", ", expected)}], actual [{string.Join(", ", actual)}].");
     }
 
     private static IReadOnlyList<Expression<Func<DifferentialEntity, bool>>> Leaves()

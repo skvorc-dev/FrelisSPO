@@ -42,6 +42,51 @@ public sealed class AuditReadsModule : ISpoModule
 /// </summary>
 public abstract class AuditReadQueryTests(ProviderFixture fixture) : ConformanceTests(fixture)
 {
+    [ConformanceFact]
+    public async Task AuditObjectKeysAndTransactionIdsOnlyFindTheCurrentTenantsEntries()
+    {
+        var definition = new SpoModelBuilder().AddModule<AuditReadsModule>()
+            .UseTenantMode().UseAudit(SpoAuditLevel.Reads, audit => audit.NoSeals()).Define();
+        var provider = Db.CreateProvider();
+        using var factory = SpoDataLayers.Create(layers => layers.Default(
+            definition, provider, provider.HasConnectionSource ? null : Db.ConnectionString,
+            options => options.AllowSystemObjectSpace = true));
+        var ownTenant = Guid.CreateVersion7();
+        var foreignTenant = Guid.CreateVersion7();
+
+        async Task<AuditPatient> WriteAndReadAsync(Guid tenant)
+        {
+            using var seed = factory.CreateSystemObjectSpace("seed audit", SpoTenantScope.ForTenant(tenant));
+            var patient = seed.CreateObject<AuditPatient>();
+            patient.Code = "case";
+            await seed.CommitChangesAsync();
+            using var read = factory.CreateObjectSpace(new SpoObjectSpaceOptions
+            {
+                Context = SpoExecutionContext.Create(context => { context.TenantId = tenant; context.UserId = "reader"; }),
+            });
+            Assert.NotNull(await read.GetObjectByKeyAsync<AuditPatient>(patient.Id));
+            return patient;
+        }
+
+        var patient = await WriteAndReadAsync(ownTenant);
+        var otherPatient = await WriteAndReadAsync(foreignTenant);
+        using var own = factory.CreateSystemObjectSpace("own audit", SpoTenantScope.ForTenant(ownTenant));
+        using var other = factory.CreateSystemObjectSpace("other audit", SpoTenantScope.ForTenant(foreignTenant));
+
+        var ownEntry = Assert.Single(await own.Audit.ForObjectAsync(patient), entry => entry.Kind == SpoAuditKind.Create);
+        var foreignEntry = Assert.Single(await other.Audit.ForObjectAsync(otherPatient), entry => entry.Kind == SpoAuditKind.Create);
+        Assert.NotEmpty(await own.Audit.ReadsOfAsync<AuditPatient>(patient.Id));
+        Assert.NotEmpty(await other.Audit.ReadsOfAsync<AuditPatient>(otherPatient.Id));
+        Assert.Empty(await own.Audit.ReadsOfAsync<AuditPatient>(otherPatient.Id));
+        Assert.Empty(await own.Audit.ForObjectAsync(otherPatient));
+        Assert.Single(await own.Audit.Query().ByTransaction(ownEntry.TransactionId).ByKind(SpoAuditKind.Create).ToListAsync());
+        Assert.Empty(await own.Audit.Query().ByTransaction(foreignEntry.TransactionId).ToListAsync());
+        Assert.Equal(0L, await own.Audit.Query().ByEntity<AuditPatient>().ByEntityKey(otherPatient.Id.ToString("D")).CountAsync());
+
+        var denied = await Assert.ThrowsAsync<SpoObjectSpaceException>(() => own.Audit.DecryptAsync([foreignEntry]));
+        Assert.Equal(SpoObjectSpaceException.AuditAccessDenied, denied.Code);
+    }
+
     private long Count(string sql) => Convert.ToInt64(Db.Scalar(sql), CultureInfo.InvariantCulture);
 
     private string? Text(string sql)

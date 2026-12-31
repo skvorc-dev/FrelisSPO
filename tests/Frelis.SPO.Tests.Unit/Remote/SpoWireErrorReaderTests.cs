@@ -1,4 +1,5 @@
 using System.Reflection;
+using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.ObjectSpace;
@@ -102,10 +103,11 @@ public sealed class SpoWireErrorReaderTests
         var badKey = Assert.IsType<SpoConcurrencyException>(Read(SpoConcurrencyException.ErrorCode, PostId, key: SpoWireValue.From("not a guid")));
         var unknown = Assert.IsType<SpoConcurrencyException>(Read(SpoConcurrencyException.ErrorCode, UnknownEntity, key: SpoWireValue.From(key)));
 
-        Assert.Equal(("SPO1017", PostName, key), (withKey.Code, withKey.Entity, withKey.Id));
-        Assert.Equal(Guid.Empty, withoutKey.Id);
-        Assert.Equal(Guid.Empty, badKey.Id);
-        Assert.Equal((SpoWireErrorReader.UnknownName, Guid.Empty), (unknown.Entity, unknown.Id));
+        var omittedKey = SpoKeyValue.FromGuid(Guid.Empty);
+        Assert.Equal(("SPO1017", PostName, SpoKeyValue.FromGuid(key)), (withKey.Code, withKey.Entity, withKey.Key));
+        Assert.Equal(omittedKey, withoutKey.Key);
+        Assert.Equal(omittedKey, badKey.Key);
+        Assert.Equal((SpoWireErrorReader.UnknownName, omittedKey), (unknown.Entity, unknown.Key));
         Assert.Null(withKey.Object);
     }
 

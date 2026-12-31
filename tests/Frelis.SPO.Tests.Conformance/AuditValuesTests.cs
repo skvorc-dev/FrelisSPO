@@ -6,6 +6,7 @@ using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Modules;
 using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Audit;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.ObjectSpace;
@@ -78,6 +79,47 @@ public abstract class AuditValuesTests(ProviderFixture fixture) : ConformanceTes
     {
         var v = Db.Scalar(sql);
         return v is null || v is DBNull ? null : Convert.ToString(v, CultureInfo.InvariantCulture);
+    }
+
+    [ConformanceFact]
+    public async Task AOneCentUpdateAtTheDeclaredLimitKeepsBothAuditValuesExact()
+    {
+        const decimal before = 9_999_999_999_999_999.98m;
+        const decimal after = 9_999_999_999_999_999.99m;
+        const string reason = "verify decimal history";
+        var definition = new SpoModelBuilder().AddModule<AuditValuesModule>()
+            .UseStorageFormats(new SpoStorageFormats { Decimal = SpoDecimalFormat.ScaledInteger })
+            .UseAudit(SpoAuditLevel.Values, audit => audit.NoSeals()).Define();
+        var provider = NewProvider();
+        using var factory = SpoDataLayers.Create(layers => layers.Default(definition, provider,
+            provider.HasConnectionSource ? null : Db.ConnectionString, options => options.AllowSystemObjectSpace = true));
+        await factory.ActivateAsync();
+
+        Guid id;
+        using (var write = factory.CreateSystemObjectSpace(reason))
+        {
+            var invoice = write.CreateObject<AuditValInvoice>();
+            invoice.Code = "EXACT";
+            invoice.IssuedAt = DateTime.UnixEpoch;
+            invoice.Total = before;
+            await write.CommitChangesAsync();
+            id = invoice.Id;
+        }
+
+        using (var update = factory.CreateSystemObjectSpace(reason))
+        {
+            var invoice = (await update.GetObjectByKeyAsync<AuditValInvoice>(id))!;
+            Assert.Equal(before, invoice.Total);
+            invoice.Total += 0.01m;
+            Assert.Single((await update.CommitChangesAsync()).Updated);
+        }
+
+        using var read = factory.CreateSystemObjectSpace(reason);
+        var saved = (await read.GetObjectByKeyAsync<AuditValInvoice>(id))!;
+        Assert.Equal(after, saved.Total);
+        var entry = Assert.Single(await read.Audit.ForObjectAsync(saved), candidate => candidate.Kind == SpoAuditKind.Update);
+        var change = Assert.Single(entry.Values, value => value.FieldName == nameof(AuditValInvoice.Total));
+        Assert.Equal(("9999999999999999.98", "9999999999999999.99"), (change.OldValue, change.NewValue));
     }
 
     [ConformanceFact]

@@ -148,6 +148,49 @@ public abstract class FileIsolationTests(ProviderFixture fixture) : ConformanceT
         Assert.Equal("a.png", owner.Photo!.FileName);
     }
 
+    private sealed class OwnerWriteRule : ISpoQueryFilter
+    {
+        public SpoFilter? FilterFor(EntityMetadata type, SpoOperation operation, ISpoExecutionContext context) =>
+            operation == SpoOperation.Update && type.ClrName == FoCard.SpoMetadata.ClrName && context.UserId == "limited"
+                ? SpoFilter.FromLambda<FoCard>(x => x.Name == "editable")
+                : null;
+    }
+
+    [ConformanceFact]
+    public async Task ReplacingAFileRequiresPermissionToUpdateItsOwner()
+    {
+        var model = Model(b => b.UseQueryFilter(new OwnerWriteRule()));
+        Guid cardId, originalPhoto;
+        using (var seed = As(model, "editor"))
+            (cardId, originalPhoto) = await Saved(seed);
+
+        using (var limited = As(model, "limited"))
+        {
+            var card = limited.GetObjectByKey<FoCard>(cardId)!;
+            card.Photo = await SpoImage.FromStreamAsync(limited, new MemoryStream(Png()), "replacement.png");
+            var denied = await Assert.ThrowsAsync<SpoAccessDeniedException>(() => limited.CommitChangesAsync());
+            Assert.Equal((SpoWriteOperation.Update, SpoAccessDeniedException.RowFilter), (denied.Operation, denied.ReasonCode));
+        }
+
+        Guid newPhoto;
+        using (var editor = As(model, "editor"))
+        {
+            var card = editor.GetObjectByKey<FoCard>(cardId)!;
+            Assert.Equal(originalPhoto, card.Photo!.Id);
+            Assert.Equal("a.png", card.Photo.FileName);
+            var replacement = await SpoImage.FromStreamAsync(editor, new MemoryStream(Png()), "replacement.png");
+            card.Photo = replacement;
+            await editor.CommitChangesAsync();
+            newPhoto = replacement.Id;
+        }
+
+        using var reader = As(model, "editor");
+        var stored = reader.GetObjectByKey<FoCard>(cardId)!.Photo!;
+        Assert.NotEqual(originalPhoto, stored.Id);
+        Assert.Equal(newPhoto, stored.Id);
+        Assert.Equal("replacement.png", stored.FileName);
+    }
+
     private sealed class Sink : ISpoServerChangeSink
     {
         public List<SpoServerChanges> Received { get; } = [];

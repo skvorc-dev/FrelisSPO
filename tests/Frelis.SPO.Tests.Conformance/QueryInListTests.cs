@@ -146,6 +146,43 @@ public abstract class QueryInListTests(ProviderFixture fixture) : ConformanceTes
         }
     }
 
+    [ConformanceTheory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2_000)]
+    [InlineData(50_000)]
+    public void KeyListsReturnExactRowsWithinTheParameterBudget(int size)
+    {
+        using var space = OpenSeeded();
+        // These deterministic keys have version 0; the seeded Product keys have version 7.
+        var keys = Enumerable.Range(1, size).Select(i => new Guid(i, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)).ToList();
+        var expected = new[] { _seed[1].Id, _seed[6].Id }.Take(Math.Min(size, 2)).ToArray();
+        if (expected.Length > 0)
+            keys[0] = expected[0];
+        if (expected.Length == 2)
+            keys[^1] = expected[1];
+
+        var query = space.Query<Product>().Where(product => keys.Contains(product.Id)).OrderBy(product => product.Qty);
+        Assert.Equal(expected, query.ToList().Select(product => product.Id));
+
+        var provider = NewProvider();
+        var sql = query.ToSqlString();
+        if (size == 0)
+            Assert.Empty(sql.Parameters);
+        else if (provider.Name == "PostgreSQL")
+        {
+            Assert.Single(sql.Parameters);
+            Assert.Contains("ANY(", sql.Text, StringComparison.Ordinal);
+        }
+        else if (size > provider.MaxParameters)
+        {
+            Assert.Single(sql.Parameters);
+            Assert.Contains(provider.Name == "SQLite" ? "json_each(" : "OPENJSON(", sql.Text, StringComparison.Ordinal);
+        }
+        else
+            Assert.InRange(sql.Parameters.Count, size, provider.MaxParameters);
+    }
+
     [ConformanceFact]
     public void TheInListFormOfSpoFilterMatchesLinqToObjects()
     {

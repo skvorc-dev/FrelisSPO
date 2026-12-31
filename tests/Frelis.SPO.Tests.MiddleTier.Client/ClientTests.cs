@@ -554,6 +554,10 @@ public sealed class ClientTransportTests
 
         // The ObjectSpace hands the transport a token linked to the caller's, so the exception carries that one, cancelled.
         Assert.True(error.CancellationToken.IsCancellationRequested);
+        handler.Before = null;
+        space.CreateObject<ClOrder>().Name = "after read cancellation";
+        await space.CommitChangesAsync();
+        Assert.Equal("after read cancellation", Assert.Single(await space.Query<ClOrder>().ToListAsync()).Name);
     }
 
     [Fact]

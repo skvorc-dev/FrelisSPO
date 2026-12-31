@@ -19,9 +19,9 @@ public abstract class DatabaseFileStoreTests(ProviderFixture fixture) : Conforma
 {
     private const int Piece = 1 << 20;
 
-    private SpoModel Model(bool softFiles = true, Func<Frelis.SPO.Abstractions.Providers.ISpoProvider>? provider = null)
+    private SpoModel Model(bool softFiles = true, Func<Frelis.SPO.Abstractions.Providers.ISpoProvider>? provider = null, bool softOwner = true)
     {
-        var model = new SpoModelBuilder().AddModule<FoModule>()
+        var model = new SpoModelBuilder().AddModule<FoModule>().UseSoftDelete(softOwner)
             .UseFileStorage<FcStores>(f => f.AddDatabase(FcStores.Main).Default(FcStores.Main).SoftDelete<SpoImage>(softFiles).SoftDelete<SpoFile>(softFiles))
             .Build(provider?.Invoke() ?? NewProvider());
         using (var connection = OpenConnection())
@@ -111,6 +111,32 @@ public abstract class DatabaseFileStoreTests(ProviderFixture fixture) : Conforma
             await stored.VerifyAsync();
         else
             stored.Verify();
+    }
+
+    [ConformanceFact]
+    public async Task ACancelledFilePieceReadLeavesTheStreamAndSpaceUsable()
+    {
+        var model = Model();
+        var content = Content(Piece + 7);
+        var saved = await Saved(model, content);
+        await using var space = Open(model);
+        var file = Assert.IsType<FoAttachment>(await space.GetObjectByKeyAsync<FoAttachment>(saved.File));
+        await using var stream = await file.OpenReadAsync();
+        var first = new byte[Piece];
+        await stream.ReadExactlyAsync(first);
+        Assert.Equal(content[..Piece], first);
+        var tail = new byte[7];
+        using var cancel = new CancellationTokenSource();
+        cancel.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => stream.ReadAsync(tail.AsMemory(), cancel.Token).AsTask());
+
+        Assert.Equal((long)Piece, stream.Position);
+        Assert.Equal(1, await space.Query<FoCard>().CountAsync());
+        await stream.ReadExactlyAsync(tail);
+        Assert.Equal(content[Piece..], tail);
+        Assert.Equal(0, await stream.ReadAsync(tail.AsMemory()));
+        await file.VerifyAsync();
     }
 
     [ConformanceFact]
@@ -236,7 +262,8 @@ public abstract class DatabaseFileStoreTests(ProviderFixture fixture) : Conforma
     public async Task PiecesStayWithASoftDeletedFileAndGoWithARowThatGoes(bool softFiles)
     {
         var model = Model(softFiles);
-        var (card, _) = await Saved(model, Content(Piece + 1));
+        var content = Content(Piece + 1);
+        var (card, file) = await Saved(model, content);
         using (var space = Open(model))
         {
             space.Delete(space.GetObjectByKey<FoCard>(card)!);
@@ -247,9 +274,52 @@ public abstract class DatabaseFileStoreTests(ProviderFixture fixture) : Conforma
 
         using (var space = Open(model))
         {
-            space.Purge(space.Query<FoCard>().IncludeDeleted().Single());
+            space.Restore(space.Query<FoCard>().OnlyDeleted().Single());
             await space.CommitChangesAsync();
         }
+        using (var space = Open(model))
+        {
+            var owner = space.GetObjectByKey<FoCard>(card)!;
+            var attachment = Assert.Single(owner.Attachments);
+            Assert.Equal(file, attachment.Id);
+            Assert.Equal(content, Bytes(await attachment.OpenReadAsync()));
+            Assert.Equal(2, Pieces());
+
+            space.Delete(owner);
+            await space.CommitChangesAsync();
+        }
+
+        using (var space = Open(model))
+        {
+            space.Purge(space.Query<FoCard>().OnlyDeleted().Single());
+            await space.CommitChangesAsync();
+        }
+        using var reader = Open(model);
+        Assert.Empty(reader.Query<FoCard>().IncludeDeleted().ToList());
+        var attachments = reader.Query<FoAttachment>();
+        Assert.Empty((softFiles ? attachments.IncludeDeleted() : attachments).ToList());
+        Assert.Equal(0, Pieces());
+    }
+
+    [ConformanceTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task HardDeletingTheOwnerRemovesItsAttachmentAndContent(bool softFiles)
+    {
+        var model = Model(softFiles, softOwner: false);
+        var (card, _) = await Saved(model, Content(Piece + 1));
+        Assert.Equal(2, Pieces());
+
+        using (var space = Open(model))
+        {
+            space.Delete(space.GetObjectByKey<FoCard>(card)!);
+            await space.CommitChangesAsync();
+        }
+
+        using var reader = Open(model);
+        Assert.Empty(reader.Query<FoCard>().ToList());
+        var attachments = reader.Query<FoAttachment>();
+        Assert.Empty((softFiles ? attachments.IncludeDeleted() : attachments).ToList());
         Assert.Equal(0, Pieces());
     }
 
@@ -315,6 +385,56 @@ public abstract class DatabaseFileStoreTests(ProviderFixture fixture) : Conforma
         read.CopyTo(rest);
         Assert.Equal(content[100..], rest.ToArray());
         Assert.Equal(4, pulled);
+    }
+
+    private sealed class AbandonRemovalException : Exception;
+
+    [ConformanceTheory]
+    [InlineData(0, 0)]
+    [InlineData(Piece + 7, 2)]
+    public async Task IdenticalUploadsRemainIndependentThroughARolledBackRemoval(int length, int piecesPerFile)
+    {
+        using var model = Model(softFiles: false);
+        var content = Content(length);
+        var (_, firstId) = await Saved(model, content);
+        var (_, secondId) = await Saved(model, content);
+
+        Assert.NotEqual(firstId, secondId);
+        Assert.Equal(2L * piecesPerFile, Pieces());
+
+        using (var removal = Open(model))
+        {
+            await Assert.ThrowsAsync<AbandonRemovalException>(() => removal.ExecuteInTransactionAsync(async _ =>
+            {
+                removal.Delete(Assert.IsType<FoAttachment>(removal.GetObjectByKey<FoAttachment>(firstId)));
+                Assert.True((await removal.CommitChangesAsync()).IsPending);
+                throw new AbandonRemovalException();
+            }));
+        }
+
+        Assert.Equal(2L * piecesPerFile, Pieces());
+        using (var check = Open(model))
+        {
+            foreach (var id in new[] { firstId, secondId })
+            {
+                var file = Assert.IsType<FoAttachment>(check.GetObjectByKey<FoAttachment>(id));
+                Assert.Equal(content, Bytes(await file.OpenReadAsync()));
+                await file.VerifyAsync();
+            }
+        }
+
+        using (var removal = Open(model))
+        {
+            removal.Delete(Assert.IsType<FoAttachment>(removal.GetObjectByKey<FoAttachment>(firstId)));
+            await removal.CommitChangesAsync();
+        }
+
+        Assert.Equal((long)piecesPerFile, Pieces());
+        using var fresh = Open(model);
+        Assert.Null(fresh.GetObjectByKey<FoAttachment>(firstId));
+        var remaining = Assert.IsType<FoAttachment>(fresh.GetObjectByKey<FoAttachment>(secondId));
+        Assert.Equal(content, Bytes(await remaining.OpenReadAsync()));
+        await remaining.VerifyAsync();
     }
 
     [ConformanceFact]

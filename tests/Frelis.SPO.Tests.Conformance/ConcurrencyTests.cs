@@ -1,3 +1,4 @@
+using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.ObjectSpace;
@@ -80,7 +81,7 @@ public abstract class ConcurrencyTests(ProviderFixture fixture) : ConformanceTes
         var ex = Assert.Throws<SpoConcurrencyException>(first.CommitChanges);
 
         Assert.Equal("SPO1017", ex.Code);
-        Assert.Equal(id, ex.Id);
+        Assert.Equal(SpoKeyValue.FromGuid(id), ex.Key);
         Assert.Equal(typeof(Person).FullName, ex.Entity);
         Assert.Equal(2, StoredVersion(id));
         Assert.Equal(1, loser.Version); // the version advances only after a commit
@@ -168,6 +169,101 @@ public abstract class ConcurrencyTests(ProviderFixture fixture) : ConformanceTes
         Assert.Equal("edited", row.Name);
     }
 
+    [ConformanceTheory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void ATrackedDeleteInvalidatesAPreviousVersion(bool restoreAfterDelete, bool staleDelete)
+    {
+        Guid id;
+        using (var seed = Open())
+        {
+            id = NewPerson(seed, "original").Id;
+            seed.CommitChanges();
+        }
+
+        using var winner = Open();
+        using var stale = Open();
+        var winningRow = winner.GetObjectByKey<Person>(id)!;
+        var staleRow = stale.GetObjectByKey<Person>(id)!;
+        var staleVersion = staleRow.Version;
+
+        winner.Delete(winningRow);
+        winner.CommitChanges();
+        if (restoreAfterDelete)
+        {
+            using var restorer = Open();
+            var deletedRow = restorer.Query<Person>().OnlyDeleted().Single();
+            restorer.Restore(deletedRow);
+            deletedRow.Name = "restored";
+            restorer.CommitChanges();
+        }
+
+        if (staleDelete)
+            stale.Delete(staleRow);
+        else
+            staleRow.Name = "stale edit";
+
+        var conflict = Assert.Throws<SpoConcurrencyException>(stale.CommitChanges);
+        Assert.Equal("SPO1017", conflict.Code);
+        Assert.Equal(SpoKeyValue.FromGuid(id), conflict.Key);
+        Assert.Equal(staleVersion, staleRow.Version);
+
+        using var reader = Open();
+        var stored = reader.Query<Person>().IncludeDeleted().Single();
+        Assert.Equal(id, stored.Id);
+        Assert.Equal(!restoreAfterDelete, stored.IsDeleted);
+        Assert.Equal(restoreAfterDelete ? "restored" : "original", stored.Name);
+        Assert.Equal(staleVersion + (restoreAfterDelete ? 2 : 1), stored.Version);
+    }
+
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ATrackedRestoreInvalidatesAPreviousDeletedVersion(bool deleteAfterRestore)
+    {
+        Guid id;
+        using (var seed = Open())
+        {
+            var row = NewPerson(seed, "original");
+            id = row.Id;
+            seed.CommitChanges();
+            seed.Delete(row);
+            seed.CommitChanges();
+        }
+
+        using var winner = Open();
+        using var stale = Open();
+        var winningRow = winner.Query<Person>().OnlyDeleted().Single();
+        var staleRow = stale.Query<Person>().OnlyDeleted().Single();
+        var staleVersion = staleRow.Version;
+
+        winner.Restore(winningRow);
+        winningRow.Name = "restored";
+        winner.CommitChanges();
+        if (deleteAfterRestore)
+        {
+            winner.Delete(winningRow);
+            winner.CommitChanges();
+        }
+
+        stale.Restore(staleRow);
+        staleRow.Name = "stale restore";
+        var conflict = Assert.Throws<SpoConcurrencyException>(stale.CommitChanges);
+        Assert.Equal("SPO1017", conflict.Code);
+        Assert.Equal(SpoKeyValue.FromGuid(id), conflict.Key);
+        Assert.Equal(staleVersion, staleRow.Version);
+        Assert.True(staleRow.IsDeleted);
+        Assert.True(stale.IsModifiedObject(staleRow));
+
+        using var reader = Open();
+        var stored = reader.Query<Person>().IncludeDeleted().Single();
+        Assert.Equal(id, stored.Id);
+        Assert.Equal(deleteAfterRestore, stored.IsDeleted);
+        Assert.Equal("restored", stored.Name);
+        Assert.Equal(staleVersion + (deleteAfterRestore ? 2 : 1), stored.Version);
+    }
+
     [ConformanceFact]
     public void RowDeletedElsewhereIsAConflictNotASilentNoOp()
     {
@@ -182,7 +278,7 @@ public abstract class ConcurrencyTests(ProviderFixture fixture) : ConformanceTes
         space.GetObjectByKey<Person>(id)!.Name = "changed";
         Raw("DELETE FROM \"Person\"");
         var ex = Assert.Throws<SpoConcurrencyException>(space.CommitChanges);
-        Assert.Equal(id, ex.Id);
+        Assert.Equal(SpoKeyValue.FromGuid(id), ex.Key);
     }
 
     [ConformanceFact]

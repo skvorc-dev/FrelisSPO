@@ -11,6 +11,7 @@ namespace Frelis.SPO.Tests.UpgradeFixtures;
 public abstract class ReleaseUpgradeTests(ProviderFixture fixture, string database) : ConformanceTests(fixture)
 {
     [ConformanceTheory]
+    [InlineData("alpha.6")]
     [InlineData("alpha.7")]
     [InlineData("alpha.8")]
     public async Task AReleasedDatabaseCanBeMigratedAndReadWithTheCurrentPackages(string release)
@@ -93,6 +94,7 @@ public abstract class ReleaseUpgradeTests(ProviderFixture fixture, string databa
     }
 
     [ConformanceTheory]
+    [InlineData("alpha.6")]
     [InlineData("alpha.7")]
     [InlineData("alpha.8")]
     public async Task VerificationDetectsAChangedValueInAnImportedFixture(string release)

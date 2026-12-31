@@ -42,7 +42,7 @@ def inventory(directory):
     return packages
 
 
-def verify_identity(archive, metadata, identifier, rule):
+def verify_identity(archive, metadata, identifier, rule, expected_commit=None):
     for key in ("description", "tags", "readme", "icon"):
         require(metadata.findtext(f"{{*}}{key}"), f"{identifier}: missing {key}")
     require(metadata.findtext("{*}license") == "MIT", f"{identifier}: expected the MIT license")
@@ -59,14 +59,18 @@ def verify_identity(archive, metadata, identifier, rule):
             f"{identifier}: packed readme does not name package version {version}")
     require(packed_readme.splitlines() == template.replace("{version}", version).splitlines(),
             f"{identifier}: packed readme differs from its source template")
-    require(any("Development pre-release" in line for line in packed_readme.splitlines()[:10]),
-            f"{identifier}: the packed readme must say it is a pre-release")
+    announces_preview = any("Development pre-release" in line for line in packed_readme.splitlines()[:10])
+    is_preview = "-" in version.split("+", 1)[0]
+    require(announces_preview == is_preview, f"{identifier}: the readme's pre-release notice does not match {version}")
     require(metadata.findtext("{*}icon") in archive.namelist(), f"{identifier}: icon is missing from the archive")
 
     repository = metadata.find("{*}repository")
     require(repository is not None and repository.get("type") == "git" and repository.get("url") == REPOSITORY,
             f"{identifier}: package repository metadata does not name the public Git repository")
     require(GIT_COMMIT.fullmatch(repository.get("commit", "")), f"{identifier}: missing source commit")
+    if expected_commit is not None:
+        require(repository.get("commit") == expected_commit,
+                f"{identifier}: source commit {repository.get('commit')} does not match {expected_commit}")
     require(not repository.get("branch"), f"{identifier}: the pack must be independent of the checkout branch")
 
     actual_types = [node.get("name") for node in metadata.findall("{*}packageTypes/{*}packageType")]
@@ -185,6 +189,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
     parser.add_argument("--compare", type=Path, help="an independent pack output to compare by SHA-256")
+    parser.add_argument("--expect-version", help="require the selected release version in every package")
+    parser.add_argument("--expect-commit", help="require the selected source commit in every package")
     parser.add_argument("--available-projects", action="store_true", help="permit an unmerged follow-up project to be absent in a draft checkout")
     arguments = parser.parse_args()
     expected = json.loads((HERE / "package-inventory.json").read_text(encoding="utf-8"))
@@ -206,7 +212,10 @@ def main():
             metadata = read_metadata(archive)
             version = metadata.findtext("{*}version")
             versions.add(version)
-            verify_identity(archive, metadata, identifier, expected[identifier])
+            if arguments.expect_version is not None:
+                require(version == arguments.expect_version,
+                        f"{identifier}: version {version} does not match {arguments.expect_version}")
+            verify_identity(archive, metadata, identifier, expected[identifier], arguments.expect_commit)
             verify_dependencies(metadata, identifier, expected[identifier], version, centrally_pinned)
             verify_content(archive, identifier, expected[identifier])
             if "tool" in expected[identifier]:

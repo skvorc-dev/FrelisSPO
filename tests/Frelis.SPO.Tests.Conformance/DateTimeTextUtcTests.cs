@@ -138,9 +138,21 @@ public abstract class DateTimeTextUtcTests(ProviderFixture fixture) : Conformanc
     [InlineData(SpoDateTimeFormat.TextUtc)]
     public void ALocalTimeInASavedFilterMatchesThePlainQuery(SpoDateTimeFormat format)
     {
-        // These are the two occurrences of 02:30 when Central Europe leaves daylight saving time.
-        var firstUtc = new DateTime(2026, 10, 25, 0, 30, 0, DateTimeKind.Utc);
-        var secondUtc = firstUtc.AddHours(1);
+        var zone = TimeZoneInfo.Local;
+        var (firstUtc, repeatedMinutes) = zone.Id switch
+        {
+            "Europe/Berlin" => (new DateTime(2026, 10, 25, 0, 30, 0, DateTimeKind.Utc), 60),
+            "Australia/Lord_Howe" => (new DateTime(2026, 4, 4, 14, 45, 0, DateTimeKind.Utc), 30),
+            "America/St_Johns" => (new DateTime(2026, 11, 1, 4, 0, 0, DateTimeKind.Utc), 60),
+            _ => (new DateTime(2026, 10, 25, 0, 30, 0, DateTimeKind.Utc), 0),
+        };
+        var secondUtc = firstUtc.AddMinutes(repeatedMinutes == 0 ? 60 : repeatedMinutes);
+        if (repeatedMinutes != 0)
+        {
+            var firstLocal = firstUtc.ToLocalTime();
+            Assert.Equal(firstLocal.Ticks, secondUtc.ToLocalTime().Ticks);
+            Assert.True(zone.IsAmbiguousTime(DateTime.SpecifyKind(firstLocal, DateTimeKind.Unspecified)));
+        }
         Guid firstId;
         Guid secondId;
         using (var seed = Open(format))
@@ -184,6 +196,50 @@ public abstract class DateTimeTextUtcTests(ProviderFixture fixture) : Conformanc
             Assert.Equal(1, space.Query<Dispatch>().Where(predicate).ExecuteUpdate(set => set.Set(dispatch => dispatch.Due, replacement)));
             Assert.Equal(firstId, Assert.Single(space.Query<Dispatch>().Where(dispatch => dispatch.Due == replacement).Select(dispatch => dispatch.Id)));
         }
+    }
+
+    [ConformanceTheory]
+    [InlineData(SpoDateTimeFormat.Ticks)]
+    [InlineData(SpoDateTimeFormat.TextUtc)]
+    public void LocalWallTimeUsesClrConversionForQueriesAndIsRejectedOnSave(SpoDateTimeFormat format)
+    {
+        var zone = TimeZoneInfo.Local;
+        var missingWallTime = zone.Id switch
+        {
+            "Europe/Berlin" => new DateTime(2026, 3, 29, 2, 30, 0),
+            "Australia/Lord_Howe" => new DateTime(2026, 10, 4, 2, 15, 0),
+            "America/St_Johns" => new DateTime(2026, 3, 8, 2, 30, 0),
+            _ => (DateTime?)null,
+        };
+        if (missingWallTime is { } gap)
+            Assert.True(zone.IsInvalidTime(gap));
+
+        var local = missingWallTime is { } wallTime ? DateTime.SpecifyKind(wallTime, DateTimeKind.Local) : Instant.ToLocalTime();
+        var utc = local.ToUniversalTime();
+        Guid expectedId;
+        using (var seed = Open(format))
+        {
+            var expected = seed.CreateObject<Dispatch>();
+            expected.Due = utc;
+            expectedId = expected.Id;
+            seed.CreateObject<Dispatch>().Due = utc.AddMinutes(30);
+            seed.CommitChanges();
+        }
+
+        using (var space = Open(format))
+        {
+            Expression<Func<Dispatch, bool>> predicate = dispatch => dispatch.Due == local;
+            Assert.Equal(expectedId, Assert.Single(space.Query<Dispatch>().Where(predicate)).Id);
+            var saved = SpoFilter.FromJson<Dispatch>(SpoFilter.FromLambda(predicate).ToJson());
+            Assert.Equal(expectedId, Assert.Single(space.Query<Dispatch>().Where(saved)).Id);
+
+            space.CreateObject<Dispatch>().Due = local;
+            var error = ThrowsValueError(() => space.CommitChanges());
+            Assert.Equal(("SPO1007", "Dispatch", "Due"), (error.Code, error.Table, error.Column));
+        }
+
+        using var fresh = Open(format);
+        Assert.Equal(2, fresh.Query<Dispatch>().Count());
     }
 
     [ConformanceTheory]

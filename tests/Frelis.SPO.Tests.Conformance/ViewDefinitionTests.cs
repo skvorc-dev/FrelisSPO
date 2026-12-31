@@ -615,6 +615,14 @@ public abstract class ViewDefinitionTests(ProviderFixture fixture) : Conformance
         var pair = space.GetObjectByKey<VdPairView>(combined)!;
         var handle = space.GetObjectHandle(pair);
         Assert.Equal(combined, Assert.IsType<VdPairView>(await space.GetObjectByHandleAsync(handle)).Id);
+        using (var read = Open(model))
+        {
+            var other = SpoViewKey.Of("a", "b|c");
+            var missing = SpoViewKey.Of("missing", "key");
+            var pairs = read.GetObjectsByKey<VdPairView>([other, missing, combined, other]);
+            Assert.Equal([("a", "b|c"), ("a|b", "c"), ("a", "b|c")],
+                pairs.Select(static p => (p.Region, p.Number)));
+        }
         await space.AssertUniqueIdsAsync<VdPairView>();
         await space.AssertUniqueIdsAsync<VdOpenView>();
 

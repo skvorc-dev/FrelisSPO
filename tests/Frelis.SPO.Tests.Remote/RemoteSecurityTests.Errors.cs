@@ -51,12 +51,19 @@ public abstract partial class RemoteSecurityTests
         async Task ExpiresAsync(Func<ISpoObjectSpace, Task> request)
         {
             await using var space = await host.OpenClientAsync("expiring");
-            var document = await Frelis.SPO.Core.Query.SpoQueryableExtensions.SingleAsync(space.Query<RsDoc>().Where(d => d.Title == "small"));
-            document.Amount++;
+            var documents = await Frelis.SPO.Core.Query.SpoQueryableExtensions.ToListAsync(space.Query<RsDoc>().OrderBy(d => d.Title));
+            Assert.Equal(2, documents.Count);
+            var expected = documents.Select(d => (d.Id, d.Amount, d.Version)).ToArray();
+            foreach (var document in documents)
+                document.Amount++;
             deactivate = true;
             var refused = await Assert.ThrowsAsync<SpoMiddleTierClientException>(() => request(space));
             Assert.Equal((SpoSecurityContextExpiredException.ErrorCode, 401), (refused.Code, refused.StatusCode));
             await ReactivateAsync();
+
+            await using var verify = await host.OpenClientAsync("expiring");
+            var stored = await Frelis.SPO.Core.Query.SpoQueryableExtensions.ToListAsync(verify.Query<RsDoc>().OrderBy(d => d.Title));
+            Assert.Equal(expected, stored.Select(d => (d.Id, d.Amount, d.Version)));
         }
 
         await ExpiresAsync(space => Frelis.SPO.Core.Query.SpoQueryableExtensions.ToListAsync(space.Query<RsDoc>()));

@@ -269,17 +269,25 @@ public sealed class SqlServerDialectTests(SqlServerFixture fixture) : IClassFixt
     private static SqlServerDatabase Seeded(SqlServerFixture fixture)
     {
         var db = fixture.CreateDatabase();
-        var table = $"[{db.Schema}].[Item]";
-        db.Execute($"CREATE TABLE {table} ([Id] uniqueidentifier NOT NULL PRIMARY KEY, [Name] nvarchar(450) COLLATE Latin1_General_100_BIN2 NOT NULL, " +
-            "[Note] nvarchar(max) COLLATE Latin1_General_100_BIN2 NULL, [Rank] int NULL, [Amount] int NOT NULL)");
-        var names = new[] { "A", "A ", "50%", "5_0", "[x]", @"back\slash", "plain" };
-        for (var i = 0; i < names.Length; i++)
+        try
         {
-            var id = SqlServerGuids.ToStored(new Guid($"00000000-0000-0000-0000-00000000000{i + 1}"));
-            var optional = names[i] == "plain" ? "NULL, NULL" : $"N'{names[i]}', {i}";
-            db.Execute($"INSERT INTO {table} ([Id], [Name], [Note], [Rank], [Amount]) VALUES ('{id:D}', N'{names[i]}', {optional}, {i})");
+            var table = $"[{db.Schema}].[Item]";
+            db.Execute($"CREATE TABLE {table} ([Id] uniqueidentifier NOT NULL PRIMARY KEY, [Name] nvarchar(450) COLLATE Latin1_General_100_BIN2 NOT NULL, " +
+                "[Note] nvarchar(max) COLLATE Latin1_General_100_BIN2 NULL, [Rank] int NULL, [Amount] int NOT NULL)");
+            var names = new[] { "A", "A ", "50%", "5_0", "[x]", @"back\slash", "plain" };
+            for (var i = 0; i < names.Length; i++)
+            {
+                var id = SqlServerGuids.ToStored(new Guid($"00000000-0000-0000-0000-00000000000{i + 1}"));
+                var optional = names[i] == "plain" ? "NULL, NULL" : $"N'{names[i]}', {i}";
+                db.Execute($"INSERT INTO {table} ([Id], [Name], [Note], [Rank], [Amount]) VALUES ('{id:D}', N'{names[i]}', {optional}, {i})");
+            }
+            return db;
         }
-        return db;
+        catch
+        {
+            db.Dispose();
+            throw;
+        }
     }
 
     private static List<object?> Names(SqlServerDatabase db, SpoPredicate? where, int? skip = null, int? take = null, bool ordered = true) =>
@@ -288,7 +296,7 @@ public sealed class SqlServerDialectTests(SqlServerFixture fixture) : IClassFixt
     [ConformanceFact]
     public void ATrailingSpaceMakesADifferentValueInEqualityInAListAndInAKeyLookup()
     {
-        var db = Seeded(fixture);
+        using var db = Seeded(fixture);
 
         Assert.Equal(["A"], Names(db, new SpoComparisonPredicate("Name", SpoComparisonOperator.Equal, "A")));
         Assert.Equal(["A "], Names(db, new SpoComparisonPredicate("Name", SpoComparisonOperator.Equal, "A ")));
@@ -308,13 +316,16 @@ public sealed class SqlServerDialectTests(SqlServerFixture fixture) : IClassFixt
     [InlineData(SpoStringMatchKind.Contains, @"\", @"back\slash")]
     [InlineData(SpoStringMatchKind.StartsWith, "5_", "5_0")]
     [InlineData(SpoStringMatchKind.EndsWith, "0%", "50%")]
-    public void AStringMatchTakesItsValueLiterally(SpoStringMatchKind kind, string text, string expected) =>
-        Assert.Equal([expected], Names(Seeded(fixture), new SpoStringMatchPredicate("Note", kind, text)));
+    public void AStringMatchTakesItsValueLiterally(SpoStringMatchKind kind, string text, string expected)
+    {
+        using var db = Seeded(fixture);
+        Assert.Equal([expected], Names(db, new SpoStringMatchPredicate("Note", kind, text)));
+    }
 
     [ConformanceFact]
     public void AStringMatchIsOrdinalAndAnEmptyValueMatchesEveryTextThatIsNotNull()
     {
-        var db = Seeded(fixture);
+        using var db = Seeded(fixture);
 
         Assert.Empty(Names(db, new SpoStringMatchPredicate("Note", SpoStringMatchKind.StartsWith, "a")));
         Assert.Equal(6, Names(db, new SpoStringMatchPredicate("Note", SpoStringMatchKind.Contains, "")).Count);
@@ -324,7 +335,7 @@ public sealed class SqlServerDialectTests(SqlServerFixture fixture) : IClassFixt
     [ConformanceFact]
     public void TheNullRulesAreThoseOfTheOtherProviders()
     {
-        var db = Seeded(fixture);
+        using var db = Seeded(fixture);
         var lessThanTwo = new SpoComparisonPredicate("Rank", SpoComparisonOperator.LessThan, 2);
 
         Assert.Equal(["A", "A "], Names(db, lessThanTwo));
@@ -339,7 +350,7 @@ public sealed class SqlServerDialectTests(SqlServerFixture fixture) : IClassFixt
     [ConformanceFact]
     public void PagingCountAndExistsAnswerAsOnTheOtherProviders()
     {
-        var db = Seeded(fixture);
+        using var db = Seeded(fixture);
         var renderer = Renderer(db.Schema);
 
         Assert.Equal(["50%", "5_0"], Names(db, null, skip: 2, take: 2));
@@ -356,7 +367,7 @@ public sealed class SqlServerDialectTests(SqlServerFixture fixture) : IClassFixt
     [ConformanceFact]
     public void TheServersTextOfAGuidIsTheNetTextAndALiteralFindsTheRow()
     {
-        var db = Seeded(fixture);
+        using var db = Seeded(fixture);
         var guid = new Guid("0198a7c2-5b1e-7c3d-9a4f-0123456789ab");
         db.Execute($"INSERT INTO [{db.Schema}].[Item] ([Id], [Name], [Amount]) VALUES ({SqlServerDialect.GuidLiteral(guid)}, N'guid', 99)");
 

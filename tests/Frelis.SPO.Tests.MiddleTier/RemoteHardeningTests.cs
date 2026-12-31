@@ -400,6 +400,8 @@ public sealed class RemoteHardeningTests
             signedIn.Headers.Add("Test-User", "u1");
             var known = await host.SendAsync(signedIn);
             Assert.Equal((404, "SPO1208"), (known.Status, known.Error?.Code));
+            var reason = path == "/spo/v2/read" ? "spo.protocol-version.v2.v1" : null;
+            Assert.Equal(reason, known.Error?.Reason);
         }
     }
 

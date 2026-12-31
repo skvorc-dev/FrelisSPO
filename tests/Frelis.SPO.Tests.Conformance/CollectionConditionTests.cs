@@ -28,6 +28,7 @@ public partial class CqLine : SPOObject<int>
     [SpoField(1)] public int Amount { get => field; set => SetPropertyValue(nameof(Amount), ref field, value); }
     [SpoField(2), SpoAssociation("CqOrder-Lines")] public partial CqOrder? Order { get; set; }
     [SpoField(3)] public int Secret { get => GetPropertyValue(nameof(Secret), ref field); set => SetPropertyValue(nameof(Secret), ref field, value); }
+    [SpoField(4)] public int? OptionalAmount { get => field; set => SetPropertyValue(nameof(OptionalAmount), ref field, value); }
     [SpoAssociation("CqLine-Notes")] public partial SpoCollection<CqNote> Notes { get; }
 
     /// <summary>A line with a negative amount is hidden from every read of lines, whoever asks.</summary>
@@ -424,6 +425,31 @@ public abstract class CollectionConditionTests(ProviderFixture fixture) : Confor
         Assert.Equal([1], Ids(alice.Query<CqOrder>().Where(o => o.Lines.Count() == 1)));
         Assert.Equal([1, 2, 3], Ids(alice.Query<CqOrder>().Where(o => o.Lines.All(l => l.Amount < 20))));
         Assert.Equal([2, 3], Ids(bob.Query<CqOrder>().Where(o => o.Lines.Count() == 0)));
+    }
+
+    [ConformanceFact]
+    public void NullableChildPredicatesUseLinqTruthValuesAfterRowFiltering()
+    {
+        var model = Tenants(new OwnLinesOnly());
+        SeedTenants(model);
+        using (var write = OpenAs(model, TenantA, "bob"))
+        {
+            write.GetObjectByKey<CqLine>(2)!.OptionalAmount = 30;
+            write.CommitChanges();
+        }
+
+        using var alice = OpenAs(model, TenantA);
+        using var bob = OpenAs(model, TenantA, "bob");
+        var aliceOrders = alice.Query<CqOrder>();
+        var bobOrders = bob.Query<CqOrder>();
+
+        // Alice sees a null on order 1; Bob sees a positive value. Orders 2 and 3 have no visible children.
+        Assert.Equal([1], Ids(aliceOrders.Where(o => o.Lines.Any(l => l.OptionalAmount == null))));
+        Assert.Empty(Ids(bobOrders.Where(o => o.Lines.Any(l => l.OptionalAmount == null))));
+        Assert.Equal([2, 3], Ids(aliceOrders.Where(o => o.Lines.All(l => l.OptionalAmount > 0))));
+        Assert.Equal([1, 2, 3], Ids(bobOrders.Where(o => o.Lines.All(l => l.OptionalAmount > 0))));
+        Assert.Equal([1], Ids(aliceOrders.Where(o => o.Lines.Count(l => l.OptionalAmount == null) == 1)));
+        Assert.Empty(Ids(bobOrders.Where(o => o.Lines.Count(l => l.OptionalAmount == null) == 1)));
     }
 
     [ConformanceFact]

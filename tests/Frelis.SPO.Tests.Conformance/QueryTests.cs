@@ -316,6 +316,36 @@ public abstract class QueryTests(ProviderFixture fixture) : ConformanceTests(fix
     }
 
     [ConformanceFact]
+    public void OrdinalSearchMatchesUnicodeTextWithoutNormalization()
+    {
+        const string emoji = "\U0001F642";
+        const string composed = "\u00e9";
+        const string decomposed = "e\u0301";
+        string[] texts =
+        [
+            emoji + composed, emoji + decomposed, composed + emoji, decomposed + emoji,
+            "middle" + emoji + "marker", composed, decomposed, "plain",
+        ];
+        using (var write = Open())
+        {
+            for (var index = 0; index < texts.Length; index++)
+                P(write, texts[index], index, null, true, null, Tier.Basic, 0, 0);
+            write.CommitChanges();
+        }
+
+        using var read = Open();
+        foreach (var pattern in new[] { emoji, composed, decomposed, "\u0301", emoji + decomposed })
+        {
+            Assert.Equal(texts.Where(text => text.Contains(pattern, StringComparison.Ordinal)),
+                Names(read.Query<Product>().Where(product => product.Name.Contains(pattern, StringComparison.Ordinal)).OrderBy(product => product.Qty)));
+            Assert.Equal(texts.Where(text => text.StartsWith(pattern, StringComparison.Ordinal)),
+                Names(read.Query<Product>().Where(product => product.Name.StartsWith(pattern, StringComparison.Ordinal)).OrderBy(product => product.Qty)));
+            Assert.Equal(texts.Where(text => text.EndsWith(pattern, StringComparison.Ordinal)),
+                Names(read.Query<Product>().Where(product => product.Name.EndsWith(pattern, StringComparison.Ordinal)).OrderBy(product => product.Qty)));
+        }
+    }
+
+    [ConformanceFact]
     public void NullCapturedValueFollowsCSharpSemantics()
     {
         using var space = OpenSeeded();

@@ -70,7 +70,7 @@ public sealed class SqlServerActivationTests(SqlServerFixture fixture) : IClassF
 
         Assert.False(connection.DatabaseMissing);
         Assert.Equal(1, Value(connection, "SELECT 1"));
-        Assert.Equal(SqlServerDatabase.RunDatabaseName, Value(connection, "SELECT DB_NAME()"));
+        Assert.Equal(Db.DatabaseName, Value(connection, "SELECT DB_NAME()"));
         Assert.Equal(Db.Schema, connection.Schema);
     }
 

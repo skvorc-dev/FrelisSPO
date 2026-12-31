@@ -5,6 +5,7 @@ using Frelis.SPO.Abstractions.Modules;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.ObjectSpace;
+using Frelis.SPO.Core.Query;
 using Xunit;
 
 namespace Frelis.SPO.Tests.Conformance;
@@ -18,6 +19,7 @@ public sealed partial class AuditReconOrder : SPOBaseObject
     [SpoField(3), SpoPrecision(18, 2)] public decimal Price { get => field; set => SetPropertyValue(nameof(Price), ref field, value); }
     [SpoField(4), SpoAuditExclude] public string? Scratch { get => field; set => SetPropertyValue(nameof(Scratch), ref field, value); }
     [SpoField(5)] public byte[]? Payload { get => field; set => SetPropertyValue(nameof(Payload), ref field, value); }
+    [SpoField(6), SpoDelayed] public partial string? Details { get; set; }
 }
 
 public sealed class AuditReconTestModule : ISpoModule
@@ -33,6 +35,157 @@ public abstract class AuditReconstructionTests(ProviderFixture fixture) : Confor
         private DateTimeOffset current = start;
         public override DateTimeOffset GetUtcNow() => current;
         public void Advance(TimeSpan delta) => current += delta;
+    }
+
+    [ConformanceFact]
+    public async Task AHistoricalSnapshotCannotReturnFieldsFromAnotherTenantsObject()
+    {
+        var clock = new FixedClock(new DateTimeOffset(2026, 11, 28, 10, 0, 0, TimeSpan.Zero));
+        var definition = new SpoModelBuilder().AddModule<AuditReconTestModule>()
+            .UseTenantMode().UseTimeProvider(clock).UseAudit(SpoAuditLevel.Values, audit => audit.NoSeals()).Define();
+        var provider = Db.CreateProvider();
+        using var factory = SpoDataLayers.Create(layers => layers.Default(
+            definition, provider, provider.HasConnectionSource ? null : Db.ConnectionString,
+            options => options.AllowSystemObjectSpace = true));
+        using var own = factory.CreateSystemObjectSpace("own history", SpoTenantScope.ForTenant(Guid.CreateVersion7()));
+        using var other = factory.CreateSystemObjectSpace("other history", SpoTenantScope.ForTenant(Guid.CreateVersion7()));
+
+        var ownOrder = own.CreateObject<AuditReconOrder>();
+        ownOrder.Code = "original";
+        await own.CommitChangesAsync();
+        var foreignOrder = other.CreateObject<AuditReconOrder>();
+        foreignOrder.Code = "other tenant";
+        await other.CommitChangesAsync();
+
+        var at = clock.GetUtcNow().UtcDateTime;
+        clock.Advance(TimeSpan.FromSeconds(10));
+        ownOrder.Code = "changed";
+        await own.CommitChangesAsync();
+
+        var snapshot = await own.Audit.GetStateAtAsync(ownOrder, at);
+        Assert.NotNull(snapshot);
+        Assert.Equal("original", snapshot.GetField(nameof(AuditReconOrder.Code))?.Value);
+        var foreign = await Assert.ThrowsAsync<SpoObjectSpaceException>(() => own.Audit.GetStateAtAsync(foreignOrder, at));
+        Assert.Equal(SpoObjectSpaceException.NotTracked, foreign.Code);
+        other.Dispose();
+        var closed = Assert.Throws<SpoObjectSpaceException>(() => own.Audit.GetStateAt(foreignOrder, at));
+        Assert.Equal(SpoObjectSpaceException.NotTracked, closed.Code);
+    }
+
+    [ConformanceFact]
+    public async Task AHistoricalSnapshotRefusesAnObjectThatHasNeverBeenSaved()
+    {
+        var clock = new FixedClock(new DateTimeOffset(2026, 11, 28, 10, 0, 0, TimeSpan.Zero));
+        using var factory = SnapshotFactory(clock);
+        using var space = factory.CreateSystemObjectSpace("history");
+        var pending = space.CreateObject<AuditReconOrder>();
+        pending.Code = "pending insert";
+
+        var error = await Assert.ThrowsAsync<SpoObjectSpaceException>(() => space.Audit.GetStateAtAsync(pending, clock.GetUtcNow().UtcDateTime));
+        Assert.Equal(SpoObjectSpaceException.NotTracked, error.Code);
+    }
+
+    [ConformanceFact]
+    public async Task AHistoricalSnapshotUsesStoredValuesEvenWhenTheObjectHasUnsavedChanges()
+    {
+        var clock = new FixedClock(new DateTimeOffset(2026, 11, 28, 10, 0, 0, TimeSpan.Zero));
+        using var factory = SnapshotFactory(clock);
+        using var space = factory.CreateSystemObjectSpace("history");
+        var order = space.CreateObject<AuditReconOrder>();
+        order.Code = "stored";
+        await space.CommitChangesAsync();
+        var atCreation = clock.GetUtcNow().UtcDateTime;
+
+        clock.Advance(TimeSpan.FromSeconds(10));
+        order.Code = "pending";
+        var before = Assert.IsType<SpoAuditSnapshot<AuditReconOrder>>(space.Audit.GetStateAt(order, atCreation));
+        var now = Assert.IsType<SpoAuditSnapshot<AuditReconOrder>>(await space.Audit.GetStateAtAsync(order, clock.GetUtcNow().UtcDateTime));
+        Assert.Equal("stored", before.GetField(nameof(AuditReconOrder.Code))?.Value);
+        Assert.Equal("stored", now.GetField(nameof(AuditReconOrder.Code))?.Value);
+        Assert.Equal("pending", order.Code);
+        Assert.True(space.IsModified);
+    }
+
+    [ConformanceFact]
+    public async Task AHistoricalSnapshotReadsStoredDelayedValuesWithoutLoadingTheTrackedObject()
+    {
+        var clock = new FixedClock(new DateTimeOffset(2026, 11, 28, 10, 0, 0, TimeSpan.Zero));
+        using var factory = SnapshotFactory(clock);
+        using var writer = factory.CreateSystemObjectSpace("seed");
+        var order = writer.CreateObject<AuditReconOrder>();
+        order.Details = "stored delayed field";
+        await writer.CommitChangesAsync();
+
+        using var reader = factory.CreateSystemObjectSpace("history");
+        var loaded = (await reader.GetObjectByKeyAsync<AuditReconOrder>(order.Id))!;
+        Assert.False(reader.IsDelayedLoaded(loaded, nameof(AuditReconOrder.Details)));
+        var snapshot = await reader.Audit.GetStateAtAsync(loaded, clock.GetUtcNow().UtcDateTime);
+
+        Assert.Equal("stored delayed field", snapshot?.GetField(nameof(AuditReconOrder.Details))?.Value);
+        Assert.False(reader.IsDelayedLoaded(loaded, nameof(AuditReconOrder.Details)));
+    }
+
+    [ConformanceFact]
+    public async Task AHistoricalSnapshotUsesTheCurrentRowWhenAnotherSpaceCommitted()
+    {
+        var clock = new FixedClock(new DateTimeOffset(2026, 11, 28, 10, 0, 0, TimeSpan.Zero));
+        using var factory = SnapshotFactory(clock);
+        using var reader = factory.CreateSystemObjectSpace("read history");
+        var order = reader.CreateObject<AuditReconOrder>();
+        order.Code = "first";
+        order.Quantity = 1;
+        await reader.CommitChangesAsync();
+
+        clock.Advance(TimeSpan.FromSeconds(10));
+        using (var writer = factory.CreateSystemObjectSpace("write history"))
+        {
+            var current = (await writer.GetObjectByKeyAsync<AuditReconOrder>(order.Id))!;
+            current.Code = "second";
+            await writer.CommitChangesAsync();
+            clock.Advance(TimeSpan.FromSeconds(10));
+            current.Quantity = 2;
+            await writer.CommitChangesAsync();
+        }
+
+        var between = clock.GetUtcNow().UtcDateTime.AddSeconds(-5);
+        var snapshot = Assert.IsType<SpoAuditSnapshot<AuditReconOrder>>(await reader.Audit.GetStateAtAsync(order, between));
+        Assert.Equal("second", snapshot.GetField(nameof(AuditReconOrder.Code))?.Value);
+        Assert.Equal(1, snapshot.GetField(nameof(AuditReconOrder.Quantity))?.Value);
+        Assert.Equal(("first", 1), (order.Code, order.Quantity));
+        Assert.False(reader.IsModified);
+    }
+
+    [ConformanceFact]
+    public async Task ARevertCannotOverwriteAnUnsavedOverlappingChangeWithoutForce()
+    {
+        var clock = new FixedClock(new DateTimeOffset(2026, 11, 28, 10, 0, 0, TimeSpan.Zero));
+        using var factory = SnapshotFactory(clock);
+        using var space = factory.CreateSystemObjectSpace("revert");
+        var order = space.CreateObject<AuditReconOrder>();
+        order.Code = "original";
+        await space.CommitChangesAsync();
+        clock.Advance(TimeSpan.FromSeconds(10));
+        order.Code = "committed";
+        await space.CommitChangesAsync();
+
+        var update = Assert.Single(await space.Audit.ForObjectAsync(order), entry => entry.Kind == SpoAuditKind.Update);
+        order.Code = "pending";
+        order.Quantity = 9;
+        var refused = await Assert.ThrowsAsync<SpoObjectSpaceException>(() => space.Audit.RevertAsync(order, update.TransactionId));
+        Assert.Equal(SpoObjectSpaceException.AuditRevertRefused, refused.Code);
+        Assert.Equal(("pending", 9), (order.Code, order.Quantity));
+
+        await space.Audit.RevertAsync(order, update.TransactionId, force: true);
+        Assert.Equal(("original", 9), (order.Code, order.Quantity));
+    }
+
+    private ISpoObjectSpaceFactory SnapshotFactory(FixedClock clock)
+    {
+        var definition = new SpoModelBuilder().AddModule<AuditReconTestModule>()
+            .UseTimeProvider(clock).UseAudit(SpoAuditLevel.Values, audit => audit.NoSeals()).Define();
+        var provider = Db.CreateProvider();
+        return SpoDataLayers.Create(layers => layers.Default(definition, provider,
+            provider.HasConnectionSource ? null : Db.ConnectionString, options => options.AllowSystemObjectSpace = true));
     }
 
     [ConformanceFact]
@@ -242,6 +395,42 @@ public abstract class AuditReconstructionTests(ProviderFixture fixture) : Confor
 
         var entry = Assert.Single(await space.Audit.ForObjectAsync(order), entry => entry.Kind == SpoAuditKind.Revert);
         Assert.Contains(source.TransactionId.ToString("D"), entry.Reason!, StringComparison.Ordinal);
+    }
+
+    [ConformanceFact]
+    public async Task ASoftDeletedRowLoadedWithIncludeDeletedStillHasItsEarlierState()
+    {
+        var clock = new FixedClock(new DateTimeOffset(2026, 11, 28, 10, 0, 0, TimeSpan.Zero));
+        var definition = new SpoModelBuilder().AddModule<AuditReconTestModule>().UseTimeProvider(clock)
+            .UseAudit(SpoAuditLevel.Values, audit => audit.NoSeals()).Define();
+        var provider = Db.CreateProvider();
+        using var factory = SpoDataLayers.Create(layers => layers.Default(
+            definition, provider, provider.HasConnectionSource ? null : Db.ConnectionString,
+            options => options.AllowSystemObjectSpace = true));
+
+        Guid orderId;
+        using (var seed = factory.CreateSystemObjectSpace("seed audit history"))
+        {
+            var order = seed.CreateObject<AuditReconOrder>();
+            order.Code = "before deletion";
+            await seed.CommitChangesAsync();
+            orderId = order.Id;
+        }
+        var beforeDeletion = clock.GetUtcNow().UtcDateTime;
+        clock.Advance(TimeSpan.FromSeconds(10));
+        using (var writer = factory.CreateSystemObjectSpace("soft delete order"))
+        {
+            var order = Assert.IsType<AuditReconOrder>(await writer.GetObjectByKeyAsync<AuditReconOrder>(orderId));
+            writer.Delete(order);
+            await writer.CommitChangesAsync();
+        }
+
+        using var reader = factory.CreateSystemObjectSpace("read audit history");
+        var deleted = Assert.Single(await reader.Query<AuditReconOrder>().IncludeDeleted().ToListAsync());
+        Assert.Equal(orderId, deleted.Id);
+        Assert.True(deleted.IsDeleted);
+        var snapshot = Assert.IsType<SpoAuditSnapshot<AuditReconOrder>>(await reader.Audit.GetStateAtAsync(deleted, beforeDeletion));
+        Assert.Equal("before deletion", snapshot.GetField(nameof(AuditReconOrder.Code))?.Value);
     }
 
     // A revert that was never saved marks nothing: a later save of the same object is an ordinary update.

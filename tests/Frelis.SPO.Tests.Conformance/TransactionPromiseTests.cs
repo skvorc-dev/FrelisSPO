@@ -44,7 +44,9 @@ public abstract class TransactionPromiseTests(ProviderFixture fixture) : Conform
     public async Task AStreamedReadThatFailsAfterARowIsNotRunAgain()
     {
         var definition = new SpoModelBuilder().AddModule<TransactionModule>().Define();
-        var provider = CommitFaultProvider.Wrap(Db.CreateProvider());
+        var disposals = new List<bool>();
+        var provider = CommitFaultProvider.Wrap(Db.CreateProvider(), onDispose: disposals.Add);
+        provider.RefuseOverlappingReads = true;
         var rowsAsked = 0;
         var armed = false;
         provider.OnStreamRow = () =>
@@ -54,35 +56,52 @@ public abstract class TransactionPromiseTests(ProviderFixture fixture) : Conform
         };
         using var factory = SpoDataLayers.Create(d => d.Default(definition, provider, provider.HasConnectionSource ? null : Db.ConnectionString,
             o => o.RetryOnTransientError(3, TimeSpan.FromMilliseconds(1))));
+        Guid lastKey;
         using (var seed = factory.CreateObjectSpace())
         {
             NewPerson(seed, "a");
             NewPerson(seed, "b");
-            NewPerson(seed, "c");
+            lastKey = NewPerson(seed, "c").Id;
             seed.CommitChanges();
         }
+        disposals.Clear();
 
-        using var space = factory.CreateObjectSpace();
-        armed = true;
         var seen = new List<string>();
-        Assert.Throws<SpoTransientException>(() =>
+        using (var space = factory.CreateObjectSpace())
         {
-            foreach (var person in space.Query<Person>().OrderBy(p => p.Name).AsEnumerable())
-                seen.Add(person.Name);
-        });
-        Assert.Equal(["a"], seen);
-        Assert.Equal(2, rowsAsked);
+            armed = true;
+            Assert.Throws<SpoTransientException>(() =>
+            {
+                foreach (var person in space.Query<Person>().OrderBy(p => p.Name).AsEnumerable())
+                    seen.Add(person.Name);
+            });
+            Assert.Equal(["a"], seen);
+            Assert.Equal(2, rowsAsked);
+
+            armed = false;
+            Assert.Equal("c", space.GetObjectByKey<Person>(lastKey)?.Name);
+            Assert.Empty(disposals);
+        }
+        Assert.Equal([false], disposals);
 
         rowsAsked = 0;
         seen.Clear();
-        using var again = factory.CreateObjectSpace();
-        await Assert.ThrowsAsync<SpoTransientException>(async () =>
+        await using (var again = factory.CreateObjectSpace())
         {
-            await foreach (var person in again.Query<Person>().OrderBy(p => p.Name).AsAsyncEnumerable())
-                seen.Add(person.Name);
-        });
-        Assert.Equal(["a"], seen);
-        Assert.Equal(2, rowsAsked);
+            armed = true;
+            await Assert.ThrowsAsync<SpoTransientException>(async () =>
+            {
+                await foreach (var person in again.Query<Person>().OrderBy(p => p.Name).AsAsyncEnumerable())
+                    seen.Add(person.Name);
+            });
+            Assert.Equal(["a"], seen);
+            Assert.Equal(2, rowsAsked);
+
+            armed = false;
+            Assert.Equal("c", (await again.GetObjectByKeyAsync<Person>(lastKey))?.Name);
+            Assert.Equal([false], disposals);
+        }
+        Assert.Equal([false, true], disposals);
     }
 
     // "Isolation and Retries are refused there (SPO1111): Frelis SPO did not start that transaction."

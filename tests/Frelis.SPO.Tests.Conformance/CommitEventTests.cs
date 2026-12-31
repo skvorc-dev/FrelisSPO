@@ -482,7 +482,9 @@ public abstract class CommitEventTests(ProviderFixture fixture) : ConformanceTes
         Assert.Equal(SpoCommitPhase.Writing, failed.Phase);
         // One change set, built once: the one on the exception.
         Assert.Same(uncertain.Changes, ((SpoCommitUncertainException)failed.Exception).Changes);
-        Assert.Equal([(SpoChangeOperation.Added, K(3)), (SpoChangeOperation.Updated, K(1))], uncertain.Changes.Select(c => (c.Operation, c.Id)));
+        Assert.Equal(
+            [(SpoChangeOperation.Added, SpoKeyValue.FromGuid(K(3))), (SpoChangeOperation.Updated, SpoKeyValue.FromGuid(K(1)))],
+            uncertain.Changes.Select(c => (c.Operation, c.Key)));
         Assert.Equal(2, readInside);
         Assert.DoesNotContain(Trace, line => line.StartsWith("Committed", StringComparison.Ordinal) || line.StartsWith("CommitCancelled", StringComparison.Ordinal));
         Assert.Equal("SPO1015", Assert.Throws<SpoObjectSpaceException>(() => space.ModifiedObjects).Code);
@@ -615,6 +617,60 @@ public abstract class CommitEventTests(ProviderFixture fixture) : ConformanceTes
         Assert.Equal(2L, upd.Version);
         Assert.False(space.IsModified);
         Assert.Equal(5L, Convert.ToInt64(Db.Scalar($"SELECT \"Rank\" FROM \"CeItem\" WHERE \"Id\" = {Db.GuidLiteral(K(1))}"), System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    [ConformanceFact]
+    public void CommittedHandlerEditSurvivesRefusedReentryForTheNextSave()
+    {
+        var model = Model();
+        Seed(model);
+        using var space = Open(model);
+        var first = space.GetObjectByKey<CeItem>(K(1))!;
+        var other = space.GetObjectByKey<CeItem>(K(2))!;
+        first.Rank = 5;
+
+        void EditAndSave(object? sender, SpoCommittedEventArgs args)
+        {
+            space.Committed -= EditAndSave;
+            other.Rank = 10;
+            space.CommitChanges();
+        }
+
+        var observed = new List<SpoCommitResult>();
+        var failed = false;
+        space.Committed += EditAndSave;
+        space.Committed += (_, args) => observed.Add(args.Result);
+        space.CommitFailed += (_, _) => failed = true;
+
+        var after = Assert.Throws<SpoAfterCommitException>(space.CommitChanges);
+
+        Assert.Equal(SpoAfterCommitException.ErrorCode, after.Code);
+        var refused = Assert.IsType<SpoObjectSpaceException>(Assert.Single(after.InnerExceptions));
+        Assert.Equal("SPO1085", refused.Code);
+        Assert.Same(after.Result, Assert.Single(observed));
+        Assert.Same(first, Assert.Single(after.Result.Updated));
+        Assert.False(failed);
+        Assert.False(space.IsModifiedObject(first));
+        Assert.True(space.IsModifiedObject(other));
+        Assert.Equal(10, other.Rank);
+        Assert.Equal(2L, first.Version);
+        Assert.Equal(1L, other.Version);
+        using (var read = Open(model))
+        {
+            Assert.Equal(5, read.GetObjectByKey<CeItem>(K(1))!.Rank);
+            Assert.Equal(0, read.GetObjectByKey<CeItem>(K(2))!.Rank);
+        }
+
+        var next = space.CommitChanges();
+
+        Assert.Same(other, Assert.Single(next.Updated));
+        Assert.Equal(2, observed.Count);
+        Assert.Same(next, observed[1]);
+        Assert.False(space.IsModified);
+        Assert.Equal(2L, first.Version);
+        Assert.Equal(2L, other.Version);
+        using var finalRead = Open(model);
+        Assert.Equal(10, finalRead.GetObjectByKey<CeItem>(K(2))!.Rank);
     }
 
     // ---- calls from handlers ----
