@@ -40,13 +40,20 @@ jobs:
       - name: Test the release scripts
         run: python3 -m unittest discover -s scripts -p 'test_generate_sbom.py' -v
       - name: Restore
-        run: dotnet restore FrankenSPO.slnx
+        run: dotnet restore FrankenSPO.slnx --locked-mode
       - name: Build
         run: dotnet build FrankenSPO.slnx --configuration Release --no-restore
       - name: Test
         run: dotnet test FrankenSPO.slnx --configuration Release --no-build
       - name: Pack
         run: dotnet pack FrankenSPO.slnx --configuration Release --no-build -o artifacts/packages
+      - name: Verify the release package inventory
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          python3 tests/PackageSmoke/verify_packages.py artifacts/packages \
+            --expect-version "$VERSION" --expect-commit "$(git rev-parse HEAD)"
       - name: Write the bill of materials and the checksums
         shell: bash
         env:

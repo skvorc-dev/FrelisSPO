@@ -46,7 +46,7 @@ Keys ignore case. A value that is empty counts as not set.
 | Key | Values | Meaning |
 |---|---|---|
 | `Mode` | `Direct` | The layer talks to the database. `AddSpo` refuses `Remote` (`SPO1137`). For a remote client, register `AddSpoMiddleTierClient` as shown in [Middle tier](middle-tier.md#set-up-the-client). |
-| `Database` | `sqlite`, `postgresql`, `sqlserver` | The provider, by the key its package registers. An unknown key is `SPO1133`, which lists the registered keys. |
+| `Database` | `sqlite`, `postgresql`, `sqlserver` | The provider, by the key its package registers. If you choose no provider in code, set this key. An unknown provider gives `SPO1133`. It names the setting and lists the registered provider keys. |
 | `ConnectionString` | text | Given to the provider as it is. |
 | `ConnectionStringName` | a name | A name in the configuration's `ConnectionStrings` section. A name that is not there is `SPO1140`. Set either this or `ConnectionString`; setting both is `SPO1139`. |
 | `SchemaMode` | `CreateOrCheck`, `CheckOnly`, `Migrate`, `RequireCurrent` | How the layer treats the database when it activates ([Migrations](migrations.md)). |
@@ -131,6 +131,8 @@ services.AddSpo(definition, configuration, configure: o =>
 
 To choose the provider in code, set `o.Database = null` and call one of the provider's `Use…` extensions, for example
 `o.DataLayer.UsePostgreSql(dataSource)`. Choosing a provider both ways is an error that names the layer.
+When a layer has no `Database` key, any top-level connection string or provider options left over from configuration
+are ignored. The factory logs one warning for that layer with the ignored setting names.
 
 Source: `ConfigurationReaderTests` and `AddSpoTests` (Hosting tests).
 

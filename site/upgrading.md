@@ -87,6 +87,19 @@ tools, restore it from source control too.
 
 ## Versions
 
+### After 0.1.0-alpha.10
+
+These API updates are in development for the next release.
+
+| In 0.1.0-alpha.10 | In the next release |
+| --- | --- |
+| `SpoConcurrencyException.Id` and `SpoChangeSummary.Id` | Use `Key` to read the complete entity key. |
+| `new SpoChangeSummary(entity, id, operation)` and positional deconstruction | The second member is `SpoKeyValue Key`. Pass a `SpoKeyValue` and update any deconstruction variable with an explicit type. A `Guid` argument still converts implicitly. |
+| Runtime-type async key lookup, find and evaluation | The cancellation token is optional, as on the generic async entry points. Existing calls can still pass a token. |
+| Ambiguous positional arguments to `OpenObjectSpace` or `CreateObjectSpace` | Use parameter names such as `context:`, `options:`, `connectionString:` and `dataLayer:` to select the overload. |
+
+The database schema and middle-tier wire format stay the same for these API changes.
+
 ### 0.1.0-alpha.10
 
 [Release notes](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/release-notes/0.1.0-alpha.10.md)
@@ -104,6 +117,12 @@ What to do:
    person and on `spo_subject_state`. See [PostgreSQL](postgresql.md) and [Privacy requests](privacy-requests.md).
 
 There is no schema change.
+
+#### Audit snapshots in the next release
+
+| In 0.1.0-alpha.10 | In the next release |
+| --- | --- |
+| A snapshot could start from an object supplied by another ObjectSpace or from the tracked object's current edits. | Load the saved row in the same ObjectSpace before calling `GetStateAt` or `GetStateAtAsync`. The snapshot uses stored values. `Revert` refuses unsaved edits that overlap the requested change unless forced. |
 
 ### 0.1.0-alpha.9
 

@@ -171,8 +171,9 @@ builder.Services.AddSpoAuthentication(o => o.BuiltInIdentity(SpoBuiltInIdentity.
 var app = builder.Build();
 app.UseAuthentication();
 app.UseWhen(http => http.Request.Path.StartsWithSegments("/api"), api => api.UseSpoAuthentication());
-app.MapPost("/signin", () => "signed in");          // anonymous: reachable, no SPO context
-app.MapGet("/api/orders", () => "orders");       // protected: 401 without a signed-in user
+// Map the sign-in and continuation handlers here, outside /api.
+app.MapGet("/api/orders", () => "orders"); // Protected by the SPO middleware.
+app.Run();
 ```
 
 Anything that resolves `ISpoObjectSpace` for a user belongs under the branch. A test of this layout is `SignInEndpointStaysReachableWhenMiddlewareCoversOnlyProtectedPaths`.

@@ -37,6 +37,14 @@ The entity template takes `--base base`, `--base lite` or `--base full`, and `--
 `base` selects `SPOBaseObject`. With the other keys, `base` uses `SPOObject<TKey>`. The `lite`
 choice uses `SPOLiteObject<TKey>`. The `full` choice uses `SPOObject<TKey>` for every key type.
 Use `-n` for the item or project name and `-o` to choose its output directory.
+Quote a name that contains spaces. The template host derives C# identifiers from the name, so the
+identifier can differ from the generated filename. Use distinct generated identifiers for items
+in the same namespace.
+
+A persistent entity class name must use ASCII letters, digits and underscores and start with a
+letter or underscore. For example, an app project can be named `ČŠŽĐ`, but a generated persistent
+class named `ČŠŽĐ` is refused with `SPO1003` when the model binds. Give that class an ASCII name
+before registering it. An explicit table name still leaves the class name subject to validation.
 
 The templates generate random version-4 entity UUIDs. The entity-ID code fix and the database
 scaffolder create version-7 UUIDs with a creation timestamp. Register entity metadata in the
@@ -115,6 +123,18 @@ var result = SpoScaffolder.Generate(catalog, new SpoEntityScaffoldOptions
 | Composite key or unsupported table/key identifier | Report entry and skipped table |
 | Unsupported ordinary column | `SkipTable` (default), or `OmitColumn` to generate the remaining class with a comment |
 | View | Report entry; map a read-only view explicitly if needed |
+
+Ordinary columns that share a name with an inherited member get a distinct C# name and keep their original physical
+column mapping. For example, an ordinary `Version` column can become `Version2` with `[SpoColumn("Version")]`.
+When the catalog has the audit columns, the scaffolder can interpret a non-null integer `Version` as the concurrency
+counter. If the real counter is `row_version`, set `SystemColumns = new SpoScaffoldSystemColumns { Version = "row_version" }`
+in the scaffold options. If the table has no concurrency counter, use a name absent from the table so the ordinary
+`Version` column is generated as a field.
+
+Validate the compiled model in `CheckOnly` before writing. In SQLite, built-in audit timestamps use `INTEGER` columns
+holding .NET ticks by default. A model configured with the `TextUtc` DateTime format uses `TEXT` columns for those
+timestamps. If `CreatedAt` and `ModifiedAt` are text business fields, configure the corresponding `SystemColumns` names
+to keep them out of the system-role match or migrate the columns to the model's audit representation.
 
 Read the report before compiling. Review the marked columns and constraints with the database owner.
 A database can expose a differently named column through an application-owned view where that is a

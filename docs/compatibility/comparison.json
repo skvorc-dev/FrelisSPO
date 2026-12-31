@@ -1435,7 +1435,7 @@
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22",
-          "note": "Experimental, since 0.1.0-alpha.5"
+          "note": "Built-in audit levels since 0.1.0-alpha.5"
         },
         "efcore": {
           "value": "partly",

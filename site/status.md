@@ -12,7 +12,7 @@ When new features are implemented, verified examples and provider/version capabi
 
 Across the provider suites: source-generated metadata, ObjectSpace create/read/update/delete and soft delete, transactions with rollback and uncertain-commit reporting, optimistic concurrency, a LINQ query subset (including joins, projections and scalar aggregates), associations, migrations, storage formats, column and table mapping, `CheckOnly`, and parameterized SQL with injection regression tests. Not yet: stored procedures, composite keys on writable entities (grouped views can have composite keys), and web endpoints (WebAPI, planned after `10.0.0-preview.1`). Each tested feature names its proving test classes in the manifest.
 
-What each build added, all experimental:
+What each build added:
 
 | Build | New |
 |---|---|
@@ -27,11 +27,14 @@ What each build added, all experimental:
 
 ## Feature status values
 
-Each feature and provider in the [capability manifest](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json) has one of these statuses, in this order. The manifest also uses `external-planned`, `unsupported` and `experimental`:
+The [capability manifest](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json) uses the following status values:
 
-- `planned`: on the roadmap; no design or code yet.
+- `planned`: on the roadmap and unavailable.
+- `external-planned`: planned outside the current package set and unavailable.
+- `unsupported`: unavailable in the documented scope.
 - `specified`: designed in the architecture docs; not implemented.
-- `implemented`: code exists; not yet proven by tests.
+- `implemented`: code exists at the stated scope.
+- `experimental`: available with limits. Its API can change.
 - `tested`: code exists and tests prove the behavior.
 - `provider-verified`: tested against a real database provider.
 - `release-ready`: verified and included in a release candidate.

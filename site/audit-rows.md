@@ -58,7 +58,7 @@ public static class Audit
     }
 }
 
-using var space = model.OpenObjectSpace(connectionString, SpoExecutionContext.Create(b => b.UserId = "alice"));
+using var space = model.OpenObjectSpace(connectionString: connectionString, context: SpoExecutionContext.Create(b => b.UserId = "alice"));
 Audit.Attach(space);
 ```
 

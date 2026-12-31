@@ -29,7 +29,7 @@ using var space = model.OpenObjectSpace();
 
 - **A connection string** is the usual way. Frelis SPO opens and closes its connections; the driver pools them.
 - **A connection factory** (`new SqlServerProvider(() => myConnection)`) leaves the connection string, the credentials and the pooling with the application. Frelis SPO never creates a database through a factory.
-- **The application's own connection and transaction:** `model.OpenObjectSpace(connection, transaction)`. A commit then uses a savepoint inside the application's transaction and never commits or rolls back that transaction itself.
+- **The application's own connection and transaction:** `model.OpenObjectSpace(connection: connection, transaction: transaction)`. A commit then uses a savepoint inside the application's transaction and never commits or rolls back that transaction itself.
 - **`Schema = name`** puts the tables in that schema; the default is `dbo`. The schema must exist: Frelis SPO does not create it.
 - **`OnConnectionOpened(hook)`** runs the application's code on each connection Frelis SPO opens. A hook that throws closes the connection (`SPO1023`).
 

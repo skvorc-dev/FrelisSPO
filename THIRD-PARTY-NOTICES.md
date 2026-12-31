@@ -10,6 +10,13 @@ and included in the Security package. The adapted code uses .NET endian and rota
 the scalar BLAKE2b path, runs Argon2 lanes synchronously, and clears working buffers, digest state and derived intermediate buffers after use.
 Frelis supplies the PHC parser, cost limits, concurrency controls and password policy.
 
+## Documentation website fonts
+
+The documentation website serves the variable fonts [Open Sans](https://github.com/googlefonts/opensans) and
+[JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) from its own files, unchanged from the Fontsource packages.
+Both are licensed under the SIL Open Font License 1.1: [Open Sans](site-theme/public/fonts/OpenSans-LICENSE.txt),
+[JetBrains Mono](site-theme/public/fonts/JetBrainsMono-LICENSE.txt). The packages do not contain them.
+
 ## NuGet packages
 
 Licences were read from the `.nuspec` of each package on nuget.org. Versions are the ones in the project files;

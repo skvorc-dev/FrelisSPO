@@ -114,7 +114,7 @@ using var factory = SpoDataLayers.Create(d => d
     .Default(definition, o => o.UsePostgreSql(mainConnectionString))
     .AddResolved("tenants", definition, new TenantResolver(catalog), o => o.MaxResolvedLayers = 256));
 
-await using var space = factory.CreateObjectSpace(new SpoObjectSpaceOptions { Context = context }, "tenants");
+await using var space = factory.CreateObjectSpace(options: new SpoObjectSpaceOptions { Context = context }, dataLayer: "tenants");
 ```
 
 - **The target.** The resolver returns a key (a short, stable text such as the tenant id) and how to reach the database:

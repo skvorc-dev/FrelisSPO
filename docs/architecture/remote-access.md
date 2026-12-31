@@ -46,7 +46,22 @@ Every request, whatever its protocol, runs the same way:
 
 A small protocol of our own over HTTP, JSON with source-generated `System.Text.Json` (works under trimming, AOT and in
 WebAssembly). It carries ObjectSpace operations, not data-layer statements. The protocol version is in the route, and
-the client sends the model fingerprint at the start; a mismatch is a typed error before any work.
+the client sends the model fingerprint; a mismatch is a typed error before any operation runs. Authenticated requests
+for an unsupported numeric protocol version receive HTTP 404 and `SPO1208`. Clients that understand the reason
+include the requested and supported version labels in the error. A request to an unknown operation on a supported
+version receives `SPO1208` without version details. The model fingerprint must match exactly (`SPO1209`).
+
+Compatibility rules for `v1`:
+
+- Built-in JSON messages reject unknown members. Adding an optional field still requires support from the receiving
+  side before it can be sent. A field that changes identity, scope, authorization, or write constraints must be
+  understood and enforced. Use a new protocol version if it cannot be introduced without changing `v1` semantics.
+- A new operation can have its own route on `v1` when existing operations retain their behavior. A server without
+  the operation returns `SPO1208`. A client can use the new operation when the server supports it.
+- A new error code can describe a new refusal. Older clients receive it as a generic typed middle-tier error with the
+  original code. Preserve the meaning and envelope of existing codes.
+- Changes to existing wire shapes or meanings that older endpoints cannot safely read or reject require a version
+  change. Endpoints that support multiple versions keep each version's routes and behavior distinct.
 
 | Operation | Request | Response |
 |---|---|---|
