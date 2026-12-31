@@ -8,6 +8,7 @@ using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Abstractions.Providers;
+using Frelis.SPO.Core.Audit;
 using Frelis.SPO.Core.Data;
 using Frelis.SPO.Core.Diagnostics;
 using Frelis.SPO.Core.Model;
@@ -164,10 +165,34 @@ public abstract class CommitRetryTests : ConformanceTests
 
     private ISpoObjectSpaceFactory KeyFactory() => Factory(keys: true);
 
-    private ISpoObjectSpaceFactory Factory(int? maxRetries = 3, TimeSpan? baseDelay = null, bool keys = false, bool faultAfterCommit = false, Action<bool>? onDispose = null)
+    private ISpoObjectSpaceFactory Factory(int? maxRetries = 3, TimeSpan? baseDelay = null, bool keys = false, bool faultAfterCommit = false, Action<bool>? onDispose = null, bool audit = false)
     {
         var builder = new SpoModelBuilder().UseTrace(trace).UseTimeProvider(clock);
+        if (audit)
+            builder.UseAudit(SpoAuditLevel.Changes, static a => a.NoSeals());
         var definition = (keys ? builder.AddModule<CommitRetryKeyModule>() : builder.AddModule<CommitRetryModule>()).Define();
+        var provider = FaultProvider(keys, faultAfterCommit, onDispose);
+        var connectionString = provider.HasConnectionSource ? null : Db.ConnectionString;
+        return SpoDataLayers.Create(d => d.Default(definition, provider, connectionString, o =>
+        {
+            if (audit)
+                o.UseAuditAccess(new ReadAccess());
+            if (maxRetries is { } max)
+                o.RetryOnTransientError(max, baseDelay ?? TimeSpan.FromMilliseconds(100));
+        }));
+    }
+
+    private sealed class ReadAccess : ISpoAuditAccess, ISpoSynchronousAuditAccess
+    {
+        public bool IsAllowed(ISpoExecutionContext context, SpoAuditPermission permission, CancellationToken cancellationToken) =>
+            permission == SpoAuditPermission.Read;
+
+        public Task<bool> IsAllowedAsync(ISpoExecutionContext context, SpoAuditPermission permission, CancellationToken cancellationToken = default) =>
+            Task.FromResult(IsAllowed(context, permission, cancellationToken));
+    }
+
+    private ISpoProvider FaultProvider(bool keys = false, bool faultAfterCommit = false, Action<bool>? onDispose = null)
+    {
         var inner = Db.CreateProvider();
         Action beforeCommit = () => Step("commit");
         Action onBegin = () =>
@@ -190,16 +215,10 @@ public abstract class CommitRetryTests : ConformanceTests
             else
                 Step(kind);
         };
-        ISpoProvider provider = !keys ? CommitFaultProvider.Wrap(inner, beforeCommit: faultAfterCommit ? null : beforeCommit,
+        return !keys ? CommitFaultProvider.Wrap(inner, beforeCommit: faultAfterCommit ? null : beforeCommit,
                 afterCommit: faultAfterCommit ? beforeCommit : null, onBegin: onBegin, onDispose: onDispose, onWrite: onWrite, onRows: onRows)
             : inner is IMicrosecondTimestamps ? new KeyedMicrosecondFaultProvider(inner, beforeCommit, onBegin, onWrite, onRows)
             : new KeyedFaultProvider(inner, beforeCommit, onBegin, onWrite, onRows);
-        var connectionString = provider.HasConnectionSource ? null : Db.ConnectionString;
-        return SpoDataLayers.Create(d => d.Default(definition, provider, connectionString, o =>
-        {
-            if (maxRetries is { } max)
-                o.RetryOnTransientError(max, baseDelay ?? TimeSpan.FromMilliseconds(100));
-        }));
     }
 
     private void Step(string step)
@@ -348,6 +367,60 @@ public abstract class CommitRetryTests : ConformanceTests
         Assert.Equal(2, saved.Inserted.Count);
         Assert.Equal(1, async ? await rows.CountAsync() : rows.Count());
         Assert.Equal(2, Attempts);
+    }
+
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnObjectSpaceOpenedFromTheModelSavesOnANewConnectionAfterAConnectionLoss(bool async)
+    {
+        var closedConnections = new List<bool>();
+        var provider = FaultProvider(onDispose: closedConnections.Add);
+        var model = new SpoModelBuilder().UseTrace(trace).UseTimeProvider(clock).AddModule<CommitRetryModule>().Build(provider);
+        ISpoObjectSpace Open() => provider.HasConnectionSource ? model.OpenObjectSpace() : model.OpenObjectSpace(Db.ConnectionString);
+        using (var first = Open())
+            _ = first.Query<CrItem>().Count();
+        closedConnections.Clear();
+        await using var space = Open();
+        var item = Item(space, "item");
+        FailAt("insert1");
+
+        _ = async
+            ? await Assert.ThrowsAsync<SpoTransientException>(() => space.CommitChangesAsync())
+            : Assert.Throws<SpoTransientException>(space.CommitChanges);
+
+        Assert.Equal(async, Assert.Single(closedConnections)); // the failed connection is given back
+        Assert.Equal(SpoPendingIntent.Insert, space.GetPendingIntent(item));
+        var saved = async ? await space.CommitChangesAsync() : space.CommitChanges();
+        Assert.Single(saved.Inserted);
+        Assert.Equal(1L, Count("CrItem"));
+    }
+
+    [ConformanceTheory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task AnAuditCallOfABorrowerWorksAfterTheRootReplacesItsConnection(bool linked, bool async)
+    {
+        using var factory = Factory(maxRetries: null, audit: true);
+        using (var seed = factory.CreateObjectSpace())
+        {
+            Item(seed, "seed");
+            seed.CommitChanges();
+        }
+        await using var root = factory.CreateObjectSpace();
+        await using var borrower = linked ? root.CreateNonPersistentObjectSpace() : root.CreateNestedObjectSpace();
+        var known = async ? await borrower.Query<CrItem>().SingleAsync() : borrower.Query<CrItem>().Single();
+        Item(root, "item");
+        FailAt("insert1");
+        _ = async
+            ? await Assert.ThrowsAsync<SpoTransientException>(() => root.CommitChangesAsync())
+            : Assert.Throws<SpoTransientException>(root.CommitChanges);
+
+        var history = async ? await borrower.Audit.ForObjectAsync(known) : borrower.Audit.ForObject(known);
+
+        Assert.Single(history);
     }
 
     [ConformanceFact]
