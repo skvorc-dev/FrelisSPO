@@ -71,7 +71,9 @@ case "${1:-}" in
     package=dev.frelisspo.smoke
     app="$WORK/ios/IosSmoke.app"
     test -d "$app" || { echo "iOS SQLite: simulator app missing" >&2; exit 1; }
-    device=$(xcrun simctl list devices available -j | python3 -c '
+    # A simulator command can hang on a hosted Mac. macOS has no timeout command; an alarm survives exec and ends the command.
+    simulate() { perl -e 'alarm shift; exec @ARGV or exit 127' "$1" xcrun simctl "${@:2}"; }
+    device=$(simulate 180 list devices available -j | python3 -c '
 import json,sys
 items=json.load(sys.stdin)["devices"].get("com.apple.CoreSimulator.SimRuntime.iOS-27-0", [])
 for item in items:
@@ -83,8 +85,6 @@ else:
 ')
     read -r simulator state <<<"$device"
     started=false
-    # A simulator command can hang on a hosted Mac. macOS has no timeout command; an alarm survives exec and ends the command.
-    simulate() { perl -e 'alarm shift; exec @ARGV or exit 127' "$1" xcrun simctl "${@:2}"; }
     cleanup_ios() {
       simulate 30 terminate "$simulator" "$package" >/dev/null 2>&1 || true
       if [[ "$started" == true ]]; then simulate 60 shutdown "$simulator" >/dev/null 2>&1 || true; fi

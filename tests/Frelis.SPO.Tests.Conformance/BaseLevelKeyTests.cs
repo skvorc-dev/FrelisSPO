@@ -417,6 +417,41 @@ public abstract class BaseLevelKeyTests(ProviderFixture fixture) : ConformanceTe
         Assert.Single(read.Query<BlCountry>().Include(c => c.Cities).Single().Cities);
     }
 
+    [ConformanceFact]
+    public void IncludedTextReferencesPreserveTheExactTargetKey()
+    {
+        var model = Model();
+        var ordinalKeys = OrdinalKeys();
+        string[] keys = [.. ordinalKeys, "č's / 50%_"];
+        using (var space = model.OpenObjectSpace(Db))
+        {
+            foreach (var key in keys)
+            {
+                var country = space.CreateObject<BlCountry>(key);
+                country.Name = "country:" + key;
+                var city = space.CreateObject<BlCity>();
+                city.Name = key;
+                city.Country = country;
+            }
+            space.CommitChanges();
+        }
+
+        using var read = model.OpenObjectSpace(Db);
+        var cities = read.Query<BlCity>().Include(c => c.Country).ToList();
+        Assert.Equal(keys.Order(StringComparer.Ordinal), cities.Select(static city => city.Name).Order(StringComparer.Ordinal));
+        foreach (var city in cities)
+        {
+            var country = Assert.IsType<BlCountry>(city.Country);
+            Assert.Equal(city.Name, city.CountryId);
+            Assert.Equal(city.Name, country.Id);
+            Assert.Equal("country:" + city.Name, country.Name);
+            Assert.Same(country, read.GetObjectByKey<BlCountry>(city.Name));
+        }
+
+        if (!ordinalKeys.Contains("a "))
+            Assert.Null(read.GetObjectByKey<BlCountry>("a "));
+    }
+
     [ConformanceTheory]
     [InlineData("string")]
     [InlineData("int")]
@@ -523,7 +558,6 @@ public abstract class BaseLevelKeyTests(ProviderFixture fixture) : ConformanceTe
         Assert.Equal("SPO1017", ex.Code);
         Assert.Equal(typeof(BlCountry).FullName, ex.Entity);
         Assert.Equal(new SpoKeyValue("HR"), ex.Key);
-        Assert.Equal(Guid.Empty, ex.Id); // Id carries only a single Guid key
     }
 
     [ConformanceFact]
@@ -545,8 +579,7 @@ public abstract class BaseLevelKeyTests(ProviderFixture fixture) : ConformanceTe
         Assert.Equal(new SpoKeyValue("HR"), byEntity[typeof(BlCountry).FullName!].Key);
         Assert.Equal(new SpoKeyValue(0), byEntity[typeof(BlRank).FullName!].Key);
         Assert.Equal(new SpoKeyValue(9_000_000_000L), byEntity[typeof(BlLedger).FullName!].Key);
-        Assert.All(new[] { typeof(BlCountry), typeof(BlRank), typeof(BlLedger) }, t => Assert.Equal(Guid.Empty, byEntity[t.FullName!].Id));
-        Assert.Equal(invoice.Id, byEntity[typeof(BlInvoice).FullName!].Id); // a Guid key fills Id as well
+        Assert.Equal(new SpoKeyValue(invoice.Id), byEntity[typeof(BlInvoice).FullName!].Key);
         Assert.All(ex.Changes, c => Assert.Equal(SpoChangeOperation.Added, c.Operation));
         space.Dispose();
     }

@@ -13,6 +13,7 @@ public sealed class FactorySoakTests(SqlServerFixture fixture, ITestOutputHelper
     : global::Frelis.SPO.Tests.Security.FactorySoakTests(fixture, output), IClassFixture<SqlServerFixture>
 {
     private readonly string application = $"spo-soak-{Guid.NewGuid():N}";
+    private readonly ConnectionTally checkedOut = new();
 
     private sealed class PoolLease(string connectionString) : IDisposable
     {
@@ -27,9 +28,16 @@ public sealed class FactorySoakTests(SqlServerFixture fixture, ITestOutputHelper
     {
         var settings = new SqlConnectionStringBuilder(Db.ConnectionString) { ApplicationName = application, Pooling = true };
         var database = (SqlServerDatabase)Db;
-        var provider = new SqlServerProvider(settings.ConnectionString, options => options.Schema = database.Schema);
+        var provider = new SqlServerProvider(settings.ConnectionString, options =>
+        {
+            options.Schema = database.Schema;
+            options.OnConnectionOpened(checkedOut.Follow);
+        });
         return (provider, new PoolLease(settings.ConnectionString));
     }
+
+    protected override (int Open, int CheckedOut) SoakConnections(ISpoProvider provider) =>
+        (OpenConnections(provider), checkedOut.Open);
 
     protected override int OpenConnections(ISpoProvider provider)
     {

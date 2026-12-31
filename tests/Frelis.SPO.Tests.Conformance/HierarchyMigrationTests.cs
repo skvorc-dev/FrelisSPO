@@ -32,6 +32,12 @@ public sealed class HierarchySecondReleaseModule : ISpoModule
     public IEnumerable<EntityMetadata> Entities => [HmNote.SpoMetadata, HmUrgentNote.SpoMetadata];
 }
 
+public sealed class HierarchyBeforeLeafMigrationModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities =>
+        [HqDocument.SpoMetadata, HqInvoice.SpoMetadata, HqCreditNote.SpoMetadata, HqTransfer.SpoMetadata];
+}
+
 /// <summary>
 /// Migrations of a hierarchy (card P1.F2b.3, D-84): the first derived class of a root with rows adds <c>spo_type</c> with the root's own id as
 /// the default for the rows that are there, a parent-table class adds nullable columns, an own table is created with its foreign key, and
@@ -113,6 +119,63 @@ public abstract class HierarchyMigrationTests(ProviderFixture fixture) : Conform
         var second = Scaffold(Second(), first.Snapshot, 2);
 
         ReplayMatchesModel(Migrating(Second(), Registration(first, 1), Registration(second, 2)));
+    }
+
+    [ConformanceFact]
+    public void LaterParentAndOwnTableLeavesCanBeEditedAfterLoadingThroughTheRoot()
+    {
+        static SpoModelBuilder Before() => new SpoModelBuilder().AddModule<HierarchyBeforeLeafMigrationModule>();
+        static SpoModelBuilder After() => new SpoModelBuilder().AddModule<HierarchyQueryModule>();
+
+        var first = Scaffold(Before(), null, 1);
+        var before = Migrating(Before(), Registration(first, 1));
+        Db.ApplyMigrations(before);
+
+        Guid existingId;
+        using (var space = Db.OpenObjectSpace(before))
+        {
+            var existing = space.CreateObject<HqCreditNote>();
+            (existing.Number, existing.Reason) = ("A", "existing");
+            space.CommitChanges();
+            existingId = existing.Id;
+        }
+
+        var second = Scaffold(After(), first.Snapshot, 2);
+        Assert.Contains(second.Operations, o => o is { Kind: SpoMigrationOperationKind.AddColumn, Table: "HqCreditNote", Column.Name: "Share" });
+        Assert.Contains(second.Operations, o => o is { Kind: SpoMigrationOperationKind.CreateTable, Table: "HqRefund" });
+        var after = Migrating(After(), Registration(first, 1), Registration(second, 2));
+        Db.ApplyMigrations(after);
+
+        using (var space = Db.OpenObjectSpace(after))
+        {
+            var partial = space.CreateObject<HqPartialCredit>();
+            (partial.Number, partial.Reason, partial.Share) = ("B", "partial", 1);
+            var refund = space.CreateObject<HqRefund>();
+            (refund.Number, refund.Reason, refund.Bank) = ("C", "refund", "first");
+            space.CommitChanges();
+        }
+
+        using (var space = Db.OpenObjectSpace(after))
+        {
+            var rows = space.Query<HqDocument>().OrderBy(d => d.Number).ToList();
+            Assert.Equal(3, rows.Count);
+            var partial = Assert.IsType<HqPartialCredit>(rows[1]);
+            var refund = Assert.IsType<HqRefund>(rows[2]);
+            Assert.Equal(("partial", 1), (partial.Reason, partial.Share));
+            Assert.Equal(("refund", "first"), (refund.Reason, refund.Bank));
+            partial.Share = 2;
+            (refund.Reason, refund.Bank) = ("changed", "second");
+            space.CommitChanges();
+        }
+
+        using var reader = Db.OpenObjectSpace(after);
+        var stored = reader.Query<HqDocument>().OrderBy(d => d.Number).ToList();
+        Assert.Equal(3, stored.Count);
+        var note = Assert.IsType<HqCreditNote>(stored[0]);
+        Assert.Equal((existingId, "existing", 1L), (note.Id, note.Reason, note.Version));
+        Assert.Equal(2, Assert.IsType<HqPartialCredit>(stored[1]).Share);
+        var savedRefund = Assert.IsType<HqRefund>(stored[2]);
+        Assert.Equal(("changed", "second", 2L), (savedRefund.Reason, savedRefund.Bank, savedRefund.Version));
     }
 
     [ConformanceFact]

@@ -44,8 +44,7 @@ for composite keys in a later version.
 - The public ObjectSpace API has `GetObjectByKey<T>(SpoKeyValue)` and `GetObjectByKeyAsync<T>(SpoKeyValue, ...)`, which check
   that the key fits the entity's key (count and CLR type per property) and otherwise throw `ArgumentException`. `Guid`
   converts implicitly to a one-value key, so a `Guid` can be passed as it is.
-- `SpoConcurrencyException` and `SpoChangeSummary` keep `Id` (a `Guid`) and add `Key`. For a key that is not a single
-  `Guid`, `Id` is `Guid.Empty` and `Key` is the full key.
+- `SpoConcurrencyException` and `SpoChangeSummary` carry the full key in `Key`.
 
 ## Why
 

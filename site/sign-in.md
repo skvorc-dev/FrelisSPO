@@ -3,6 +3,31 @@
 <!-- spo-feature: password_external_signin -->
 Available since `0.1.0-alpha.6`. Current pre-release: `0.1.0-alpha.10`.
 
+## Set up an ASP.NET Core host
+
+For a new SQLite host, put the `.nupkg` files from the
+[0.1.0-alpha.10 release](https://github.com/skvorc-dev/FrelisSPO/releases/tag/v0.1.0-alpha.10) in `frelis-packages`.
+From its parent directory, outside the repository checkout, use the .NET 10 SDK to create the app and restore its packages.
+
+```bash
+dotnet new web -n SignInHost -f net10.0
+cd SignInHost
+dotnet add package Frelis.SPO.Core --version 0.1.0-alpha.10 --no-restore
+dotnet add package Frelis.SPO.Hosting --version 0.1.0-alpha.10 --no-restore
+dotnet add package Frelis.SPO.Provider.SQLite --version 0.1.0-alpha.10 --no-restore
+dotnet add package Frelis.SPO.Security --version 0.1.0-alpha.10 --no-restore
+dotnet add package Frelis.SPO.Security.AspNetCore --version 0.1.0-alpha.10 --no-restore
+dotnet restore --source ../frelis-packages --source https://api.nuget.org/v3/index.json
+```
+
+Register the [built-in security middleware](security.md#aspnet-core-in-built-in-mode) with your model and cookie scheme.
+Before testing password sign-in, provision a user through [built-in user administration](user-administration.md#first-administrator).
+The onboarding sample there works on a temporary database, so run its steps with this host's model and connection string.
+In the sign-in handler, inject `ISpoSecurity` from `Frelis.SPO.Security`. Use the tenant resolved by your host, or `null` for
+an application without tenant mode.
+
+## Verify credentials
+
 Configure [password policy and hashing](password-policy.md) for a built-in model, then use
 `ISpoSecurity.SignInWithPasswordAsync` to validate a password. For an external provider,
 validate its assertion in the host and pass its verified provider and subject to
@@ -43,6 +68,9 @@ enrollment.
 After a `Succeeded` result the host starts its own session. Since `0.1.0-alpha.7`: `SpoSecurityContext.SecurityStamp` is the stamp read when the context was issued, and
 `SpoBuiltInIdentity.FromContext` turns the context into the identity that `ToClaims()` writes into the host's cookie:
 
+Import `System.Security.Claims`, `Frelis.SPO.Security.AspNetCore`, `Microsoft.AspNetCore.Authentication`, and
+`Microsoft.AspNetCore.Authentication.Cookies` at the top of the file that contains the sign-in handler.
+
 ```csharp
 // result.Status == SpoSignInStatus.Succeeded
 var identity = SpoBuiltInIdentity.FromContext(result.Context!)!;
@@ -51,7 +79,7 @@ await httpContext.SignInAsync(
     new ClaimsPrincipal(new ClaimsIdentity(identity.ToClaims(), CookieAuthenticationDefaults.AuthenticationScheme)));
 ```
 
-The cookie must be signed or encrypted and must not be readable by scripts (`HttpOnly`, `Secure`). With the middleware in
+Use the host’s configured [ASP.NET Core authentication cookie](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/cookie?view=aspnetcore-10.0) over HTTPS, with `HttpOnly` and `Secure` enabled. With the middleware in
 [built-in mode](security.md#aspnet-core-in-built-in-mode) every request then checks the user and the stamp again. In alpha.6 the host implements its own session validation using the security service; the built-in middleware and identity helpers above are available since `0.1.0-alpha.7`.
 
 ## Lockout and continuations

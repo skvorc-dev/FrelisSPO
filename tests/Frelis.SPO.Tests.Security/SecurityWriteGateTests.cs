@@ -79,6 +79,9 @@ public abstract class SecurityWriteGateTests(ProviderFixture fixture) : Conforma
                     .Allow<QfShared>(SpoOperations.Read, s => s.Level < 5);
                 r.Add("Wg.Creator").Allow<QfDoc>(SpoOperations.Read | SpoOperations.Create, d => d.Amount < 100);
                 r.Add("Wg.Reader").Allow<QfShared>(SpoOperations.Read);
+                r.Add("Wg.HardDeleteReader").Allow<WgHardDelete>(SpoOperations.Read)
+                    .AllowField<WgHardDelete>(d => d.InternalHold, SpoOperations.Read);
+                r.Add("Wg.Navigator").Allow<QfShared>(SpoOperations.Navigate);
                 r.Add("Wg.Remover").Allow<QfDoc>(SpoOperations.Read | SpoOperations.Delete)
                     .Allow<WgHardDelete>(SpoOperations.Read | SpoOperations.Delete).AllowField<WgHardDelete>(d => d.InternalHold, SpoOperations.Read);
             });
@@ -183,6 +186,17 @@ public abstract class SecurityWriteGateTests(ProviderFixture fixture) : Conforma
             key = row.Id;
         }
 
+        var readOnly = await ActorAsync(env, ["Wg.HardDeleteReader"], ["Wg.HardDeleteReader"]);
+        await using (var deniedSpace = Open(env, readOnly))
+        {
+            var row = Assert.IsType<WgHardDelete>(await deniedSpace.GetObjectByKeyAsync<WgHardDelete>(key));
+            deniedSpace.Delete(row);
+            var denied = await Assert.ThrowsAsync<SpoAccessDeniedException>(() => deniedSpace.CommitChangesAsync());
+            Assert.Equal((SpoWriteOperation.Delete, DenialExplanation.TypeNotGranted), (denied.Operation, denied.ReasonCode));
+        }
+        await using (var reader = Open(env, readOnly))
+            Assert.NotNull(await reader.GetObjectByKeyAsync<WgHardDelete>(key));
+
         await using (var remove = Open(env, await ActorAsync(env, ["Wg.Remover"], ["Wg.Remover"])))
         {
             var row = Assert.IsType<WgHardDelete>(await remove.GetObjectByKeyAsync<WgHardDelete>(key));
@@ -193,6 +207,19 @@ public abstract class SecurityWriteGateTests(ProviderFixture fixture) : Conforma
 
         await using var verify = env.Factory.CreateSystemObjectSpace("verify hard delete");
         Assert.Null(await verify.GetObjectByKeyAsync<WgHardDelete>(key));
+    }
+
+    [ConformanceFact]
+    public async Task CanAsyncDistinguishesReadAndNavigateGrants()
+    {
+        using var env = await MakeAsync(SecurityCase.External);
+        var navigator = await ActorAsync(env, ["Wg.Navigator"], ["Wg.Navigator"]);
+        var reader = await ActorAsync(env, ["Wg.Reader"], ["Wg.Reader"]);
+
+        Assert.True(await env.Security.CanAsync(navigator, SpoOperations.Navigate, typeof(QfShared)));
+        Assert.False(await env.Security.CanAsync(navigator, SpoOperations.Read, typeof(QfShared)));
+        Assert.True(await env.Security.CanAsync(reader, SpoOperations.Read, typeof(QfShared)));
+        Assert.False(await env.Security.CanAsync(reader, SpoOperations.Navigate, typeof(QfShared)));
     }
 
     private static ISpoObjectSpace Open(Env env, SpoSecurityContext context) =>

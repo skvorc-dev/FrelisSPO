@@ -283,7 +283,7 @@ public sealed class SqlServerRowReaderWriterTests(SqlServerFixture fixture) : IC
     [MemberData(nameof(Boundaries))]
     public void EverySupportedTypeRoundTripsWithItsBoundaryValues(string boundary)
     {
-        var db = fixture.CreateDatabase();
+        using var db = fixture.CreateDatabase();
         var table = CreateTable(db, "rw_" + boundary);
         var row = Boundary(boundary);
         using var connection = new SqlConnection(db.ConnectionString);
@@ -319,7 +319,7 @@ public sealed class SqlServerRowReaderWriterTests(SqlServerFixture fixture) : IC
     [ConformanceFact]
     public void ANullReadByATypedGetterIsSpo1075AndAnUnknownEnumNameStopsTheRead()
     {
-        var db = fixture.CreateDatabase();
+        using var db = fixture.CreateDatabase();
         var table = $"[{db.Schema}].[rw_null]";
         db.Execute($"CREATE TABLE {table} ([Note] nvarchar(max) NULL, [State] nvarchar(10) NOT NULL)");
         db.Execute($"INSERT INTO {table} ([Note], [State]) VALUES (NULL, N'Vanished')");
@@ -340,7 +340,7 @@ public sealed class SqlServerRowReaderWriterTests(SqlServerFixture fixture) : IC
     [ConformanceFact]
     public void ANullReadIsSpo1075ForEveryTypedGetterWithoutAnIsNullPreCheck()
     {
-        var db = fixture.CreateDatabase();
+        using var db = fixture.CreateDatabase();
         var table = $"[{db.Schema}].[rw_null_all]";
         db.Execute($"CREATE TABLE {table} ([Note] nvarchar(max) NULL)");
         db.Execute($"INSERT INTO {table} ([Note]) VALUES (NULL)");
@@ -365,7 +365,7 @@ public sealed class SqlServerRowReaderWriterTests(SqlServerFixture fixture) : IC
     [ConformanceFact]
     public void TheServerKeepsOnePlanForAStatementRunWithAShortAndALongString()
     {
-        var db = fixture.CreateDatabase();
+        using var db = fixture.CreateDatabase();
         var marker = "plan_" + Guid.NewGuid().ToString("N");
         var table = $"[{db.Schema}].[{marker}]";
         db.Execute($"CREATE TABLE {table} ([Code] nvarchar(450) COLLATE Latin1_General_100_BIN2 NOT NULL PRIMARY KEY)");

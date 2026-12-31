@@ -98,7 +98,7 @@ public sealed class SqlServerGuidOrderTests(SqlServerFixture fixture) : IClassFi
     [ConformanceFact]
     public void TheServersOrderByIsTheOrderOfTheTextAndVersion7GuidsComeInTimeOrder()
     {
-        var db = fixture.CreateDatabase();
+        using var db = fixture.CreateDatabase();
         var table = $"[{db.Schema}].[guid_order]";
         db.Execute($"CREATE TABLE {table} ([id] uniqueidentifier NOT NULL PRIMARY KEY, [seq] int NOT NULL)");
         var start = new DateTimeOffset(2026, 11, 14, 8, 0, 0, TimeSpan.Zero);
@@ -135,7 +135,7 @@ public sealed class SqlServerGuidOrderTests(SqlServerFixture fixture) : IClassFi
     [ConformanceFact]
     public void AStoredParameterFindsTheRowAndTheServersTextOfItIsTheStoredForm()
     {
-        var db = fixture.CreateDatabase();
+        using var db = fixture.CreateDatabase();
         var table = $"[{db.Schema}].[guid_find]";
         db.Execute($"CREATE TABLE {table} ([id] uniqueidentifier NOT NULL PRIMARY KEY)");
         var guid = new Guid("0198a7c2-5b1e-7c3d-9a4f-0123456789ab");

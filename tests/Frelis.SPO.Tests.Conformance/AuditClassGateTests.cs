@@ -114,10 +114,13 @@ public abstract class AuditClassGateTests(ProviderFixture fixture) : Conformance
         Assert.Empty(await space.Audit.Query().ByEntity<HaCreditNote>().ToListAsync());
         Assert.Empty(await space.Audit.ReadsOfAsync<HaInvoice>(invoice.Id));
         Assert.Empty(await space.Audit.ForObjectAsync(invoice));
-        Assert.Null(await space.Audit.GetStateAtAsync(invoice, DateTime.UtcNow));
+        // An object of another ObjectSpace is refused, whether its row is visible here or not; one loaded here gives no state.
+        var foreign = await Assert.ThrowsAsync<SpoObjectSpaceException>(() => space.Audit.GetStateAtAsync(invoice, DateTime.UtcNow));
+        Assert.Equal(SpoObjectSpaceException.NotTracked, foreign.Code);
         await Assert.ThrowsAsync<SpoObjectSpaceException>(() => space.Audit.DecryptAsync(invoiceEntries));
         if (visible is not null)
         {
+            Assert.Null(await space.Audit.GetStateAtAsync(visible, DateTime.UtcNow));
             await Assert.ThrowsAsync<SpoObjectSpaceException>(() => space.Audit.RevertAsync(visible, update.TransactionId, force: true));
             Assert.Equal("after", visible.Number);
         }

@@ -32,6 +32,8 @@ A network share is not a safe place for that file; use a server database.
 
 ## Android
 
+For app storage, startup and on-device migrations, see [SQLite in a .NET MAUI app](mobile.md).
+
 The smoke app creates a SQLite database, saves, queries, pages, updates and deletes rows with the async calls, and compares a checksum of the
 result. It is a trimmed Release build without AOT, for `android-x64`, run in an emulator with API level 36.
 

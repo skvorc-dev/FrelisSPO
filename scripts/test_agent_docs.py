@@ -17,6 +17,7 @@ class AgentDocsTests(unittest.TestCase):
             "---\ntitle: Page metadata\n---\n\n"
             "# Project home\n\n"
             "[Guide](guide.md#topic) and [this page](#start).\n\n"
+            '<a class="button" href="guide.md#topic">Guide</a> <a href="https://example.org/a.md">Other</a>\n\n'
             "\x60\x60\x60markdown\n[sample link](guide.md)\n\x60\x60\x60\n"
         ))
         self.write("guide.md", "# Guide\n\nSince \x60alpha.1\x60\n")
@@ -32,6 +33,7 @@ class AgentDocsTests(unittest.TestCase):
         self.assertIn("[Guide](https://spo.frelis.dev/guide.html)", index)
         self.assertLess(index.index("index.html"), index.index("guide.html"))
         self.assertIn("[Guide](https://spo.frelis.dev/guide.html#topic)", full)
+        self.assertIn('<a class="button" href="https://spo.frelis.dev/guide.html#topic">Guide</a> <a href="https://example.org/a.md">Other</a>', full)
         self.assertIn("[this page](https://spo.frelis.dev/index.html#start)", full)
         self.assertIn("\x60\x60\x60markdown\n[sample link](guide.md)\n\x60\x60\x60", full)
         self.assertIn("Since \x60alpha.1\x60", full)

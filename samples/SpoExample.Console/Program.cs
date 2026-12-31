@@ -103,8 +103,8 @@ internal static class Program
             // A table that someone wrote by hand in snake_case. The second model maps it and only checks it (CheckOnly).
             using (var raw = legacyDataSource.CreateCommand("""
                 CREATE TABLE "customer" ("id" uuid NOT NULL, "created_at" timestamptz NOT NULL, "modified_at" timestamptz NOT NULL,
-                "is_deleted" boolean NOT NULL, "deleted_at" timestamptz, "version" bigint NOT NULL, "created_by" text, "modified_by" text, "deleted_by" text, "name" text NOT NULL,
-                "credit" numeric NOT NULL, "tier" integer NOT NULL, "last_order_at" timestamptz, PRIMARY KEY ("id"))
+                "is_deleted" boolean NOT NULL, "deleted_at" timestamptz, "version" bigint NOT NULL, "created_by" varchar(250), "modified_by" varchar(250), "deleted_by" varchar(250), "name" text NOT NULL,
+                "credit" numeric(12,2) NOT NULL, "tier" integer NOT NULL, "last_order_at" timestamptz, PRIMARY KEY ("id"))
                 """))
             {
                 raw.ExecuteNonQuery();

@@ -105,7 +105,7 @@ every limit that applies holds. When constructed in code, `[SpoFileLimit]` copie
 read-only `AllowedTypes` list. `UseScanner` adds the application's own check: a refusal, an error, no answer and the call's
 timeout all keep the content out.
 
-The type detected at intake is kept on the row in a column FrankenSPO sets (`spo_detected_type`; the application cannot set it, and a
+The type detected at intake is kept on the row in a column Frelis SPO sets (`spo_detected_type`; the application cannot set it, and a
 commit that tries is `SPO1083`). `MimeType` stays editable, but only within the family of that type: a text file may be renamed
 `text/csv`, an image keeps its own image type, anything may become `application/octet-stream`, and a type a browser runs (HTML, XML
 families such as SVG, scripts) is never accepted. A commit that names another type is refused with `SPO1605` (`TypeMismatch`), also

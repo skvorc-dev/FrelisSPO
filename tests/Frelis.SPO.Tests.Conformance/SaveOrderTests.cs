@@ -208,6 +208,50 @@ public abstract class SaveOrderTests(ProviderFixture fixture) : ConformanceTests
         Assert.Equal(newParent.Id, check.GetObjectByKey<OrdChild>(child.Id)!.ParentId);
     }
 
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ReparentingIntoANewCycleAndDeletingTheOldParentWorksInOneSave(bool async)
+    {
+        Guid oldParentId;
+        Guid childId;
+        using (var seed = Open<OrderModule>())
+        {
+            var oldParent = seed.CreateObject<OrdNode>();
+            var child = seed.CreateObject<OrdNode>();
+            child.Parent = oldParent;
+            seed.CommitChanges();
+            (oldParentId, childId) = (oldParent.Id, child.Id);
+        }
+
+        await using var space = Open<OrderModule>();
+        var replaced = Assert.IsType<OrdNode>(space.GetObjectByKey<OrdNode>(oldParentId));
+        var existing = Assert.IsType<OrdNode>(space.GetObjectByKey<OrdNode>(childId));
+        space.Delete(replaced);
+        var first = space.CreateObject<OrdNode>();
+        var second = space.CreateObject<OrdNode>();
+        var self = space.CreateObject<OrdNode>();
+        (first.Parent, second.Parent, self.Parent, existing.Parent) = (second, first, self, first);
+
+        var result = async ? await space.CommitChangesAsync() : space.CommitChanges();
+
+        Assert.Equal(3, result.Inserted.Count);
+        Assert.Contains(first, result.Inserted);
+        Assert.Contains(second, result.Inserted);
+        Assert.Contains(self, result.Inserted);
+        Assert.Same(existing, Assert.Single(result.Updated));
+        Assert.Same(replaced, Assert.Single(result.Deleted));
+        Assert.False(space.IsModified);
+
+        using var fresh = Open<OrderModule>();
+        Assert.Null(fresh.GetObjectByKey<OrdNode>(oldParentId));
+        Assert.Equal(first.Id, Assert.IsType<OrdNode>(fresh.GetObjectByKey<OrdNode>(childId)).ParentId);
+        Assert.Equal(second.Id, Assert.IsType<OrdNode>(fresh.GetObjectByKey<OrdNode>(first.Id)).ParentId);
+        Assert.Equal(first.Id, Assert.IsType<OrdNode>(fresh.GetObjectByKey<OrdNode>(second.Id)).ParentId);
+        Assert.Equal(self.Id, Assert.IsType<OrdNode>(fresh.GetObjectByKey<OrdNode>(self.Id)).ParentId);
+        Assert.Equal(4L, Count("OrdNode"));
+    }
+
     [ConformanceFact]
     public void DeletingAParentThatHasChildrenFailsAndLeavesTheTrackingStateAsItWas()
     {

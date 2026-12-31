@@ -2,6 +2,8 @@ using System.Collections.Concurrent;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Frelis.SPO.Abstractions.Providers;
 using Frelis.SPO.Abstractions.ObjectSpace;
 using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Diagnostics;
@@ -78,6 +80,51 @@ public sealed class StartupCheckTests
         using var command = connection.CreateCommand();
         command.CommandText = sql;
         command.ExecuteNonQuery();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task StartupWarnsOnceForIgnoredProviderKeysWithoutLoggingTheirValues(bool hasIgnoredSettings)
+    {
+        const string ignoredValue = "ignored-value-marker";
+        using var main = new TempDatabase();
+        using var archive = new TempDatabase();
+        var logs = new LogCapture();
+        var definition = HostingModel.Definition();
+        var builder = Microsoft.Extensions.Hosting.Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings());
+        builder.Logging.AddProvider(logs);
+        builder.Services.AddSpo(definition, options => (options.Database, options.ConnectionString) = ("sqlite", main.ConnectionString));
+        builder.Services.AddSpo("archive", definition, options =>
+        {
+            options.DataLayer.UseProvider("sqlite", SpoProviderSettings.FromConnectionString(archive.ConnectionString));
+            if (hasIgnoredSettings)
+            {
+                options.ConnectionString = ignoredValue;
+                options.ProviderOptions["BusyTimeout"] = ignoredValue;
+            }
+        });
+        using var host = builder.Build();
+
+        await host.StartAsync();
+        var factory = host.Services.GetRequiredService<ISpoObjectSpaceFactory>();
+        using var space = factory.CreateObjectSpace(dataLayer: "archive");
+        Assert.Empty(space.Query<HsNote>().ToList());
+
+        var warnings = logs.Lines.Where(line => line.Level == LogLevel.Warning).ToArray();
+        if (hasIgnoredSettings)
+        {
+            var warning = Assert.Single(warnings);
+            Assert.Contains("archive", warning.Text, StringComparison.Ordinal);
+            Assert.Contains("ConnectionString", warning.Text, StringComparison.Ordinal);
+            Assert.Contains("Options:BusyTimeout", warning.Text, StringComparison.Ordinal);
+        }
+        else
+        {
+            Assert.Empty(warnings);
+        }
+
+        Assert.DoesNotContain(logs.Lines, line => line.Text.Contains(ignoredValue, StringComparison.Ordinal));
     }
 
     [Fact]

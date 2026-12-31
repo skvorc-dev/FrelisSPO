@@ -97,7 +97,9 @@ WHERE [YourColumn] COLLATE Latin1_General_100_BIN2 LIKE N'%' + @high
    Keep the backup until the update is verified.
 4. **Run the explicit migrate step** (`factory.MigrateAsync()`, see [Data layers](data-layers.md) and [Migrations](migrations.md)).
    Migrations run under a database lock, so two copies started together never both apply.
-5. **Open** the application with `RequireCurrent` again. If step 4 failed, restore the backup.
+5. **Open** the application with `RequireCurrent` again. If step 4 failed, restore the backup with the application stopped.
+   Follow [Verify a restored backup before reopening](privacy-requests.md#verify-a-restored-backup-before-reopening)
+   to reconcile any audit entries, privacy requests and issued numbers after the backup.
 
 ## What this guarantees, and what it does not
 

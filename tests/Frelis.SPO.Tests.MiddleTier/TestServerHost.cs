@@ -65,7 +65,8 @@ internal sealed class TestServerHost : IAsyncDisposable
     /// <summary>Builds the application without mapping, for the startup checks.</summary>
     public static (WebApplication App, string Path) Build(Action<SpoMiddleTierOptions>? configure = null, string environment = "Production",
         bool authentication = true, Action<SpoHostingOptions>? layer = null, bool addMiddleTier = true, bool addSpo = true, bool requestLog = true,
-        TimeProvider? clock = null, SpoModelDefinition? definition = null, Action<IServiceCollection>? services = null, bool cursorKeys = true)
+        TimeProvider? clock = null, SpoModelDefinition? definition = null, Action<IServiceCollection>? services = null,
+        bool cursorKeys = true, bool useLoopback = false)
     {
         var path = Path.Combine(Path.GetTempPath(), $"spo-middletier-{Guid.CreateVersion7():N}.db");
         // No reload of appsettings: a watched configuration file takes an inotify instance per server on Linux that outlives the disposed host,
@@ -75,7 +76,10 @@ internal sealed class TestServerHost : IAsyncDisposable
             EnvironmentName = environment,
             Args = ["--hostBuilder:reloadConfigOnChange=false"],
         });
-        builder.WebHost.UseTestServer().UseTestRequestScopes();
+        if (useLoopback)
+            builder.WebHost.UseUrls("http://127.0.0.1:0");
+        else
+            builder.WebHost.UseTestServer().UseTestRequestScopes();
         builder.Logging.ClearProviders();
         if (addSpo)
             builder.Services.AddSpo(definition ?? MiddleTierModel.Definition(requestLog, clock), o =>

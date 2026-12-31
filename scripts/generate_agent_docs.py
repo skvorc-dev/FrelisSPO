@@ -9,7 +9,7 @@ from urllib.parse import urljoin, urlsplit
 SITE_URL = "https://spo.frelis.dev/"
 PAGE_TITLE = re.compile(r"^# (.+)$", re.MULTILINE)
 TOC_PAGE = re.compile(r"^[ \t]*href:[ \t]+([^\s#]+\.md)[ \t]*$", re.MULTILINE)
-LINK = re.compile(r"(?<=\]\()[^)\s]+(?=\))")
+LINK = re.compile(r"(?<=\]\()[^)\s]+(?=\))|(?<=\bhref=\")[^\"\s]+(?=\")")
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 
 

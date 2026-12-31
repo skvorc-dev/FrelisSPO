@@ -383,6 +383,61 @@ public sealed class ScaffolderTests
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ReservedBusinessColumnsKeepTheirPhysicalMapping(bool hasAuditColumns)
+    {
+        var systemColumns = hasAuditColumns
+            ? "CreatedAt INTEGER NOT NULL, ModifiedAt INTEGER NOT NULL, CreatedBy TEXT, ModifiedBy TEXT, row_version INTEGER NOT NULL,"
+            : "";
+        var extraNames = hasAuditColumns ? ", CreatedAt, ModifiedAt, row_version" : "";
+        var extraValues = hasAuditColumns ? ", 639028224000000000, 639028224000000000, 3" : "";
+        var (database, connectionString) = await OpenSqliteAsync($"""
+            CREATE TABLE business_record (id INTEGER PRIMARY KEY, {systemColumns} Version INTEGER NOT NULL, ObjectSpace TEXT NOT NULL);
+            INSERT INTO business_record (id, Version, ObjectSpace{extraNames}) VALUES (1, 7, 'legacy'{extraValues});
+            """);
+        await using (database)
+        {
+            var catalog = await new SpoSqliteCatalogReader().ReadAsync(database);
+            var result = SpoScaffolder.Generate(catalog, new SpoEntityScaffoldOptions
+            {
+                AssemblyName = "ScaffoldedFixture",
+                SystemColumns = hasAuditColumns ? new SpoScaffoldSystemColumns { Version = "row_version" } : new(),
+            });
+
+            Assert.Empty(result.Report.Issues);
+            var file = result.Files["BusinessRecord.cs"];
+            Assert.Contains("[SpoColumn(\"Version\")]", file, StringComparison.Ordinal);
+            Assert.Contains("Version2", file, StringComparison.Ordinal);
+            Assert.Contains("[SpoColumn(\"ObjectSpace\")]", file, StringComparison.Ordinal);
+            Assert.Contains("ObjectSpace2", file, StringComparison.Ordinal);
+            if (hasAuditColumns)
+                Assert.Contains("VersionColumn = \"row_version\"", file, StringComparison.Ordinal);
+
+            var model = Compile(result).UseSchemaMode(SpoSchemaMode.CheckOnly).Build(new SqliteProvider());
+            var metadata = Assert.Single(model.Entities, entity => entity.TableName == "business_record");
+            var entityType = metadata.CreateInstance!().GetType();
+            using var space = model.OpenObjectSpace(connectionString);
+            var row = await space.GetObjectByKeyAsync(entityType, 1L);
+            Assert.NotNull(row);
+            var version = entityType.GetProperty("Version2")!;
+            Assert.Equal(7L, version.GetValue(row));
+            Assert.Equal("legacy", entityType.GetProperty("ObjectSpace2")!.GetValue(row));
+            version.SetValue(row, 8L);
+            await space.CommitChangesAsync();
+
+            await using var verify = database.CreateCommand();
+            verify.CommandText = "SELECT Version FROM business_record WHERE id = 1";
+            Assert.Equal(8L, await verify.ExecuteScalarAsync());
+            if (hasAuditColumns)
+            {
+                verify.CommandText = "SELECT row_version FROM business_record WHERE id = 1";
+                Assert.Equal(4L, await verify.ExecuteScalarAsync());
+            }
+        }
+    }
+
     [Fact]
     public async Task NullableAuditTimesWithoutALegacyMappingAreNotScaffoldedAsAuditColumns()
     {

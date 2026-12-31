@@ -1,6 +1,8 @@
+using System.Diagnostics;
 using Microsoft.Data.Sqlite;
 using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Provider.SQLite;
 using Frelis.SPO.Tests.Conformance;
@@ -102,6 +104,38 @@ public sealed class SqliteFileSafetyTests : IDisposable
     }
 
     [Fact]
+    public void AReadOnlyWalFileCanBeQueriedAndRefusesACommit()
+    {
+        using var writable = Model();
+        using (var seed = writable.OpenObjectSpace(_db.ConnectionString))
+        {
+            NewPerson(seed, "stored");
+            seed.CommitChanges();
+        }
+        var schema = _db.SchemaFingerprint();
+        var readOnly = new SqliteConnectionStringBuilder(_db.ConnectionString) { Mode = SqliteOpenMode.ReadOnly };
+        using var checkOnly = new SpoModelBuilder().AddModule<TransactionModule>()
+            .UseSchemaMode(SpoSchemaMode.CheckOnly).Build(new SqliteProvider());
+
+        using (var space = checkOnly.OpenObjectSpace(readOnly.ToString()))
+        {
+            var person = Assert.Single(space.Query<Person>().ToList());
+            Assert.Equal("stored", person.Name);
+            person.Name = "unsaved";
+
+            var error = Assert.Throws<SqliteException>(space.CommitChanges);
+            Assert.Equal(8, error.SqliteErrorCode); // SQLITE_READONLY
+            Assert.True(space.IsModifiedObject(person));
+        }
+
+        Assert.Equal(schema, _db.SchemaFingerprint());
+        using var verify = writable.OpenObjectSpace(_db.ConnectionString);
+        var persisted = Assert.Single(verify.Query<Person>().ToList());
+        Assert.Equal("stored", persisted.Name);
+        Assert.Equal(1L, persisted.Version);
+    }
+
+    [Fact]
     public void ACommitThatWaitsForAnotherCopyOfTheAppGetsATypedErrorAndWorksAfterTheLockIsReleased()
     {
         var model = Model();
@@ -145,6 +179,68 @@ public sealed class SqliteFileSafetyTests : IDisposable
 
             using var reader = model.OpenObjectSpace(_db.ConnectionString);
             Assert.Equal(1, reader.Query<Person>().Count()); // WAL: the reader sees the last committed state, and is not blocked
+        }
+    }
+
+    [Fact]
+    public async Task AWriteLockInAnotherProcessLeavesReadsAndRetryUsable()
+    {
+        using var model = Model();
+        using (var seed = model.OpenObjectSpace(_db.ConnectionString))
+        {
+            NewPerson(seed, "stored");
+            seed.CommitChanges();
+        }
+
+        var path = new SqliteConnectionStringBuilder(_db.ConnectionString).DataSource;
+        var start = new ProcessStartInfo
+        {
+            FileName = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet",
+            UseShellExecute = false,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+        };
+        start.ArgumentList.Add(typeof(SqliteFileSafetyTests).Assembly.Location);
+        start.ArgumentList.Add(AllocationProbeProgram.HoldFileWrite);
+        start.ArgumentList.Add(path);
+        using var child = Process.Start(start) ?? throw new InvalidOperationException("Could not start the SQLite write probe.");
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        try
+        {
+            Assert.Equal(AllocationProbeProgram.WriteHeld, await child.StandardOutput.ReadLineAsync(deadline.Token));
+            using var space = model.OpenObjectSpace(_db.ConnectionString);
+            Assert.Equal("stored", Assert.Single(space.Query<Person>().ToList()).Name);
+            NewPerson(space, "pending");
+
+            var error = Assert.Throws<SpoLockTimeoutException>(space.CommitChanges);
+            Assert.Equal("SPO1113", error.Code);
+            Assert.Equal(1, space.Query<Person>().Count());
+            Assert.True(space.IsNewObject(Assert.Single(space.ModifiedObjects)));
+
+            await child.StandardInput.WriteLineAsync(AllocationProbeProgram.ReleaseWrite.AsMemory(), deadline.Token);
+            await child.StandardInput.FlushAsync(deadline.Token);
+            await child.WaitForExitAsync(deadline.Token);
+            Assert.Equal(0, child.ExitCode);
+
+            space.CommitChanges();
+            Assert.False(space.IsModified);
+            using var verify = model.OpenObjectSpace(_db.ConnectionString);
+            Assert.Equal(["pending", "stored"], verify.Query<Person>().OrderBy(person => person.Name).Select(person => person.Name).ToList());
+        }
+        finally
+        {
+            if (!child.HasExited)
+            {
+                try
+                {
+                    child.Kill();
+                }
+                catch (InvalidOperationException) when (child.HasExited)
+                {
+                }
+                using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                await child.WaitForExitAsync(cleanup.Token);
+            }
         }
     }
 

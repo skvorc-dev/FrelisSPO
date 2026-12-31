@@ -3,7 +3,7 @@ using static Frelis.SPO.Abstractions.Providers.SpoCapability;
 
 namespace Frelis.SPO.Tests.SqlServer;
 
-/// <summary>Gives each test its own <see cref="SqlServerDatabase"/>: a schema of its own in the database this run created.</summary>
+/// <summary>Gives each test its own <see cref="SqlServerDatabase"/>: a schema of its own in a database created for the run.</summary>
 [ConformanceProviderCapabilities(AtomicSaveChanges, Savepoints, TransactionIsolation, RowLocks,
     TenantPolicy, RowPolicy, FieldPolicy)]
 public sealed class SqlServerFixture : ProviderFixture

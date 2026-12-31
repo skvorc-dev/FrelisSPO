@@ -68,7 +68,7 @@ catch (SpoCommitUncertainException ex)
 {
     // Do not retry on this ObjectSpace. Read the rows in a new one to see what was stored.
     foreach (var change in ex.Changes)
-        Console.WriteLine($"{change.Operation} {change.Entity} {change.Id}");
+        Console.WriteLine($"{change.Operation} {change.Entity} {change.Key}");
     space.Dispose();
 }
 ```

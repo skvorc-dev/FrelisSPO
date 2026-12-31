@@ -53,6 +53,36 @@ public abstract class DistinctTests(ProviderFixture fixture) : ConformanceTests(
     }
 
     [ConformanceFact]
+    public async Task DistinctCompositePagesSplitTiesAndCountOnlyUniquePairs()
+    {
+        var model = Model();
+        using (var write = Open(model))
+        {
+            (int Amount, int Secret)[] values = [(10, 2), (5, 0), (10, 1), (20, 0), (10, 2), (5, 0)];
+            for (var index = 0; index < values.Length; index++)
+            {
+                var line = write.CreateObject<CqLine>(index + 1);
+                (line.Amount, line.Secret) = values[index];
+            }
+            await write.CommitChangesAsync();
+        }
+
+        using var read = Open(model);
+        var distinct = read.Query<CqLine>().OrderBy(line => line.Amount).ThenBy(line => line.Secret)
+            .Select(line => new { line.Amount, line.Secret }).Distinct();
+
+        var first = await distinct.ToPageAsync(1, 2);
+        Assert.Equal([(5, 0), (10, 1)], first.Items.Select(row => (row.Amount, row.Secret)));
+        Assert.Equal(4, first.TotalCount);
+        Assert.True(first.HasNext);
+
+        var second = await distinct.ToPageAsync(2, 2);
+        Assert.Equal([(10, 2), (20, 0)], second.Items.Select(row => (row.Amount, row.Secret)));
+        Assert.Equal(4, second.TotalCount);
+        Assert.False(second.HasNext);
+    }
+
+    [ConformanceFact]
     public void AnOrderKeyThatIsNotSelectedAndAPageWithoutAnOrderAreRefused()
     {
         var model = Model();

@@ -101,6 +101,32 @@ public abstract class GroupByTests(ProviderFixture fixture) : ConformanceTests(f
         Assert.Null(east.AvgDiscount);
     }
 
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OrderingByANullableAggregateMatchesLinqToObjects(bool descending)
+    {
+        using var space = Seeded();
+        var inMemory = _all.GroupBy(x => x.Region);
+        var query = space.Query<Sale>().GroupBy(x => x.Region);
+        var expectedOrder = descending
+            ? inMemory.OrderByDescending(g => g.Min(x => x.Discount))
+            : inMemory.OrderBy(g => g.Min(x => x.Discount));
+        var actualOrder = descending
+            ? query.OrderByDescending(g => g.Min(x => x.Discount))
+            : query.OrderBy(g => g.Min(x => x.Discount));
+
+        var expected = expectedOrder.ThenBy(g => g.Key)
+            .Select(g => new { g.Key, Count = g.Count(), Sum = g.Sum(x => x.Discount), Min = g.Min(x => x.Discount),
+                Max = g.Max(x => x.Discount), Average = g.Average(x => x.Discount) }).ToList();
+        var actual = actualOrder.ThenBy(g => g.Key)
+            .Select(g => new { g.Key, Count = g.Count(), Sum = g.Sum(x => x.Discount), Min = g.Min(x => x.Discount),
+                Max = g.Max(x => x.Discount), Average = g.Average(x => x.Discount) }).ToList();
+
+        Assert.Equal(expected, actual);
+        Assert.Empty(space.Query<Sale>().Where(x => x.Qty < 0).GroupBy(x => x.Region).Select(g => g.Key).ToList());
+    }
+
     [ConformanceFact]
     public void ACompositeKeyMatchesLinqToObjects()
     {

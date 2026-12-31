@@ -40,6 +40,34 @@ public sealed class RemoteRequestLogHardeningTests
             companies: companies));
 
     [Fact]
+    public async Task ACommitOutcomeIdOnlyFindsTheCurrentTenantsRequest()
+    {
+        await using var host = await TestServerHost.StartAsync(options => options.Expose<MtOrder>(),
+            definition: MiddleTierModel.TenantDefinition());
+        var tenant = Guid.CreateVersion7().ToString("D");
+        var otherTenant = Guid.CreateVersion7().ToString("D");
+        var changes = CommitWire.Insert("tenant order");
+        var saved = await host.SendAsync(host.Request(SpoWireProtocol.CommitRoute, CommitWire.Body(changes), tenant: tenant));
+        Assert.Equal(200, saved.Status);
+
+        async Task<SpoRemoteOutcome> ReadOutcomeAsync(Guid id, string scope)
+        {
+            var body = TestServerHost.Json(new SpoRemoteOutcomeRequest { RequestId = id },
+                SpoWireJsonContext.Default.SpoRemoteOutcomeRequest);
+            var (status, _, text) = await host.SendAsync(host.Request(SpoWireProtocol.OutcomeRoute, body, tenant: scope));
+            Assert.Equal(200, status);
+            return SpoWireJson.Read(Encoding.UTF8.GetBytes(text), SpoWireJsonContext.Default.SpoRemoteOutcome);
+        }
+
+        var own = await ReadOutcomeAsync(changes.RequestId, tenant);
+        Assert.Equal(SpoRemoteOutcomeStatus.Committed, own.Status);
+        var foreign = await ReadOutcomeAsync(changes.RequestId, otherTenant);
+        Assert.Equal(SpoRemoteOutcomeStatus.Voided, foreign.Status);
+        Assert.Null(foreign.Created);
+        Assert.Null(foreign.Entries);
+    }
+
+    [Fact]
     public async Task OutcomeInCompanyModeNeedsNoCompanyHeader()
     {
         await using var host = await StartCompanyAsync();
