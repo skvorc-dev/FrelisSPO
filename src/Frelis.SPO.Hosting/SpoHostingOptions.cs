@@ -27,13 +27,14 @@ public sealed class SpoHostingOptions
     /// <summary>
     /// The connection string given to the provider chosen by <see cref="Database"/>. Configuration key <c>ConnectionString</c>, or
     /// <c>ConnectionStringName</c> resolved from the configuration's <c>ConnectionStrings</c>. Frelis SPO omits its value from diagnostics.
-    /// Without a <see cref="Database"/> key, the layer ignores this string and logs its setting name when the factory is created.
+    /// Without a <see cref="Database"/> key, the layer ignores this string and, where Warning logging is enabled, logs its
+    /// setting name when the factory is created. A layer with <c>UseResolver</c> refuses it: creating the factory throws <see cref="ArgumentException"/>.
     /// </summary>
     public string? ConnectionString { get; set; }
 
     /// <summary>
     /// The provider's own settings, passed to its factory as they are; keys ignore case. Configuration section <c>Options</c>.
-    /// Without a <see cref="Database"/> key, the layer ignores these settings and logs their names when the factory is created.
+    /// Without a <see cref="Database"/> key, the layer ignores these settings and, where Warning logging is enabled, logs their names when the factory is created.
     /// </summary>
     public IDictionary<string, string?> ProviderOptions { get; } = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
 

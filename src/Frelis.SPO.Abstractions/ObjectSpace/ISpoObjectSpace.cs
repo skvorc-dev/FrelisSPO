@@ -981,12 +981,12 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     /// </remarks>
     /// <exception cref="OperationCanceledException">The call was cancelled before the database commit started.</exception>
     /// <exception cref="ObjectDisposedException">This ObjectSpace is disposed.</exception>
-    /// <exception cref="T:Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException">This ObjectSpace is discarded or busy, or the current hook or event does not permit the call.</exception>
+    /// <exception cref="T:Frelis.SPO.Core.ObjectSpace.SpoObjectSpaceException">This ObjectSpace is discarded or busy, the current hook or event does not permit the call, or another transaction deleted an updated row of a class without a version (SPO1021).</exception>
     /// <exception cref="T:Frelis.SPO.Core.ObjectSpace.SpoCommitRejectedException">A saving rule or hook rejected the changes.</exception>
     /// <exception cref="T:Frelis.SPO.Core.ObjectSpace.SpoNestedConflictException">A nested change conflicts with the parent ObjectSpace.</exception>
     /// <exception cref="T:Frelis.SPO.Core.ObjectSpace.SpoCommitUncertainException">The database commit outcome could not be determined. The ObjectSpace is discarded.</exception>
     /// <exception cref="T:Frelis.SPO.Core.ObjectSpace.SpoAfterCommitException">A hook or notification failed after the changes were accepted. The exception includes the accepted changes.</exception>
-    /// <exception cref="T:Frelis.SPO.Core.ObjectSpace.SpoConcurrencyException">A row version check failed, or an unversioned row being updated was deleted by another transaction.</exception>
+    /// <exception cref="T:Frelis.SPO.Core.ObjectSpace.SpoConcurrencyException">The row of a class with a version was changed or deleted by another transaction, also when the update itself checks no version.</exception>
     /// <exception cref="Exceptions.SpoConstraintViolationException">The provider reported a mapped constraint violation.</exception>
     /// <exception cref="Exceptions.SpoAccessDeniedException">The configured write policy denied a pending change.</exception>
     [UnsupportedOSPlatform("browser")]
