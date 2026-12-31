@@ -160,9 +160,6 @@ internal sealed partial class SpoObjectSpace
     // Created with the first block, so an ObjectSpace that never runs one pays nothing.
     private AsyncLocal<object?>? blockFlow;
 
-    /// <summary>True while a block of <c>ExecuteInTransaction</c> runs on this ObjectSpace.</summary>
-    internal bool InTransactionBlock => block is not null;
-
     public void ExecuteInTransaction(Action<ISpoTransactionScope> block, SpoTransactionOptions? options = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(block);
@@ -862,7 +859,7 @@ internal sealed partial class SpoObjectSpace
                 continue;
             var operation = record.Inserted ? SpoChangeOperation.Added
                 : record.Deleted ?? (record.Restored ? SpoChangeOperation.Restored : SpoChangeOperation.Updated);
-            summary.Add(SpoChangeSummary.Of(tracked.Info.Metadata.ClrName, tracked.Key, operation));
+            summary.Add(new SpoChangeSummary(tracked.Info.Metadata.ClrName, tracked.Key, operation));
         }
         return [.. summary];
     }

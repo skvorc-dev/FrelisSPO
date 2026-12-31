@@ -14,7 +14,7 @@ internal static class RemoteErrorCodes
     public const string IdentityRefused = "SPO1207";
 
     /// <summary>The protocol version or route is not known to this server.</summary>
-    public const string RouteUnknown = "SPO1208";
+    public const string RouteUnknown = Core.Remote.SpoWireProtocol.RouteUnknownCode;
 
     /// <summary>The model fingerprint is missing or differs from the server's.</summary>
     public const string ModelMismatch = "SPO1209";

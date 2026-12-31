@@ -21,7 +21,7 @@ namespace Frelis.SPO.Abstractions.Entities;
 /// <para>
 /// The collection of an object that was never saved is loaded and empty. Any other collection is loaded by <c>Include</c>, by
 /// <c>Load</c>, by <see cref="LoadAsync"/>, or by the first read (<see cref="Count"/>, the indexer, <see cref="Contains"/>, an
-/// enumeration): a lazy load, one keyed query through the owner's ObjectSpace, a sync database call. <see cref="IsLoaded"/> tells
+/// enumeration): a lazy load, one keyed query through the owner's ObjectSpace, a sync database call. <see cref="SpoCollection.IsLoaded"/> tells
 /// whether a read would hit the database. A read throws <see cref="SpoNavigationNotLoadedException"/> (SPO1033) where it cannot
 /// load: the model was built with <c>UseExplicitLoading()</c>, the owner belongs to no ObjectSpace (made with <c>new</c>, or read
 /// by a read-only query), or its ObjectSpace was disposed. <see cref="Add"/> and <see cref="Remove"/> work on a collection that is

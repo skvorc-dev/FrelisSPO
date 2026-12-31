@@ -582,7 +582,7 @@ internal sealed class EntityInfo
     public SchemaTable Table { get; }
     /// <summary>The key columns in key order; empty when the table has no primary key.</summary>
     public IReadOnlyList<int> KeyColumns { get; }
-    /// <summary>The audit, soft-delete and version columns, or -1 when the entity has none (an SPOLiteObject<TKey>, or a switched-off feature).</summary>
+    /// <summary>The audit, soft-delete and version columns, or -1 when the entity has none (an <c>SPOLiteObject&lt;TKey&gt;</c>, or a switched-off feature).</summary>
     public int CreatedColumn { get; }
     public int ModifiedColumn { get; }
     public int IsDeletedColumn { get; }
@@ -986,18 +986,24 @@ internal sealed class EntityInfo
             if (skipped is not null && skipped[i])
                 continue;
             var property = properties[i]!;
-            var value = stored[i];
-            // A protected value arrives opened (card P1.F16.4); an erased one reads as the empty value.
-            if (value is ProtectedValue opened)
-                value = opened.Value;
-            // An enum goes in as the enum itself: the setter of a nullable enum cannot unbox its integer (card P1.F18.6a: streamed rows are boxed).
-            var clr = value is null || property.EnumUnderlyingType is null
-                ? value
-                : Enum.ToObject(Nullable.GetUnderlyingType(property.ClrType) ?? property.ClrType, Convert.ChangeType(value, property.EnumUnderlyingType, CultureInfo.InvariantCulture));
+            var clr = ToClrValue(property, stored[i]);
             if (!CollectMember(entity, property, clr, ref members))
                 property.SetValue!(entity, clr);
         }
         SetMembers(entity, members);
+    }
+
+    /// <summary>Converts a boxed row value to the same CLR value used to load a property.</summary>
+    internal static object? ToClrValue(PropertyMetadata property, object? value)
+    {
+        // A protected value arrives opened (card P1.F16.4). An erased one reads as the empty value.
+        if (value is ProtectedValue opened)
+            value = opened.Value;
+        // A nullable enum setter cannot unbox its integer (card P1.F18.6a).
+        return value is null || property.EnumUnderlyingType is null
+            ? value
+            : Enum.ToObject(Nullable.GetUnderlyingType(property.ClrType) ?? property.ClrType,
+                Convert.ChangeType(value, property.EnumUnderlyingType, CultureInfo.InvariantCulture));
     }
 
     /// <summary>

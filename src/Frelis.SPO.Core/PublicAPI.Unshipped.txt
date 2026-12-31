@@ -706,3 +706,10 @@ static Frelis.SPO.Core.Data.SpoValueException.NullInNotNull(string! table, strin
 static Frelis.SPO.Core.Data.SpoValueException.StoredValueInvalid(string! table, string! column) -> Frelis.SPO.Core.Data.SpoValueException!
 static Frelis.SPO.Core.Query.SpoQueryNotSupportedException.ForOperator(string! operatorName) -> Frelis.SPO.Core.Query.SpoQueryNotSupportedException!
 const Frelis.SPO.Core.Model.SpoModelException.RowFilterPath = "SPO1649" -> string!
+*REMOVED*Frelis.SPO.Core.ObjectSpace.SpoChangeSummary.Deconstruct(out string! Entity, out System.Guid Id, out Frelis.SPO.Core.ObjectSpace.SpoChangeOperation Operation) -> void
+*REMOVED*Frelis.SPO.Core.ObjectSpace.SpoChangeSummary.Id.get -> System.Guid
+*REMOVED*Frelis.SPO.Core.ObjectSpace.SpoChangeSummary.Id.init -> void
+*REMOVED*Frelis.SPO.Core.ObjectSpace.SpoChangeSummary.SpoChangeSummary(string! Entity, System.Guid Id, Frelis.SPO.Core.ObjectSpace.SpoChangeOperation Operation) -> void
+*REMOVED*Frelis.SPO.Core.ObjectSpace.SpoConcurrencyException.Id.get -> System.Guid
+Frelis.SPO.Core.ObjectSpace.SpoChangeSummary.Deconstruct(out string! Entity, out Frelis.SPO.Abstractions.Entities.SpoKeyValue! Key, out Frelis.SPO.Core.ObjectSpace.SpoChangeOperation Operation) -> void
+Frelis.SPO.Core.ObjectSpace.SpoChangeSummary.SpoChangeSummary(string! Entity, Frelis.SPO.Abstractions.Entities.SpoKeyValue! Key, Frelis.SPO.Core.ObjectSpace.SpoChangeOperation Operation) -> void

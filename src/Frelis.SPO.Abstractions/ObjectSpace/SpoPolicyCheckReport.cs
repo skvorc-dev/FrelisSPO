@@ -19,6 +19,11 @@ public sealed record SpoNullRetentionFromFinding(string Entity, string Field, st
 public sealed class SpoPolicyCheckReport
 {
     /// <summary>Creates a policy check report.</summary>
+    /// <param name="purposesWithoutPolicies">Declared purposes without active policies.</param>
+    /// <param name="unusedPolicyPurposes">Policy purposes that no protected field declares.</param>
+    /// <param name="companyPoliciesForSharedPurposes">Company policies for purposes used only by shared entities.</param>
+    /// <param name="nullRetentionFromRows">Protected fields with missing retention start dates in stored rows.</param>
+    /// <exception cref="ArgumentNullException">One or more finding lists are null.</exception>
     public SpoPolicyCheckReport(
         IReadOnlyList<string> purposesWithoutPolicies,
         IReadOnlyList<string> unusedPolicyPurposes,

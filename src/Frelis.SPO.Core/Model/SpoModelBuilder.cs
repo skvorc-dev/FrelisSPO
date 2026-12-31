@@ -63,6 +63,7 @@ public sealed class SpoModelBuilder
     /// <summary>Registers a typed scalar query function for this model.</summary>
     /// <param name="registration">The immutable function registration.</param>
     /// <returns>This builder, for chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="registration"/> is null.</exception>
     /// <exception cref="ArgumentException">The logical name is already registered.</exception>
     public SpoModelBuilder RegisterQueryFunction(Query.SpoQueryFunctionRegistration registration)
     {
@@ -75,6 +76,9 @@ public sealed class SpoModelBuilder
     /// <param name="stream">The stream, such as <c>app</c>.</param>
     /// <param name="oldestVersion">The lowest version a database may be at. Migrations below it are not applied; 1 means no squash point.</param>
     /// <returns>This builder, for chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="stream"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="stream"/> is empty or whitespace.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="oldestVersion"/> is less than 1.</exception>
     /// <remarks>
     /// Experimental (D-64). A database below the version fails closed with SPO1066 in <c>Migrate</c>, <c>RequireCurrent</c>, adoption and
     /// <c>GetMigrationStatus</c>, and nothing is written. <see cref="Build"/> checks that the stream exists and that the version is not
@@ -300,6 +304,7 @@ public sealed class SpoModelBuilder
     /// <summary>Sets the stored formats of the model (D-50); the default is the D-44 formats.</summary>
     /// <param name="formats">The formats.</param>
     /// <returns>This builder, for chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="formats"/> is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="formats"/> names an undefined format.</exception>
     public SpoModelBuilder UseStorageFormats(SpoStorageFormats formats)
     {
@@ -314,7 +319,9 @@ public sealed class SpoModelBuilder
     /// <param name="name">A culture name or <c>unicode</c>.</param>
     /// <param name="ignoreCase">Whether the default collation ignores case.</param>
     /// <returns>This builder, for chaining.</returns>
-    /// <remarks>An explicit property collation wins. Provider and culture support are checked at model activation. Experimental (D-64).</remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="name"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="name"/> is empty or whitespace.</exception>
+    /// <remarks>An explicit property collation wins. Provider and culture support are checked when the model binds to a local provider. Experimental (D-64).</remarks>
     public SpoModelBuilder UseDefaultCollation(string name, bool ignoreCase = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);

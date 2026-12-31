@@ -19,9 +19,11 @@ public sealed class AuditAttributeAnalyzer : DiagnosticAnalyzer
     private const string PrivacyAttribute = "Frelis.SPO.Abstractions.Metadata.SpoPrivacyAttribute";
     private const string DataSubjectAttribute = "Frelis.SPO.Abstractions.Metadata.SpoDataSubjectAttribute";
 
+    /// <inheritdoc/>
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
         [Diagnostics.AuditExcludeAndMask, Diagnostics.AuditMaskOnProtected, Diagnostics.DataSubjectStringKey];
 
+    /// <inheritdoc/>
     public override void Initialize(AnalysisContext context)
     {
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);

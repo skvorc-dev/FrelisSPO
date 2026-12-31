@@ -21,7 +21,7 @@ public static class SecurityServiceCollectionExtensions
     /// <returns><paramref name="services"/>, for chaining.</returns>
     /// <remarks>
     /// The security seams (query filter, field access, write gate, change sink and context admission) are attached to the
-    /// default data layer's model definition by <see cref="SpoSecurityModelBuilderExtensions.UseSecurity"/>.
+    /// default data layer's model definition by <see cref="SpoSecurityModelBuilderExtensions.UseSecurity(SpoModelBuilder, Action{SpoSecurityOptions})"/>.
     /// </remarks>
     public static IServiceCollection AddSpoSecurity(this IServiceCollection services)
     {

@@ -35,6 +35,9 @@ internal static class ClientMessages
     internal static string ServerRefused(string code, int status) =>
         string.Format(CultureInfo.CurrentUICulture, Get(nameof(ServerRefused)), code, status);
 
+    internal static string ProtocolVersionMismatch(string requested, string supported) =>
+        string.Format(CultureInfo.CurrentUICulture, Get(nameof(ProtocolVersionMismatch)), requested, supported);
+
     internal static string BaseAddressInvalid => Get(nameof(BaseAddressInvalid));
 
     internal static string HttpNotAllowed => Get(nameof(HttpNotAllowed));

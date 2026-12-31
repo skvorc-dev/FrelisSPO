@@ -22,9 +22,11 @@ public sealed class NewEntityAnalyzer : DiagnosticAnalyzer
     private const string EntityNamespace = "Frelis.SPO.Abstractions.Entities";
     private const string EntityBase = "SPOLiteObject";
 
+    /// <inheritdoc/>
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
         [Diagnostics.EntityCreatedWithNew];
 
+    /// <inheritdoc/>
     public override void Initialize(AnalysisContext context)
     {
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);

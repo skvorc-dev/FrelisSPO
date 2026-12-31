@@ -2553,9 +2553,9 @@ Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.GetObjectHandleAsync(object!
 Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.GetObjectByHandle(string! handle) -> object?
 Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.GetObjectByHandleAsync(string! handle, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<object?>!
 Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.GetObjectByKey(System.Type! entityType, Frelis.SPO.Abstractions.Entities.SpoKeyValue! key) -> object?
-Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.GetObjectByKeyAsync(System.Type! entityType, Frelis.SPO.Abstractions.Entities.SpoKeyValue! key, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<object?>!
+Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.GetObjectByKeyAsync(System.Type! entityType, Frelis.SPO.Abstractions.Entities.SpoKeyValue! key, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<object?>!
 Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.FindObject(System.Type! entityType, Frelis.SPO.Abstractions.Query.SpoFilter! filter) -> object?
-Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.FindObjectAsync(System.Type! entityType, Frelis.SPO.Abstractions.Query.SpoFilter! filter, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<object?>!
+Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.FindObjectAsync(System.Type! entityType, Frelis.SPO.Abstractions.Query.SpoFilter! filter, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<object?>!
 Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpaceFactory.IsDisposed.get -> bool
 Frelis.SPO.Abstractions.Metadata.EntityMetadata.LegacyTypeColumn.get -> Frelis.SPO.Abstractions.Metadata.SpoLegacyTypeColumn?
 Frelis.SPO.Abstractions.Metadata.EntityMetadata.LegacyTypeColumn.init -> void
@@ -2653,7 +2653,7 @@ Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.Clone<T>(T! source, Frelis.S
 Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.CloneAsync<T>(T! source, Frelis.SPO.Abstractions.ObjectSpace.SpoCloneOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<T!>!
 static Frelis.SPO.Abstractions.Entities.SpoViewKey.Parse(string! text, System.Collections.Generic.IReadOnlyList<System.Type!>! partTypes) -> System.Collections.Generic.IReadOnlyList<object?>!
 Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.Evaluate(System.Type! entityType, Frelis.SPO.Abstractions.Query.SpoAggregate aggregate, string? field, Frelis.SPO.Abstractions.Query.SpoFilter! filter) -> object?
-Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.EvaluateAsync(System.Type! entityType, Frelis.SPO.Abstractions.Query.SpoAggregate aggregate, string? field, Frelis.SPO.Abstractions.Query.SpoFilter! filter, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<object?>!
+Frelis.SPO.Abstractions.ObjectSpace.ISpoObjectSpace.EvaluateAsync(System.Type! entityType, Frelis.SPO.Abstractions.Query.SpoAggregate aggregate, string? field, Frelis.SPO.Abstractions.Query.SpoFilter! filter, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<object?>!
 Frelis.SPO.Abstractions.Query.SpoAggregate.Count = 4 -> Frelis.SPO.Abstractions.Query.SpoAggregate
 Frelis.SPO.Abstractions.Query.SpoAggregate.Exists = 5 -> Frelis.SPO.Abstractions.Query.SpoAggregate
 Frelis.SPO.Abstractions.Schema.SpoSchemaMismatchKind.GeneratedLinkTableHasExtraColumns = 14 -> Frelis.SPO.Abstractions.Schema.SpoSchemaMismatchKind

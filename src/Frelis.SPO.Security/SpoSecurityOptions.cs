@@ -28,6 +28,7 @@ public sealed class SpoSecurityOptions
     /// <remarks>
     /// Experimental. The callback sees the validated scope and adds immutable items with <see cref="SpoSecurityContextItems.SetItem{T}"/>.
     /// A middle-tier request uses its own context item hook. Narrowing a context drops its application items.
+    /// Calling this method again replaces the earlier callback.
     /// </remarks>
     public SpoSecurityOptions ContextItems(Action<SpoSecurityContext, SpoSecurityContextItems> configure)
     {
@@ -183,6 +184,7 @@ public sealed class SpoSecurityOptions
     internal SpoExternalLoginMfa? ExternalMfaMode { get; private set; }
 
     /// <summary>Sets the model's minimum authenticator requirement. A tenant can apply a stronger rule.</summary>
+    /// <param name="requirement">The minimum MFA requirement for the model.</param>
     public SpoSecurityOptions RequireMfa(SpoMfaRequirement requirement)
     {
         if (!Enum.IsDefined(requirement))
@@ -192,6 +194,7 @@ public sealed class SpoSecurityOptions
     }
 
     /// <summary>Controls whether tenant settings can trust a host-verified external login to satisfy MFA.</summary>
+    /// <param name="mode">Whether tenant settings may trust a host-verified external sign-in to satisfy MFA.</param>
     public SpoSecurityOptions ExternalLoginMfa(SpoExternalLoginMfa mode)
     {
         if (!Enum.IsDefined(mode))
@@ -219,6 +222,11 @@ public sealed class SpoSecurityOptions
     /// <summary>Sets Argon2id costs, accepted stored-hash ceilings, and the number of hash operations that can run concurrently.</summary>
     /// <remarks>The defaults are 64 MiB with three passes, stored-hash ceilings of 256 MiB and ten passes, and one concurrent slot per processor.
     /// Memory consumption scales with the number of active operations and the cost of each hash that is verified.</remarks>
+    /// <param name="memoryKiB">The memory cost in KiB for newly generated password hashes.</param>
+    /// <param name="passes">The number of passes for newly generated password hashes.</param>
+    /// <param name="maximumMemoryKiB">The highest memory cost in KiB accepted when verifying a stored password hash.</param>
+    /// <param name="maximumPasses">The highest pass count accepted when verifying a stored password hash.</param>
+    /// <param name="maxConcurrentPasswordHashes">The maximum number of password hash operations that can run concurrently, or null for one slot per processor.</param>
     public SpoSecurityOptions PasswordHashing(int memoryKiB = 65_536, int passes = 3, int maximumMemoryKiB = 262_144,
         int maximumPasses = 10, int? maxConcurrentPasswordHashes = null)
     {

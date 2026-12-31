@@ -16,7 +16,7 @@ namespace Frelis.SPO.Abstractions.Entities;
 /// A commit runs the saving hooks in passes, before its transaction starts. The first pass covers every object the commit will insert
 /// or update. A further pass covers the objects that joined them, and runs a hook again when another object's hook changed its object
 /// after it ran, so a rule is always checked against the values the other hooks left; what a hook changes on its own object asks for no
-/// further run. After 10 passes with a hook still due the commit fails (SPO1080). <see cref="Reject"/> does not stop the pass: every
+/// further run. After 10 passes with a hook still due the commit fails (SPO1080). <see cref="Reject(string, string)"/> does not stop the pass: every
 /// hook of it runs, then the commit fails with all rejections (SPO1081) and writes nothing.
 /// </para>
 /// <para>

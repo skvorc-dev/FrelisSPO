@@ -26,6 +26,7 @@ public sealed class SpoDataLayersBuilder
     /// <param name="connectionString">The connection string, or null for a provider that owns its connection source. It never appears in a FrankenSPO message.</param>
     /// <param name="configure">Sets the layer's options; null keeps the definition's settings.</param>
     /// <returns>This builder, for chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="definition"/> or <paramref name="provider"/> is null.</exception>
     /// <exception cref="ArgumentException">A default layer is already registered.</exception>
     /// <remarks>When the factory is created, a connection string that does not fit the provider is SPO1032.</remarks>
     public SpoDataLayersBuilder Default(SpoModelDefinition definition, ISpoProvider provider, string? connectionString = null, Action<SpoDataLayerOptions>? configure = null)
@@ -42,6 +43,7 @@ public sealed class SpoDataLayersBuilder
     /// <param name="definition">The model definition of the layer, full or a subset.</param>
     /// <param name="configure">Chooses the provider, exactly once (for example <c>o.UseSqlite(connectionString)</c>), and sets the layer's options.</param>
     /// <returns>This builder, for chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="definition"/> or <paramref name="configure"/> is null.</exception>
     /// <exception cref="ArgumentException">A default layer is already registered.</exception>
     /// <remarks>When the factory is created, a layer that chose no provider, or more than one, is an <see cref="ArgumentException"/> that names the layer.</remarks>
     public SpoDataLayersBuilder Default(SpoModelDefinition definition, Action<SpoDataLayerOptions> configure)
@@ -57,7 +59,8 @@ public sealed class SpoDataLayersBuilder
     /// <param name="connectionString">The connection string, or null for a provider that owns its connection source. It never appears in a FrankenSPO message.</param>
     /// <param name="configure">Sets the layer's options; null keeps the definition's settings.</param>
     /// <returns>This builder, for chaining.</returns>
-    /// <exception cref="ArgumentException"><paramref name="name"/> is empty or already registered.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="name"/>, <paramref name="definition"/>, or <paramref name="provider"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="name"/> is empty, consists only of whitespace, or is already registered.</exception>
     /// <remarks>When the factory is created, a connection string that does not fit the provider is SPO1032.</remarks>
     public SpoDataLayersBuilder Add(string name, SpoModelDefinition definition, ISpoProvider provider, string? connectionString = null, Action<SpoDataLayerOptions>? configure = null)
     {
@@ -74,7 +77,8 @@ public sealed class SpoDataLayersBuilder
     /// <param name="definition">The model definition of the layer, full or a subset.</param>
     /// <param name="configure">Chooses the provider, exactly once, and sets the layer's options.</param>
     /// <returns>This builder, for chaining.</returns>
-    /// <exception cref="ArgumentException"><paramref name="name"/> is empty or already registered.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="name"/>, <paramref name="definition"/>, or <paramref name="configure"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="name"/> is empty, consists only of whitespace, or is already registered.</exception>
     public SpoDataLayersBuilder Add(string name, SpoModelDefinition definition, Action<SpoDataLayerOptions> configure)
     {
         ArgumentNullException.ThrowIfNull(configure);
@@ -90,6 +94,7 @@ public sealed class SpoDataLayersBuilder
     /// <param name="resolver">Chooses the target (a key and its database) from the execution context.</param>
     /// <param name="configure">Sets the layer's options (schema mode, seams, <see cref="SpoDataLayerOptions.MaxResolvedLayers"/>); it must not choose a provider; or null.</param>
     /// <returns>This builder, for chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="definition"/> or <paramref name="resolver"/> is null.</exception>
     /// <exception cref="ArgumentException">A default layer is already registered, or <paramref name="configure"/> chose a provider.</exception>
     public SpoDataLayersBuilder DefaultResolved(SpoModelDefinition definition, ISpoDataLayerResolver resolver, Action<SpoDataLayerOptions>? configure = null)
     {
@@ -106,7 +111,8 @@ public sealed class SpoDataLayersBuilder
     /// <param name="resolver">Chooses the target (a key and its database) from the execution context.</param>
     /// <param name="configure">Sets the layer's options (schema mode, seams, <see cref="SpoDataLayerOptions.MaxResolvedLayers"/>); it must not choose a provider; or null.</param>
     /// <returns>This builder, for chaining.</returns>
-    /// <exception cref="ArgumentException"><paramref name="name"/> is empty or already registered, or <paramref name="configure"/> chose a provider.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="name"/>, <paramref name="definition"/>, or <paramref name="resolver"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="name"/> is empty, consists only of whitespace, or is already registered, or <paramref name="configure"/> chose a provider.</exception>
     /// <remarks>
     /// The factory keeps one activated layer per target key: its schema is checked once per database (D-122) and it has its own
     /// statement cache. <see cref="ISpoObjectSpaceFactory.Activate()"/> leaves the layer out; the first use of a key activates it.

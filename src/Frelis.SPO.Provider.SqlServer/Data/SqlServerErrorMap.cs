@@ -185,6 +185,11 @@ internal static class SqlServerErrorMap
         foreach (SqlError error in sql.Errors)
             if (MapLockError(error.Number, exception) is not null)
                 return null;
+        // Managed SqlClient can report a dropped established socket as SQL error zero with a TCP provider code.
+        // The server may already have processed the command, so the error is always AfterSend.
+        if (sql.Errors.Cast<SqlError>().Any(static error => error.Number == 0 && error.Class == 20
+            && TcpProviderCodeIs(error.Message, " 2 - ")))
+            return new SpoTransientException(exception, SpoTransientPhase.AfterSend);
         return MapTransientError(sql.Errors.Cast<SqlError>().Select(static error => error.Number), exception);
     }
 
@@ -230,13 +235,15 @@ internal static class SqlServerErrorMap
         return unreachable ? new SpoTransientException(exception, SpoTransientPhase.BeforeSend) : null;
     }
 
+    private static bool IsNoConnection(Exception exception) => TcpProviderCodeIs(exception.Message, " 40 - ");
+
     // The words around the provider name and the number are localized, so only those two are read.
-    private static bool IsNoConnection(Exception exception)
+    private static bool TcpProviderCodeIs(string message, string code)
     {
         const string Provider = "TCP Provider, ";
-        var start = exception.Message.LastIndexOf(Provider, StringComparison.Ordinal);
-        return start >= 0 && exception.Message.AsSpan(start + Provider.Length).IndexOf(" 40 - ", StringComparison.Ordinal) is var at and >= 0
-            && exception.Message.AsSpan(start + Provider.Length, at).IndexOf(" - ", StringComparison.Ordinal) < 0;
+        var start = message.LastIndexOf(Provider, StringComparison.Ordinal);
+        return start >= 0 && message.AsSpan(start + Provider.Length).IndexOf(code, StringComparison.Ordinal) is var at and >= 0
+            && message.AsSpan(start + Provider.Length, at).IndexOf(" - ", StringComparison.Ordinal) < 0;
     }
 
     internal static bool IsTransientErrorNumber(int number) => TransientNumbers.Contains(number);

@@ -139,9 +139,6 @@ public sealed partial class SpoModel
     /// <summary>The effective audit level of <paramref name="entity"/> (class override over model default, never below Basic).</summary>
     internal Frelis.SPO.Abstractions.Audit.SpoAuditLevel ResolveAuditLevel(EntityMetadata entity) => Audit.AuditResolution.ResolveLevel(entity, AuditLevel);
 
-    /// <summary>The effective audit treatment of <paramref name="property"/> by the precedence rule.</summary>
-    internal static Frelis.SPO.Abstractions.Audit.SpoAuditTreatment ResolveAuditTreatment(PropertyMetadata property) => Audit.AuditResolution.ResolveTreatment(property);
-
     private (Guid Id, byte[] Key)? fallbackAuditKey;
 
     /// <summary>
@@ -1244,9 +1241,11 @@ public sealed partial class SpoModel
     }
 
     /// <summary>Takes over an existing database at its declared baseline and applies the migrations after it, in one transaction (D-68, MG-12).</summary>
+    /// <param name="connectionString">The provider's connection string, or null for a provider that owns its connection source.</param>
     /// <remarks>The same work as <see cref="ApplyMigrations()"/> (which adopts too); this call refuses a model that declares no baseline. Experimental (D-64).</remarks>
     /// <exception cref="InvalidOperationException">The model declares no baseline.</exception>
     /// <exception cref="SpoMigrationAdoptionException">The database does not match the baseline (SPO1059) or its foreign version is unknown (SPO1060); nothing was written.</exception>
+    /// <exception cref="SpoObjectSpaceException">The model belongs to the middle-tier client and cannot access the database directly.</exception>
     public void Adopt(string? connectionString = null)
     {
         RefuseOnClientModel();
@@ -1257,6 +1256,7 @@ public sealed partial class SpoModel
     /// <summary>The async twin of <see cref="Adopt"/>.</summary>
     /// <param name="connectionString">The provider's connection string, or null for a provider that owns its connection source.</param>
     /// <param name="cancellationToken">Cancels the call before it starts.</param>
+    /// <inheritdoc cref="Adopt(string?)" path="/exception"/>
     public async Task AdoptAsync(string? connectionString = null, CancellationToken cancellationToken = default)
     {
         RefuseOnClientModel();

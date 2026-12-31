@@ -196,9 +196,6 @@ internal sealed class RowScope
     /// <summary>The answers of the field accesses (card P1.F10.9), or null without any.</summary>
     public FieldGrants? Grants => grants;
 
-    /// <summary>A scope with query filters and nothing else, for the golden SQL of the seam (card P1.F10.7).</summary>
-    internal static RowScope ForSeam(QueryFilterSeam seam) => new(null, seam: seam);
-
     /// <summary>
     /// This scope for one query that leaves out the global filters <paramref name="names"/> of <paramref name="info"/>'s own rows (card
     /// P1.F10.7b): a copy that shares the seam, so everything else is the same pipeline; other entities keep every filter.
@@ -295,7 +292,8 @@ internal sealed class RowScope
 
     // The stored table a keyed statement is sent for: with the active companies when the table is company-owned and its key is the Id
     // alone, and with the query filter of the operation (card P1.F10.7); null operation: a system write that is not filtered.
-    internal SchemaTable KeyedTable(SchemaTable table, SpoOperation? operation = SpoOperation.Read, SpoWriteOperation? exactWrite = null)
+    internal SchemaTable KeyedTable(SchemaTable table, SpoOperation? operation = SpoOperation.Read, SpoWriteOperation? exactWrite = null,
+        bool includeDelayed = false)
     {
         // D-84, card P1.F2b.5: a hierarchy class's view is read by key from its root's table, with the class's type condition beside the rest.
         // Card P1.F2b.10: the restriction is the class's (its view's), with the classes above and below it, not its root's.
@@ -307,7 +305,7 @@ internal sealed class RowScope
         if (SubtypeConditions.Contains(restriction))
             throw Frelis.SPO.Core.Query.SpoQueryNotSupportedException.ForOperator(SubtypeConditions.NameOf(restriction) ?? "is");
         // Only the read by key selects columns; the columns not granted to the context are selected as NULL there (card P1.F10.9).
-        var withheld = operation == SpoOperation.Read ? WithheldOf(table) : null;
+        var withheld = operation == SpoOperation.Read ? WithheldOf(table, includeDelayed) : null;
         if (table.ReadAs is { } read)
         {
             var inner = Keyed(read, operation, restriction, withheld);
@@ -318,10 +316,10 @@ internal sealed class RowScope
 
     // The columns a read of whole rows of the table selects as NULL: the ones the context may not read (card P1.F10.9) and the delayed ones, which are loaded
     // when they are read (card P1.F5e.1). The list is the same instance every time, because the keyed tables below are told apart by it.
-    private IReadOnlyList<string>? WithheldOf(SchemaTable table)
+    private IReadOnlyList<string>? WithheldOf(SchemaTable table, bool includeDelayed = false)
     {
         var denied = grants?.Withheld(table);
-        if (model?.EntityOfTable(table) is not { ReadDelayedColumnNames: { } delayed } info)
+        if (includeDelayed || model?.EntityOfTable(table) is not { ReadDelayedColumnNames: { } delayed } info)
             return denied;
         return denied is null ? delayed : info.WithheldWithDelayed(denied);
     }
@@ -842,8 +840,8 @@ internal sealed class RowScope
         return null;
     }
 
-    public IReadOnlyList<object?>? ReadRow(ISpoConnection connection, SchemaTable table, SpoKeyValue key) =>
-        Row(table, connection.ReadRow(KeyedTable(table), Key(table, key)));
+    public IReadOnlyList<object?>? ReadRow(ISpoConnection connection, SchemaTable table, SpoKeyValue key, bool includeDelayed = false) =>
+        Row(table, connection.ReadRow(KeyedTable(table, includeDelayed: includeDelayed), Key(table, key)));
 
     public (IReadOnlyList<object?>? Row, Guid? Company) ReadRowWithCompany(ISpoConnection connection, SchemaTable table, SpoKeyValue key)
     {
@@ -851,8 +849,9 @@ internal sealed class RowScope
         return (Row(table, raw), ExtractCompany(table, raw));
     }
 
-    public async Task<IReadOnlyList<object?>?> ReadRowAsync(ISpoConnection connection, SchemaTable table, SpoKeyValue key, CancellationToken ct) =>
-        Row(table, await connection.ReadRowAsync(KeyedTable(table), Key(table, key), ct).ConfigureAwait(false));
+    public async Task<IReadOnlyList<object?>?> ReadRowAsync(ISpoConnection connection, SchemaTable table, SpoKeyValue key, CancellationToken ct,
+        bool includeDelayed = false) =>
+        Row(table, await connection.ReadRowAsync(KeyedTable(table, includeDelayed: includeDelayed), Key(table, key), ct).ConfigureAwait(false));
 
     public async Task<(IReadOnlyList<object?>? Row, Guid? Company)> ReadRowWithCompanyAsync(ISpoConnection connection, SchemaTable table, SpoKeyValue key, CancellationToken ct)
     {

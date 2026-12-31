@@ -11,7 +11,7 @@ namespace Frelis.SPO.Abstractions.Entities;
 /// </para>
 /// <para>
 /// A commit runs <c>OnDeleting</c> once per attempt for every saved object that is pending delete, in the passes of the saving
-/// hooks and before its transaction starts (D-123). <see cref="Reject"/> does not stop the pass: every hook of it runs, then the
+/// hooks and before its transaction starts (D-123). <see cref="Reject(string, string)"/> does not stop the pass: every hook of it runs, then the
 /// commit fails with all rejections (SPO1081), writes nothing and leaves the delete pending.
 /// </para>
 /// <para>Experimental (D-64).</para>

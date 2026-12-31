@@ -83,7 +83,7 @@ internal static class AuditEntryBuilder
         return Truncate(string.Join('|', parts), AuditTables.EntityKeyLength);
     }
 
-    /// <summary>The key text of a row from its key values (the first <paramref name="count"/> of <paramref name="values"/>), as <see cref="KeyTextOf"/> gives it for an object.</summary>
+    /// <summary>The key text of a row from its key values (the first <paramref name="count"/> of <paramref name="values"/>), as <see cref="KeyTextOf(EntityInfo, object)"/> gives it for an object.</summary>
     internal static string? KeyTextOf(object?[] values, int count)
     {
         if (count == 0)

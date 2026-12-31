@@ -150,6 +150,7 @@ ClientMessages.HandlerRedirects||SPO1240
 ClientMessages.HttpNotAllowed||SPO1240
 ClientMessages.LimitInvalid||SPO1240
 ClientMessages.NotCommitted||SPO1223
+ClientMessages.ProtocolVersionMismatch|{0}{1}|
 ClientMessages.Redirected|{0}|SPO1242
 ClientMessages.ResponseTooLarge|{0}|SPO1243
 ClientMessages.ServerRefused|{0}{1}|
@@ -486,6 +487,8 @@ HostingMessages.ConnectionStringNameMissing|{0}|SPO1140
 HostingMessages.ConnectionStringTwice|{0}{1}|SPO1139
 HostingMessages.CursorExpected||
 HostingMessages.CursorKeyExpected||
+HostingMessages.DatabaseMissing|{0}|
+HostingMessages.DatabaseNotRegistered|{0}{1}|SPO1133
 HostingMessages.FileSizeExpected||
 HostingMessages.FileTypesExpected||
 HostingMessages.FolderExpected||

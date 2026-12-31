@@ -621,6 +621,9 @@ internal sealed partial class SpoObjectSpace
             if (GuardedContext is { } guard)
                 await RecheckContextAsync(guard, async, ct);
             var affected = await work(transaction);
+            // Bulk and raw writes can still roll back here, before COMMIT starts or the savepoint is released.
+            if (uncertainWriteTypes is not null)
+                Checkpoint(ct);
             if (running is not null)
             {
                 await ReleaseSavepointAsync(async, running, savepoint);

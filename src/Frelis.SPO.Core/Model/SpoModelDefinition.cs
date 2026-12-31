@@ -263,7 +263,7 @@ public sealed class SpoModelDefinition : IEquatable<SpoModelDefinition>
 
     internal Settings Options { get; }
 
-    /// <summary>False for a subset: the application's stream <c>app</c> (its migrations, baseline and squash point) belongs to the full definition, and <see cref="Bind"/> leaves it out of the history.</summary>
+    /// <summary>False for a subset: the application's stream <c>app</c> (its migrations, baseline and squash point) belongs to the full definition, and <see cref="Bind(ISpoProvider)"/> leaves it out of the history.</summary>
     internal bool IncludesApplicationStream { get; }
 
     /// <summary>The update scripts and seeders of the modules, checked (D-187).</summary>

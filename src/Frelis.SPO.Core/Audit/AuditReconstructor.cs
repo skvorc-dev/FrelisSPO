@@ -73,16 +73,12 @@ internal static class AuditReconstructor
         bool isSystem,
         Guid tenantId,
         EntityInfo info,
-        T obj,
         SpoKeyValue key,
         string entityKeyText,
         DateTime atUtc,
         CancellationToken cancellationToken,
         SpoObjectSpace space) where T : SPOLiteObject
     {
-        AuditReader.EnsureAuditEnabled(model);
-        await AuditReader.EnsurePermissionAsync(async, model, context, isSystem, SpoAuditPermission.Read, "GetStateAt", cancellationToken).ConfigureAwait(false);
-
         if (AuditReader.IsEntityDeniedByReadGate(space, info.Metadata))
             return null;
 
@@ -93,6 +89,11 @@ internal static class AuditReconstructor
         await RefuseHiddenCompanyHistoryAsync(async, model, connection, context, isSystem, tenantId, info, entityKeyText,
             targetUtc, includeBoundary: false, "GetStateAt", cancellationToken).ConfigureAwait(false);
         await EnsureCompleteValueHistoryAsync(async, model, connection, info.Metadata, targetUtc, cancellationToken).ConfigureAwait(false);
+
+        // A kept instance may contain pending edits or predate another ObjectSpace's commit. Start with the scoped stored row.
+        var storedRow = await space.ReadAuditSnapshotRowAsync(async, info, key, cancellationToken).ConfigureAwait(false);
+        if (storedRow is null)
+            return null;
 
         // Load all entries for this object ordered oldest -> newest so we can check Create time and walk backwards.
         SpoPredicate pred = new SpoAndPredicate(
@@ -135,7 +136,7 @@ internal static class AuditReconstructor
             }
             else
             {
-                var currentVal = prop.GetValue(obj);
+                var currentVal = EntityInfo.ToClrValue(prop, storedRow[c]);
                 statesByNumber[prop.Number] = new SpoAuditFieldState(prop.Number, prop.ClrName, SpoAuditFieldStatus.Known, currentVal);
             }
         }
@@ -175,7 +176,7 @@ internal static class AuditReconstructor
                 var val = entry.Values[v];
                 if (!propByNumber.TryGetValue(val.FieldNumber, out var prop))
                     continue;
-                if (val.IsFieldDenied)
+                if (val.IsFieldDenied || string.Equals(statesByNumber[val.FieldNumber].Reason, "denied", StringComparison.Ordinal))
                 {
                     statesByNumber[prop.Number] = new SpoAuditFieldState(prop.Number, prop.ClrName, SpoAuditFieldStatus.Unknown, null, "denied");
                     continue;
@@ -326,7 +327,7 @@ internal static class AuditReconstructor
                 propByNumber[prop.Number] = prop;
         }
 
-        // Check later commits for conflicts on any field changed in target.
+        // Check pending edits on the tracked object and later commits for conflicts on any field changed in target.
         var targetFieldNumbers = new HashSet<int>();
         for (var v = 0; v < target.Values.Count; v++)
             targetFieldNumbers.Add(target.Values[v].FieldNumber);
@@ -334,6 +335,12 @@ internal static class AuditReconstructor
         if (!force)
         {
             var conflicted = new List<string>();
+            for (var column = 0; column < info.ColumnProperties.Count; column++)
+            {
+                var property = info.ColumnProperties[column];
+                if (property is not null && targetFieldNumbers.Contains(property.Number) && info.DiffersFromOriginal(obj, column))
+                    conflicted.Add(property.ClrName);
+            }
             for (var i = targetIndex + 1; i < entries.Count; i++)
             {
                 var later = entries[i];
@@ -352,7 +359,7 @@ internal static class AuditReconstructor
             {
                 throw new SpoObjectSpaceException(
                     SpoObjectSpaceException.AuditRevertRefused,
-                    CoreMessages.AuditRevertRefused("later commits changed fields: " + string.Join(", ", conflicted)));
+                    CoreMessages.AuditRevertRefused("pending edits or later commits changed fields: " + string.Join(", ", conflicted)));
             }
         }
 

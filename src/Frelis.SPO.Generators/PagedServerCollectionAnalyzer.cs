@@ -28,8 +28,10 @@ public sealed class PagedServerCollectionAnalyzer : DiagnosticAnalyzer
 
     private const int MaxDepth = 16;
 
+    /// <inheritdoc/>
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = [Diagnostics.PagedServerCollection];
 
+    /// <inheritdoc/>
     public override void Initialize(AnalysisContext context)
     {
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);

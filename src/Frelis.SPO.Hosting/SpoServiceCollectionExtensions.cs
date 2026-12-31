@@ -43,7 +43,7 @@ namespace Frelis.SPO.Hosting;
 /// </para>
 /// <para>
 /// With a generic host, a hosted service activates every layer when the host starts (<c>IHostedLifecycleService.StartingAsync</c>),
-/// so a wrong or old schema makes <c>Host.StartAsync</c> throw; without one, call <see cref="ISpoObjectSpaceFactory.ActivateAsync"/>
+/// so a wrong or old schema makes <c>Host.StartAsync</c> throw; without one, call <see cref="ISpoObjectSpaceFactory.ActivateAsync(CancellationToken)"/>
 /// or let a layer activate at its first database call. A layer resolved at run time (<see cref="SpoHostingOptions.UseResolver"/>, card
 /// P1.F10.13) is left out of that check: the first use of each target key activates its database. With an <c>ILoggerFactory</c> in the container, the trace writes to the
 /// logger <c>Frelis.SPO</c>, never with a value or a connection string.

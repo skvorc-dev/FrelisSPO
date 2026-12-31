@@ -663,6 +663,7 @@ public abstract class SPOLiteObject : INotifyPropertyChanged, INotifyPropertyCha
     /// <param name="propertyName">The property name, for the events.</param>
     /// <param name="reference">The reference's storage field.</param>
     /// <param name="value">The new target, or null for no target.</param>
+    /// <param name="associationName">The association used to keep the inverse collection in sync, or null for a reference without an inverse collection.</param>
     /// <returns>True for a real change; false when the reference already points to that row or the object is loading.</returns>
     /// <remarks>
     /// A change is a change of the key: assigning the object the reference already points to by key only makes the target known.
@@ -693,6 +694,7 @@ public abstract class SPOLiteObject : INotifyPropertyChanged, INotifyPropertyCha
     /// <param name="propertyName">The property name, for the events.</param>
     /// <param name="reference">The reference's storage field.</param>
     /// <param name="value">A <typeparamref name="TTarget"/>, a <typeparamref name="TKey"/>, or null.</param>
+    /// <param name="associationName">The association used to keep the inverse collection in sync, or null for a reference without an inverse collection.</param>
     /// <remarks>
     /// Tracked like the property setter, except while <see cref="IsLoading"/>, when it only stores. A key leaves the target unknown,
     /// unless the reference already knows the target with that key.
@@ -809,10 +811,10 @@ public abstract class SPOLiteObject : INotifyPropertyChanged, INotifyPropertyCha
     /// <summary>Creates the collection of a collection property, for generated code: one instance per owner and property.</summary>
     /// <typeparam name="T">The entity class on the other end.</typeparam>
     /// <param name="propertyName">The collection property.</param>
-    /// <returns>A new, unloaded collection that belongs to this object.</returns>
-    [EditorBrowsable(EditorBrowsableState.Never)]
-    /// <param name="associationName">The association name that pairs the collection with the reference on <typeparamref name="T"/>.</param>
+    /// <param name="associationName">The name that pairs the collection with the other end of the association.</param>
+    /// <returns>A new collection that belongs to this object.</returns>
     /// <remarks>The collection of an object that was never loaded or saved starts loaded and empty: no row can refer to it yet.</remarks>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     protected SpoCollection<T> SpoCreateCollection<T>(string propertyName, string associationName)
         where T : SPOLiteObject
     {
@@ -976,6 +978,7 @@ public abstract class SPOLiteObject : INotifyPropertyChanged, INotifyPropertyCha
 
     /// <summary>The alias properties that read the persistent property <paramref name="propertyName"/> (card P1.F5e.2a), or null when none does.</summary>
     /// <remarks>Generated code overrides it for a class with <c>[SpoAlias]</c> properties; <c>PropertyChanged</c> is raised for each of them after the input's own. Experimental (D-64).</remarks>
+    /// <param name="propertyName">The name of the persistent input property.</param>
     [EditorBrowsable(EditorBrowsableState.Never)]
     protected virtual string[]? SpoAliasesOf(string propertyName) => null;
 
@@ -1595,10 +1598,16 @@ public abstract class SPOLiteObject : INotifyPropertyChanged, INotifyPropertyCha
     protected virtual void CopyOwn(SPOLiteObject source) => ArgumentNullException.ThrowIfNull(source);
 
     /// <summary>Whether the value of <paramref name="slot"/> of <paramref name="source"/> can be read: false when it was loaded without it (not granted).</summary>
+    /// <param name="source">The object from which the slot would be copied.</param>
+    /// <param name="slot">The zero-based tracking slot to check.</param>
     [EditorBrowsable(EditorBrowsableState.Never)]
     protected static bool SpoCanCopy(SPOLiteObject source, int slot) => !source.SpoIsNotGranted(slot) && !source.SpoIsDelayedUnloaded(slot);
 
     /// <summary>Copies a reference as its key: the copy resolves its target on the first read, through its own ObjectSpace.</summary>
+    /// <typeparam name="TTarget">The entity type referenced by both slots.</typeparam>
+    /// <typeparam name="TKey">The target entity's key type.</typeparam>
+    /// <param name="to">The destination reference slot.</param>
+    /// <param name="from">The source reference slot. A source without a key clears the destination.</param>
     [EditorBrowsable(EditorBrowsableState.Never)]
     protected static void SpoCopyReference<TTarget, TKey>(ref SpoReference<TTarget, TKey> to, in SpoReference<TTarget, TKey> from)
         where TTarget : SPOLiteObject<TKey>
@@ -1655,6 +1664,8 @@ public abstract class SPOLiteObject : INotifyPropertyChanged, INotifyPropertyCha
     }
 
     /// <summary>Whether a slot is written: always for an insert, only when changed for an update.</summary>
+    /// <param name="slot">The zero-based tracking slot.</param>
+    /// <param name="changedOnly">True checks the changed bit for an update. False includes the slot for an insert.</param>
     [EditorBrowsable(EditorBrowsableState.Never)]
     protected bool IsSlotWritten(int slot, bool changedOnly) => !changedOnly || SpoIsChanged(slot);
 

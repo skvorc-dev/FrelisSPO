@@ -2570,7 +2570,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                         }
                         var summary = new SpoChangeSummary[pending.Count];
                         for (var i = 0; i < pending.Count; i++)
-                            summary[i] = SpoChangeSummary.Of(pending[i].Tracked.Info.Metadata.ClrName, pending[i].Tracked.Key, pending[i].Operation);
+                            summary[i] = new SpoChangeSummary(pending[i].Tracked.Info.Metadata.ClrName, pending[i].Tracked.Key, pending[i].Operation);
                         throw new SpoCommitUncertainException(summary, result, ex);
                     }
                 }
@@ -2783,6 +2783,10 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                 await DropMovedContentAsync(async).ConfigureAwait(false);
             if (!uncertain && block is null && serverApply is not null)
                 await RemoveUncommittedContentAsync(async).ConfigureAwait(false);
+            // Keep the pending changes, but let the next call open a fresh connection after a transient save failure.
+            if (failure is SpoTransientException && block is null
+                && opened is { } failed && failed is not IApplicationTransactionConnection { InApplicationTransaction: true })
+                await GiveBackAsync(async, failed).ConfigureAwait(false);
             if (!ReferenceEquals(failure, raw))
                 throw failure;
             throw;
@@ -4367,6 +4371,15 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
             // A nested ObjectSpace whose changes are being merged into its parent takes no call at all.
             if (!allowed || merging)
                 throw new SpoObjectSpaceException(SpoObjectSpaceException.HookCallRefused, CoreMessages.ObjectSpaceHookCallRefused(call, tree.userCodeName ?? string.Empty));
+        }
+
+        // The root may have replaced its connection since this space last used it. Drop only the borrowed binding;
+        // the next database call borrows from the root again, while the objects and their pending changes stay here.
+        if (parent is not null && opened is { } borrowed && !ReferenceEquals(borrowed, tree.opened))
+        {
+            opened = null;
+            openedRows = null;
+            openedTrace = null;
         }
 
         tree.callDepth++;

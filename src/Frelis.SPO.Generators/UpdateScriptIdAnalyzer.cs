@@ -18,9 +18,11 @@ public sealed class UpdateScriptIdAnalyzer : DiagnosticAnalyzer
     private const string UpdatesNamespace = "Frelis.SPO.Abstractions.Updates";
     private const string ScriptInterface = "ISpoUpdateScript";
 
+    /// <inheritdoc/>
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
         [Diagnostics.UpdateScriptIdMustBeConstant];
 
+    /// <inheritdoc/>
     public override void Initialize(AnalysisContext context)
     {
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);

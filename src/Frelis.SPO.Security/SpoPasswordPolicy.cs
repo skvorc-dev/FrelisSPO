@@ -16,6 +16,12 @@ public sealed class SpoPasswordPolicy
     public static SpoPasswordPolicy Default { get; } = new();
 
     /// <summary>Creates a password policy with explicit length and character requirements.</summary>
+    /// <param name="minimumLength">The minimum number of Unicode scalar values.</param>
+    /// <param name="maximumLength">The maximum number of Unicode scalar values.</param>
+    /// <param name="requireUppercase">True requires at least one uppercase letter.</param>
+    /// <param name="requireLowercase">True requires at least one lowercase letter.</param>
+    /// <param name="requireDigit">True requires at least one decimal digit.</param>
+    /// <param name="requireSymbol">True requires at least one punctuation or symbol character.</param>
     public SpoPasswordPolicy(int minimumLength = 15, int maximumLength = MaximumSupportedLength, bool requireUppercase = false,
         bool requireLowercase = false, bool requireDigit = false, bool requireSymbol = false)
     {
@@ -46,6 +52,7 @@ public sealed class SpoPasswordPolicy
     public bool RequireSymbol { get; }
 
     /// <summary>Returns whether the password satisfies this policy.</summary>
+    /// <param name="password">The password to validate against this policy.</param>
     public bool CheckPolicy(string password)
     {
         ArgumentNullException.ThrowIfNull(password);
@@ -72,6 +79,7 @@ public sealed class SpoPasswordPolicy
     }
 
     /// <summary>Generates a random password that satisfies this policy. The default length targets 24 characters within the policy limits.</summary>
+    /// <param name="length">The requested length, or null for the default length within the policy limits.</param>
     public string GeneratePassword(int? length = null) => PasswordGenerator.Create(this, length);
 
     internal bool IsAtLeastAsStrictAs(SpoPasswordPolicy floor) =>

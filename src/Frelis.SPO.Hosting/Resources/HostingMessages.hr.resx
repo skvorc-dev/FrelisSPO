@@ -78,6 +78,13 @@
     <value>Niz za povezivanje koji '{0}' imenuje nije u ConnectionStrings (SPO1140). Ime se ovdje ne ponavlja.</value>
     <comment>Error codes: SPO1140</comment>
   </data>
+  <data name="DatabaseMissing" xml:space="preserve">
+    <value>Postavite '{0}' na registrirani ključ providera ili odaberite provider u kodu.</value>
+  </data>
+  <data name="DatabaseNotRegistered" xml:space="preserve">
+    <value>Postavka '{0}' ne odabire registrirani provider (SPO1133). Registrirani ključevi: {1}. Referencirajte paket providera ili odaberite provider u kodu.</value>
+    <comment>Error codes: SPO1133</comment>
+  </data>
   <data name="ProviderTwice" xml:space="preserve">
     <value>Podatkovni sloj '{0}' u konfiguraciji imenuje bazu podataka i u kodu još bira provider. Postavite o.Database = null u akciji configure da biste koristili provider odabran u kodu, ili uklonite provider odabran u kodu.</value>
   </data>

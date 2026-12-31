@@ -42,6 +42,7 @@ public sealed class SpoAuditOptions
     public int SealBatchSizeValue { get; private set; } = DefaultSealBatchSize;
 
     /// <summary>Sets what happens when a read audit row cannot be written.</summary>
+    /// <param name="mode">The behavior when writing an audit entry for a read fails.</param>
     public SpoAuditOptions ReadAuditFailure(SpoAuditFailure mode)
     {
         if (!Enum.IsDefined(mode))
@@ -51,6 +52,7 @@ public sealed class SpoAuditOptions
     }
 
     /// <summary>Sets the maximum number of row keys recorded per read audit entry (0 disables key recording).</summary>
+    /// <param name="cap">The maximum number of recorded keys per entry, or zero to omit keys.</param>
     public SpoAuditOptions ReadKeyCap(int cap)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(cap);
@@ -59,6 +61,7 @@ public sealed class SpoAuditOptions
     }
 
     /// <summary>Sets the seal lag; must be positive and longer than the model's lock wait (checked at activation, <c>SPO1380</c>).</summary>
+    /// <param name="lag">The minimum age of an audit entry before the background process seals it.</param>
     public SpoAuditOptions SealLag(TimeSpan lag)
     {
         if (lag <= TimeSpan.Zero || lag == Timeout.InfiniteTimeSpan)
@@ -68,6 +71,7 @@ public sealed class SpoAuditOptions
     }
 
     /// <summary>Turns capture of client address/agent metadata on or off (off by default).</summary>
+    /// <param name="capture">Whether to record client address and agent metadata.</param>
     public SpoAuditOptions CaptureClientInfo(bool capture = true)
     {
         CapturesClientInfo = capture;
@@ -78,6 +82,7 @@ public sealed class SpoAuditOptions
     /// Explicitly disables tamper-evident audit sealing when no tenant key provider is configured (D-92, card P1.F15.13).
     /// Without a key provider and without calling <see cref="NoSeals"/>, activation fails closed with <c>SPO1387</c>.
     /// </summary>
+    /// <param name="disabled">Whether to disable audit sealing.</param>
     public SpoAuditOptions NoSeals(bool disabled = true)
     {
         SealsDisabled = disabled;
@@ -85,6 +90,7 @@ public sealed class SpoAuditOptions
     }
 
     /// <summary>Sets how often the background sealer runs.</summary>
+    /// <param name="interval">The positive time between scheduled seal checks.</param>
     public SpoAuditOptions SealInterval(TimeSpan interval)
     {
         if (interval <= TimeSpan.Zero || interval == Timeout.InfiniteTimeSpan)
@@ -94,6 +100,7 @@ public sealed class SpoAuditOptions
     }
 
     /// <summary>Sets the maximum number of entries sealed in one batch.</summary>
+    /// <param name="batchSize">The maximum entries per seal batch.</param>
     public SpoAuditOptions SealBatchSize(int batchSize)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(batchSize);

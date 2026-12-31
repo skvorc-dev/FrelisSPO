@@ -130,6 +130,9 @@ public interface ISpoPersonalData
         where T : SPOLiteObject => throw new NotSupportedException();
 
     /// <summary>Synchronous twin of <see cref="RestrictSubjectAsync{T}(SpoKeyValue, string, CancellationToken)"/>.</summary>
+    /// <typeparam name="T">The persistent data subject type.</typeparam>
+    /// <param name="key">The primary key of the data subject.</param>
+    /// <param name="reason">The reason recorded on the subject state and audit entry.</param>
     bool RestrictSubject<T>(SpoKeyValue key, string reason)
         where T : SPOLiteObject => throw new NotSupportedException();
 
@@ -147,6 +150,9 @@ public interface ISpoPersonalData
         where T : SPOLiteObject => throw new NotSupportedException();
 
     /// <summary>Synchronous twin of <see cref="LiftRestrictionAsync{T}(SpoKeyValue, string, CancellationToken)"/>.</summary>
+    /// <typeparam name="T">The persistent data subject type.</typeparam>
+    /// <param name="key">The primary key of the data subject.</param>
+    /// <param name="reason">The reason recorded on the audit entry.</param>
     bool LiftRestriction<T>(SpoKeyValue key, string reason)
         where T : SPOLiteObject => throw new NotSupportedException();
 
@@ -170,6 +176,7 @@ public interface ISpoPersonalData
         throw new NotSupportedException();
 
     /// <summary>Synchronous twin of <see cref="FindExpiredAsync"/>.</summary>
+    /// <param name="asOf">The UTC evaluation date, or null to use the current UTC model date.</param>
     SpoExpiredReport FindExpired(DateOnly? asOf = null) =>
         throw new NotSupportedException();
 
@@ -188,6 +195,9 @@ public interface ISpoPersonalData
         throw new NotSupportedException();
 
     /// <summary>Synchronous twin of <see cref="EraseExpiredAsync"/>.</summary>
+    /// <param name="items">The reported expired items to erase.</param>
+    /// <param name="reason">The reason recorded in the audit trail.</param>
+    /// <param name="batchSize">The number of rows per transaction batch.</param>
     SpoRetentionEraseResult EraseExpired(IEnumerable<SpoExpiredItem> items, string reason, int batchSize = 100) =>
         throw new NotSupportedException();
 }

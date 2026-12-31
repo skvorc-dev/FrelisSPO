@@ -78,6 +78,13 @@
     <value>La cadena de conexión que nombra '{0}' no está en ConnectionStrings (SPO1140). El nombre no se repite aquí.</value>
     <comment>Error codes: SPO1140</comment>
   </data>
+  <data name="DatabaseMissing" xml:space="preserve">
+    <value>Configure '{0}' con una clave de proveedor registrada o elija el proveedor en el código.</value>
+  </data>
+  <data name="DatabaseNotRegistered" xml:space="preserve">
+    <value>El ajuste '{0}' no selecciona un proveedor registrado (SPO1133). Claves registradas: {1}. Haga referencia al paquete del proveedor o elija el proveedor en el código.</value>
+    <comment>Error codes: SPO1133</comment>
+  </data>
   <data name="ProviderTwice" xml:space="preserve">
     <value>La capa de datos '{0}' nombra una base de datos en la configuración y además elige un proveedor en el código. Establezca o.Database = null en la acción configure para usar el proveedor elegido en el código, o quite el proveedor elegido en el código.</value>
   </data>

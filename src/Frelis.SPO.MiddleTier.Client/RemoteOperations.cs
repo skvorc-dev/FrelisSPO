@@ -274,6 +274,9 @@ internal sealed class RemoteOperations(ClientCore core, IServiceProvider scope, 
         {
             return SpoMiddleTierClientException.Unreached(null, answer.Status);
         }
+        if (answer.Status == 404 && error.Code == SpoWireProtocol.RouteUnknownCode
+            && SpoWireProtocol.TryReadVersionMismatch(error.Reason, out var requested, out var supported))
+            return SpoMiddleTierClientException.ProtocolVersionMismatch(answer.Status, requested, supported);
         // Card P1.F26.24b: an error of one change-set entry names that entry; its class and key are the ones this client sent.
         if (error.Index is { } index && changes is not null && index >= 0 && index < changes.Entries.Count
             && changes.Entries[index] is { } entry and not (SpoChangeLink or SpoChangeUnlink) && (error.Entity is null || error.Entity == entry.Entity))

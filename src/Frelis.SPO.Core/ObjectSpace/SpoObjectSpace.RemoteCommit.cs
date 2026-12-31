@@ -306,7 +306,7 @@ internal sealed partial class SpoObjectSpace
                 if (tracked is not null)
                 {
                     written.Add((tracked, null, operation));
-                    summary.Add(SpoChangeSummary.Of(tracked.Info.Metadata.ClrName, ResultKeyOf(tracked), operation));
+                    summary.Add(new SpoChangeSummary(tracked.Info.Metadata.ClrName, ResultKeyOf(tracked), operation));
                 }
             throw new SpoCommitUncertainException(summary, BuildResult(written, null, false), lost.InnerException ?? lost, set.RequestId);
         }

@@ -113,7 +113,7 @@ public interface ISpoObjectSpaceFactory : IDisposable, IAsyncDisposable
     /// <remarks>The default layer applies its modules' streams and the application's; a named layer applies the streams of its modules.</remarks>
     void Migrate(string? dataLayer = null);
 
-    /// <summary>The async twin of <see cref="Migrate"/>.</summary>
+    /// <summary>The async twin of <see cref="Migrate(string?)"/>.</summary>
     /// <param name="dataLayer">The name of a named layer, or null for the default layer.</param>
     /// <param name="cancellationToken">Cancels the call before the migrations start.</param>
     /// <returns>A task that completes when the migrations are applied.</returns>
@@ -137,11 +137,11 @@ public interface ISpoObjectSpaceFactory : IDisposable, IAsyncDisposable
     /// <returns>The overall state and, per stream, the current and latest version and the number of pending migrations.</returns>
     /// <remarks>
     /// It never creates, stamps, adopts or migrates, and it does not activate the layer: the history is read and the structure is not
-    /// checked. An application calls it before <see cref="Migrate"/> to show what is pending, and after it to confirm the database is current.
+    /// checked. An application calls it before <see cref="Migrate(string?)"/> to show what is pending, and after it to confirm the database is current.
     /// </remarks>
     Frelis.SPO.Abstractions.Migrations.SpoMigrationStatus GetMigrationStatus(string? dataLayer = null);
 
-    /// <summary>The async twin of <see cref="GetMigrationStatus"/>: the connection opens asynchronously, then the history is read.</summary>
+    /// <summary>The async twin of <see cref="GetMigrationStatus(string?)"/>: the connection opens asynchronously, then the history is read.</summary>
     /// <param name="dataLayer">The name of a named layer, or null for the default layer.</param>
     /// <param name="cancellationToken">Cancels the call before the history is read.</param>
     /// <returns>A task with the migration state.</returns>
@@ -168,7 +168,8 @@ public interface ISpoObjectSpaceFactory : IDisposable, IAsyncDisposable
     Migrations.SpoMigrationScript GenerateMigrationScript(string? dataLayer = null) => throw new NotSupportedException();
 
     /// <summary>Asynchronously generates a forward migration script without activating the layer or executing the script.</summary>
-    /// <inheritdoc cref="GenerateMigrationScript(string)" path="/param|/exception|/remarks"/>
+    /// <inheritdoc cref="GenerateMigrationScript(string?)" path="/exception|/remarks"/>
+    /// <param name="dataLayer">The name of a named layer, or null for the default layer.</param>
     /// <param name="cancellationToken">Cancels opening the connection or planning the script.</param>
     Task<Migrations.SpoMigrationScript> GenerateMigrationScriptAsync(string? dataLayer = null, CancellationToken cancellationToken = default) =>
         Task.FromException<Migrations.SpoMigrationScript>(new NotSupportedException());
@@ -176,6 +177,7 @@ public interface ISpoObjectSpaceFactory : IDisposable, IAsyncDisposable
     /// <summary>Generates the forward migration script for one target of a resolved layer, without activating the target or executing the script.</summary>
     /// <param name="dataLayer">The name of a resolved layer, or null for a resolved default layer.</param>
     /// <param name="targetKey">The target's key; the layer's resolver is asked for it.</param>
+    /// <exception cref="Migrations.SpoMigrationScriptException">A pending step cannot be scripted for the configured provider.</exception>
     /// <exception cref="NotSupportedException">This factory cannot generate a migration script for a resolved target.</exception>
     Migrations.SpoMigrationScript GenerateMigrationScript(string? dataLayer, string targetKey) => throw new NotSupportedException();
 
@@ -183,6 +185,8 @@ public interface ISpoObjectSpaceFactory : IDisposable, IAsyncDisposable
     /// <param name="dataLayer">The name of a resolved layer, or null for a resolved default layer.</param>
     /// <param name="targetKey">The target's key.</param>
     /// <param name="cancellationToken">Cancels opening the connection or planning the script.</param>
+    /// <exception cref="Migrations.SpoMigrationScriptException">A pending step cannot be scripted for the configured provider.</exception>
+    /// <exception cref="NotSupportedException">This factory cannot generate a migration script for a resolved target.</exception>
     Task<Migrations.SpoMigrationScript> GenerateMigrationScriptAsync(string? dataLayer, string targetKey, CancellationToken cancellationToken = default) =>
         Task.FromException<Migrations.SpoMigrationScript>(new NotSupportedException());
 
@@ -190,6 +194,7 @@ public interface ISpoObjectSpaceFactory : IDisposable, IAsyncDisposable
     /// <param name="unit">The tenant and/or company to update; must match the model's tenant and company modes (<c>SPO1366</c>).</param>
     /// <param name="dataLayer">The name of a named layer, or null for the default layer.</param>
     /// <remarks>Intended for a tenant or company created after the last update; runs under the database's update lock. Experimental (D-64).</remarks>
+    /// <exception cref="NotSupportedException">This factory does not support running pending updates.</exception>
     void RunPendingUpdates(Frelis.SPO.Abstractions.Updates.SpoUpdateUnit unit, string? dataLayer = null) => throw new NotSupportedException();
 
     /// <summary>The async twin of <see cref="RunPendingUpdates(Frelis.SPO.Abstractions.Updates.SpoUpdateUnit, string?)"/>.</summary>
@@ -197,12 +202,14 @@ public interface ISpoObjectSpaceFactory : IDisposable, IAsyncDisposable
     /// <param name="dataLayer">The name of a named layer, or null for the default layer.</param>
     /// <param name="cancellationToken">Cancels the call before or during the update.</param>
     /// <returns>A task that completes when the pending scripts and seeders for <paramref name="unit"/> finish.</returns>
+    /// <exception cref="NotSupportedException">This factory does not support running pending updates.</exception>
     Task RunPendingUpdatesAsync(Frelis.SPO.Abstractions.Updates.SpoUpdateUnit unit, string? dataLayer = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
     /// <summary>Runs the pending update scripts and seeders of one target of a data layer resolved at run time for one tenant or company (D-187).</summary>
     /// <param name="unit">The tenant and/or company to update.</param>
     /// <param name="dataLayer">The name of a resolved layer, or null for a resolved default layer.</param>
     /// <param name="targetKey">The target's key; the layer's resolver is asked for it.</param>
+    /// <exception cref="NotSupportedException">This factory does not support running pending updates.</exception>
     void RunPendingUpdates(Frelis.SPO.Abstractions.Updates.SpoUpdateUnit unit, string? dataLayer, string targetKey) => throw new NotSupportedException();
 
     /// <summary>The async twin of <see cref="RunPendingUpdates(Frelis.SPO.Abstractions.Updates.SpoUpdateUnit, string?, string)"/>.</summary>
@@ -211,6 +218,7 @@ public interface ISpoObjectSpaceFactory : IDisposable, IAsyncDisposable
     /// <param name="targetKey">The target's key.</param>
     /// <param name="cancellationToken">Cancels the call before or during the update.</param>
     /// <returns>A task that completes when the pending scripts and seeders for <paramref name="unit"/> finish.</returns>
+    /// <exception cref="NotSupportedException">This factory does not support running pending updates.</exception>
     Task RunPendingUpdatesAsync(Frelis.SPO.Abstractions.Updates.SpoUpdateUnit unit, string? dataLayer, string targetKey, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 #pragma warning restore RS0026, RS0027
 
