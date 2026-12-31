@@ -566,7 +566,9 @@ public sealed class SpoMigrationBuilder
     /// <summary>Adds a raw SQL operation for one provider.</summary>
     /// <param name="provider">The provider this text is for (<c>ISpoProvider.Name</c>). Call once per provider with its SQL.</param>
     /// <param name="sql">A constant from the application, never built from user input.</param>
-    /// <param name="parameters">Named values passed as parameters, or null. Supported types are those of <see cref="SpoMigrationColumn.DefaultValue"/>.</param>
+    /// <param name="parameters">Named values passed as parameters, or null. Supported: null, bool, int, long, double, string and byte arrays.
+    /// Raw SQL names no column whose stored form a date, a <see cref="Guid"/> or a decimal could follow, so applying a migration with one fails (SPO1052);
+    /// pass it in the form the column stores.</param>
     /// <returns>This builder, for chaining.</returns>
     public SpoMigrationBuilder Sql(string provider, string sql, IReadOnlyDictionary<string, object?>? parameters = null)
     {

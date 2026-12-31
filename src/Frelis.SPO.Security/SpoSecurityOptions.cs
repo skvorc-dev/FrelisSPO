@@ -222,8 +222,8 @@ public sealed class SpoSecurityOptions
     /// <summary>Sets Argon2id costs, accepted stored-hash ceilings, and the number of hash operations that can run concurrently.</summary>
     /// <remarks>The defaults are 64 MiB with three passes, stored-hash ceilings of 256 MiB and ten passes, and one concurrent slot per processor.
     /// Memory consumption scales with the number of active operations and the cost of each hash that is verified.</remarks>
-    /// <param name="memoryKiB">The memory cost in KiB for newly generated password hashes.</param>
-    /// <param name="passes">The number of passes for newly generated password hashes.</param>
+    /// <param name="memoryKiB">The memory cost in KiB for new password hashes. Replacing a stored hash keeps its higher cost, up to <paramref name="maximumMemoryKiB"/>.</param>
+    /// <param name="passes">The number of passes for new password hashes. Replacing a stored hash keeps its higher count, up to <paramref name="maximumPasses"/>.</param>
     /// <param name="maximumMemoryKiB">The highest memory cost in KiB accepted when verifying a stored password hash.</param>
     /// <param name="maximumPasses">The highest pass count accepted when verifying a stored password hash.</param>
     /// <param name="maxConcurrentPasswordHashes">The maximum number of password hash operations that can run concurrently, or null for one slot per processor.</param>

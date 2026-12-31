@@ -842,6 +842,7 @@ internal sealed partial class SpoObjectSpace
                 Leave(nested);
             }
         }
+        DropStaleBorrow(RootSpace); // an audit call without owed reads does not pass Enter
         if (async)
         {
             await EnsureOpenAsync(true, ct).ConfigureAwait(false);

@@ -183,6 +183,17 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
         Adopt(await (opener ?? SiblingOpener)!.OpenAsync(ct));
     }
 
+    // The root may have replaced its connection since this space last used it. Drop only the borrowed binding;
+    // the next database call borrows from the root again, while the objects and their pending changes stay here.
+    private void DropStaleBorrow(SpoObjectSpace root)
+    {
+        if (parent is null || opened is not { } borrowed || ReferenceEquals(borrowed, root.opened))
+            return;
+        opened = null;
+        openedRows = null;
+        openedTrace = null;
+    }
+
     private void Adopt(ISpoConnection connection)
     {
         opened = connection;
@@ -2783,10 +2794,11 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                 await DropMovedContentAsync(async).ConfigureAwait(false);
             if (!uncertain && block is null && serverApply is not null)
                 await RemoveUncommittedContentAsync(async).ConfigureAwait(false);
-            // Keep the pending changes, but let the next call open a fresh connection after a transient save failure.
+            // Keep the pending changes, but let the next call open a fresh connection after a transient save failure. A model-opened space
+            // has the model as its source; a connection the caller supplied has none and stays.
             if (failure is SpoTransientException && block is null
                 && opened is { } failed && failed is not IApplicationTransactionConnection { InApplicationTransaction: true })
-                await GiveBackAsync(async, failed).ConfigureAwait(false);
+                await GiveBackAsync(async, failed, useModelSource: true).ConfigureAwait(false);
             if (!ReferenceEquals(failure, raw))
                 throw failure;
             throw;
@@ -4373,14 +4385,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                 throw new SpoObjectSpaceException(SpoObjectSpaceException.HookCallRefused, CoreMessages.ObjectSpaceHookCallRefused(call, tree.userCodeName ?? string.Empty));
         }
 
-        // The root may have replaced its connection since this space last used it. Drop only the borrowed binding;
-        // the next database call borrows from the root again, while the objects and their pending changes stay here.
-        if (parent is not null && opened is { } borrowed && !ReferenceEquals(borrowed, tree.opened))
-        {
-            opened = null;
-            openedRows = null;
-            openedTrace = null;
-        }
+        DropStaleBorrow(tree);
 
         tree.callDepth++;
         if (busy == 0)
