@@ -22,6 +22,7 @@ dotnet restore --source ../frelis-packages --source https://api.nuget.org/v3/ind
 
 Register the [built-in security middleware](security.md#aspnet-core-in-built-in-mode) with your model and cookie scheme.
 Before testing password sign-in, provision a user through [built-in user administration](user-administration.md#first-administrator).
+The onboarding sample there works on a temporary database, so run its steps with this host's model and connection string.
 In the sign-in handler, inject `ISpoSecurity` from `Frelis.SPO.Security`. Use the tenant resolved by your host, or `null` for
 an application without tenant mode.
 

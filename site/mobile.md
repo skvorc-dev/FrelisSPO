@@ -16,6 +16,12 @@ the operating system can clear the cache directory. If you ship a seed database 
 writable directory before opening it for the first time. [MAUI file system helpers](https://learn.microsoft.com/en-us/dotnet/maui/platform-integration/storage/file-system-helpers?view=net-maui-10.0)
 
 ```csharp
+using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Abstractions.Schema;
+using Frelis.SPO.Core.Model;
+using Frelis.SPO.Provider.SQLite;
+using Microsoft.Data.Sqlite;
+
 static ISpoObjectSpaceFactory CreateLocalFactory(string appDataDirectory, SpoModelDefinition definition)
 {
     Directory.CreateDirectory(appDataDirectory);
