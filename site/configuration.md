@@ -132,7 +132,8 @@ services.AddSpo(definition, configuration, configure: o =>
 To choose the provider in code, set `o.Database = null` and call one of the provider's `Use…` extensions, for example
 `o.DataLayer.UsePostgreSql(dataSource)`. Choosing a provider both ways is an error that names the layer.
 When a layer has no `Database` key, any top-level connection string or provider options left over from configuration
-are ignored. The factory logs one warning for that layer with the ignored setting names.
+are ignored. Where Warning logging is enabled, the factory logs one warning for that layer with the ignored setting names. A connection string
+chosen by `ConnectionStringName` appears there as `ConnectionString`.
 
 Source: `ConfigurationReaderTests` and `AddSpoTests` (Hosting tests).
 
