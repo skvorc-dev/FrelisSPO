@@ -8,7 +8,7 @@ namespace Frelis.SPO.Tests.SqlServer;
 /// parallelization disabled on its own, after the classes that run in parallel.
 /// </summary>
 /// <remarks>
-/// <para>Why: every test has a schema of its own, but all schemas are in one database and share its system tables. A migration
+/// <para>Why: every test has a schema of its own, but schemas in the same run database share its system tables. A migration
 /// holds the locks of what it created and then reads the catalog for every table of the model, which waits for rows another test
 /// has created and not committed yet; when that test in turn waits for a row of the migration, SQL Server ends one of the two
 /// (error 1205). In the full parallel run this happened in about two runs of three, and the victim was often a test that only

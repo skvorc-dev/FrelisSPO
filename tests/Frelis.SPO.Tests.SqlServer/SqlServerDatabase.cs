@@ -7,7 +7,6 @@ using Frelis.SPO.Abstractions.Schema;
 using Frelis.SPO.Core.Data;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Provider.SqlServer;
-using Frelis.SPO.Provider.SqlServer.Migrations;
 using Frelis.SPO.Provider.SqlServer.Schema;
 using Frelis.SPO.Provider.SqlServer.Sql;
 using Frelis.SPO.Tests.Conformance;
@@ -16,32 +15,50 @@ using Xunit;
 namespace Frelis.SPO.Tests.SqlServer;
 
 /// <summary>
-/// The database of one test class: a schema of its own in the one database this test run created, so classes are isolated and can run
-/// in parallel. The run's database is created the way the provider creates one and dropped when the process ends.
+/// The database of one test: a schema of its own in a run database, or a separate database
+/// when two providers must use the same schema name.
 /// </summary>
 public sealed partial class SqlServerDatabase : ProviderDatabase
 {
-    private static readonly Lazy<string> RunDatabase = new(CreateRunDatabase);
-
     private readonly string _connectionString;
-    private readonly string? _ownDatabase;
+    private RunDatabase? _run;
+    private string? _ownDatabase;
 
     public SqlServerDatabase()
     {
-        _connectionString = ConnectionStringFor(RunDatabase.Value);
+        _run = RentRunDatabase();
+        DatabaseName = _run.Name;
+        _connectionString = ConnectionStringFor(DatabaseName);
         Schema = "spo_" + Guid.NewGuid().ToString("N");
-        CreateSchema(_connectionString, Schema);
+        try
+        {
+            CreateSchema(_connectionString, Schema);
+        }
+        catch
+        {
+            Dispose();
+            throw;
+        }
     }
 
-    // A second database of the model of another one: the same schema name in a database of its own, which this instance drops.
+    // A second database of the model of another one: the same schema name in a database of its own.
     public SqlServerDatabase(SqlServerDatabase first)
     {
         ArgumentNullException.ThrowIfNull(first);
-        _ownDatabase = NewDatabaseName("run");
-        _connectionString = ConnectionStringFor(_ownDatabase);
-        SqlServerDatabaseCreator.CreateIfMissing(_connectionString);
+        DatabaseName = NewDatabaseName("run");
+        _ownDatabase = DatabaseName;
+        _connectionString = ConnectionStringFor(DatabaseName);
         Schema = first.Schema;
-        CreateSchema(_connectionString, Schema);
+        try
+        {
+            CreateOwnedDatabase(DatabaseName);
+            CreateSchema(_connectionString, Schema);
+        }
+        catch
+        {
+            Dispose();
+            throw;
+        }
     }
 
     // Setup only: the schema name is new, so a statement the server ended as a deadlock victim (1205) is safe to repeat. A test body is
@@ -69,8 +86,8 @@ public sealed partial class SqlServerDatabase : ProviderDatabase
     /// <summary>The connection string of the run's database.</summary>
     public override string ConnectionString => _connectionString;
 
-    /// <summary>The name of the database this run created.</summary>
-    public static string RunDatabaseName => RunDatabase.Value;
+    /// <summary>The physical database containing this test's schema.</summary>
+    public string DatabaseName { get; }
 
     /// <summary>A provider on the run's database with this class's schema.</summary>
     public SqlServerProvider CreateProvider(Action<SqlServerProviderOptions>? configure = null) =>
@@ -125,37 +142,37 @@ public sealed partial class SqlServerDatabase : ProviderDatabase
     {
         try
         {
-            using (var probe = new SqlConnection(ConnectionStringFor(database)))
-                SqlConnection.ClearPool(probe);
-            if (!Exists(database))
-                return;
-            ExecuteOnMaster("ALTER DATABASE [" + database + "] SET SINGLE_USER WITH ROLLBACK IMMEDIATE");
-            ExecuteOnMaster("DROP DATABASE [" + database + "]");
+            DropDatabase(database);
         }
         catch (Exception ex) when (ex is SqlException or InvalidOperationException)
         {
         }
     }
 
+    private static void DropDatabase(string database)
+    {
+        using (var probe = new SqlConnection(ConnectionStringFor(database)))
+            SqlConnection.ClearPool(probe);
+
+        using var connection = new SqlConnection(MasterConnectionString());
+        connection.Open();
+        using var command = connection.CreateCommand();
+        var quoted = SqlServerDatabaseCreator.Quote(database);
+        command.CommandText = $"IF DB_ID(@database) IS NOT NULL BEGIN ALTER DATABASE {quoted} SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE {quoted}; END";
+        command.Parameters.AddWithValue("@database", database);
+        command.ExecuteNonQuery();
+    }
+
     public override void Dispose()
     {
-        // The schema goes with the run's database when the process ends; a second database is dropped here.
-        if (_ownDatabase is not null)
-            Drop(_ownDatabase);
+        if (Interlocked.Exchange(ref _ownDatabase, null) is { } ownDatabase)
+            DropOwnedDatabase(ownDatabase);
+        if (Interlocked.Exchange(ref _run, null) is { } run)
+            ReturnRunDatabase(run);
     }
 
     private static string MasterConnectionString() =>
         new SqlConnectionStringBuilder(SqlServerServer.RequireConnectionString()) { InitialCatalog = "master", Pooling = false }.ConnectionString;
-
-    // The run's database is created by the provider's own creator, so every test also proves that a created database passes the checks.
-    private static string CreateRunDatabase()
-    {
-        DropLeftoverDatabases();
-        var name = NewDatabaseName("run");
-        SqlServerDatabaseCreator.CreateIfMissing(ConnectionStringFor(name));
-        AppDomain.CurrentDomain.ProcessExit += (_, _) => Drop(name);
-        return name;
-    }
 
     // Best-effort sweep of leftover run and scratch databases from killed or timed-out runs, using the server's clock so
     // sys.databases.create_date is compared in the same timezone. Younger databases stay untouched for concurrent runs.

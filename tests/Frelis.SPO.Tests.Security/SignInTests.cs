@@ -268,6 +268,50 @@ public abstract class SignInTests(ProviderFixture fixture) : ConformanceTests(fi
     }
 
     [ConformanceFact]
+    public async Task SimultaneousFailedSignInsCountBothAttemptsAndLockTheAccountOnce()
+    {
+        var clock = new Clock();
+        using var first = Create(clock, audit: true);
+        using var second = Create(clock, audit: true);
+        await FormUserAsync(first);
+        const string wrongPassword = "wrong test password";
+        for (var attempt = 0; attempt < 3; attempt++)
+            Assert.Equal(SpoSignInStatus.Failed, (await first.Security.SignInWithPasswordAsync(null, "member", wrongPassword)).Status);
+        // Activate both instances before exercising sign-in.
+        await using (var ready = second.Open())
+            Assert.Single(ready.Query<SpoUser>().ToList());
+
+        // Both requests reach password verification before either records its failure.
+        using var rendezvous = new Barrier(2);
+        using var firstVerifier = Verifier(first);
+        using var secondVerifier = Verifier(second);
+        var firstSignIn = new SignInService((SecurityService)first.Security, first.Realm, first.Factory, clock, firstVerifier);
+        var secondSignIn = new SignInService((SecurityService)second.Security, second.Realm, second.Factory, clock, secondVerifier);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+
+        var failures = await Task.WhenAll(
+            Task.Run(() => firstSignIn.PasswordAsync(null, "member", wrongPassword, timeout.Token)),
+            Task.Run(() => secondSignIn.PasswordAsync(null, "member", wrongPassword, timeout.Token)));
+        Assert.All(failures, result => Assert.Equal(SpoSignInStatus.Failed, result.Status));
+
+        await using var inspect = first.Open();
+        var state = inspect.Query<SpoUserState>().Single();
+        Assert.Equal(5, state.FailedAttempts);
+        Assert.Equal(clock.Stored.AddMinutes(15), state.LockedUntilUtc);
+        var events = await inspect.Audit.Query().ToListAsync();
+        Assert.Single(events, entry => entry.Kind == SpoAuditKind.LockedOut);
+        Assert.Equal(5, events.Count(entry => entry.Kind == SpoAuditKind.SignInFailed));
+
+        PasswordHasher Verifier(Setup setup) => new(setup.Realm.PasswordHashSettings, derive: (password, salt, memory, passes, tag) =>
+        {
+            Assert.True(rendezvous.SignalAndWait(TimeSpan.FromSeconds(30)));
+            var generator = new Argon2BytesGenerator();
+            generator.Init(new Argon2Parameters(memory, passes, 1, salt));
+            generator.GenerateBytes(password, tag);
+        });
+    }
+
+    [ConformanceFact]
     public async Task UnknownInputIsNeverAuditedOrTracedAsAnIdentity()
     {
         const string unknownName = "mistyped password'); -- 9x4";

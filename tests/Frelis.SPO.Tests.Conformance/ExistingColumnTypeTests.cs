@@ -399,7 +399,7 @@ public abstract class ExistingColumnTypeTests(ProviderFixture fixture) : Conform
         if (Provider == "SQL Server" && variant != 3)
         {
             var refusal = Assert.Throws<SpoQueryNotSupportedException>(() => rows().Where(row => stamps.Contains(row.Stamp)).ToList());
-            Assert.Contains("parameters", refusal.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.Equal("parameters", refusal.Operator);
         }
         else
         {

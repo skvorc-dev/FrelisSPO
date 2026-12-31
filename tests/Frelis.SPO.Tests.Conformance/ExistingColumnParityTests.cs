@@ -137,6 +137,13 @@ public abstract class ExistingColumnParityTests(ProviderFixture fixture) : Confo
         Assert.Equal((RowCount * largest, 0m, largest, largest), (total.Sum, total.None ?? 0m, total.Mean, total.Most));
         Assert.Equal(RowCount * largest, rows.Sum(x => x.Amount));
         Assert.Single(rows.GroupBy(x => x.Copy).Where(g => g.Sum(x => x.Amount) > largest).Select(g => g.Key).ToList());
+
+        var expectedDays = rows.Select(x => x.Stamp).ToList()
+            .GroupBy(stamp => stamp.Date).Select(g => (Day: g.Key, Total: g.Count() * largest, Mean: largest)).Order();
+        var byDay = rows.GroupBy(x => x.Stamp.Date)
+            .Select(g => new { Day = g.Key, Total = g.Sum(x => x.Amount), Mean = g.Average(x => x.Amount) })
+            .ToList().Select(g => (g.Day, g.Total, g.Mean)).Order();
+        Assert.Equal(expectedDays, byDay);
     }
 
     private static string[] UnconstrainedTypes(string provider) => provider == "PostgreSQL" ? ["numeric"] : [];

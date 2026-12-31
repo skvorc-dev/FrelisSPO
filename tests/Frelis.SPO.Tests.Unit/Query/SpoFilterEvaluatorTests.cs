@@ -1,6 +1,9 @@
 #pragma warning disable SPO0047 // These tests evaluate objects on their own, without an ObjectSpace: every 'new' on an entity class here is on purpose.
 using System.Diagnostics;
 using System.Linq.Expressions;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Modules;
 using Frelis.SPO.Abstractions.ObjectSpace;
@@ -277,6 +280,92 @@ public sealed class SpoFilterEvaluatorTests
         var context = SpoExecutionContext.Create(b => b.SetItem("when", new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Unspecified)));
         var byItem = SpoFilter.FromLambda<UfTask>(x => x.Due < SpoFilterContext.Item<DateTime>("when"));
         Assert.Equal("SPO1013", Assert.Throws<SpoQueryNotSupportedException>(() => Matches(byItem, local, context)).Code);
+    }
+
+    [Fact]
+    public void AFailedEvaluationLeavesTheNextObjectAndContextIndependent()
+    {
+        var due = SpoFilter.FromLambda<UfTask>(item => item.Due == SpoFilterContext.Item<DateTime>("when"));
+        var evaluator = FilterEvaluator.Create(due, Info());
+        var failedObject = EvaluateUnspecifiedTime(evaluator);
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        var retained = failedObject.IsAlive;
+
+        var next = new UfTask { Due = Noon };
+        var current = SpoExecutionContext.Create(context => context.SetItem("when", Noon));
+        var different = SpoExecutionContext.Create(context => context.SetItem("when", Noon.AddDays(1)));
+        Assert.True(evaluator.Matches(next, current));
+        Assert.False(evaluator.Matches(next, different));
+        Assert.False(retained);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference EvaluateUnspecifiedTime(FilterEvaluator evaluator)
+    {
+        var row = new UfTask { Due = DateTime.SpecifyKind(Noon, DateTimeKind.Unspecified) };
+        var context = SpoExecutionContext.Create(builder => builder.SetItem("when", Noon));
+        Assert.Equal("SPO1013", Assert.Throws<SpoQueryNotSupportedException>(() => evaluator.Matches(row, context)).Code);
+        return new WeakReference(row);
+    }
+
+    [Fact]
+    public void AFailedReadBackDoesNotSwallowTheNextObjectsNotificationOnTheSameThread()
+    {
+        var info = Info();
+        var column = Enumerable.Range(0, info.Table.Columns.Count)
+            .Single(index => info.Table.Columns[index].Name == nameof(UfTask.Rank));
+        var store = typeof(SpoObjectSpace).GetMethod("StoreDatabaseValues", BindingFlags.NonPublic | BindingFlags.Static)!;
+        var failed = new UfTask();
+        var deferred = new List<(SPOLiteObject Entity, string Property)>();
+
+        var error = Assert.Throws<TargetInvocationException>(() =>
+            store.Invoke(null, [failed, info, new[] { column }, new object?[] { "invalid rank" }, deferred]));
+        Assert.IsType<InvalidCastException>(error.InnerException);
+
+        var next = new ReadBackProbe();
+        var notifications = new List<string?>();
+        next.PropertyChanged += (_, change) => notifications.Add(change.PropertyName);
+        next.ReadBack(7);
+
+        Assert.Equal(7, next.Value);
+        Assert.Equal(nameof(ReadBackProbe.Value), Assert.Single(notifications));
+        Assert.Empty(deferred);
+    }
+
+    private sealed class ReadBackProbe : SPOBaseObject
+    {
+        private int value;
+
+        public int Value => value;
+
+        public void ReadBack(int stored) => SpoStoreDatabaseValue(10, nameof(Value), ref value, stored);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AThousandTermsTranslateWithOneSlotPerTerm(bool conjunction)
+    {
+        const int count = 1_000;
+        var item = Expression.Parameter(typeof(UfTask), "item");
+        var rank = Expression.Property(item, nameof(UfTask.Rank));
+        Expression body = Expression.Equal(rank, Expression.Constant(0));
+        for (var term = 1; term < count; term++)
+        {
+            var next = Expression.Equal(rank, Expression.Constant(term));
+            body = conjunction ? Expression.AndAlso(body, next) : Expression.OrElse(body, next);
+        }
+
+        var elapsed = Stopwatch.StartNew();
+        var filter = SpoFilter.FromLambda(Expression.Lambda<Func<UfTask, bool>>(body, item));
+        var slots = new List<FindSlot>();
+        var predicate = FilterRenderer.Render(filter, Info(), null, null, "test provider", slots);
+
+        Assert.NotNull(predicate);
+        Assert.Equal(count, slots.Count);
+        Assert.True(elapsed.Elapsed < TimeSpan.FromSeconds(10), $"Filter translation took {elapsed.Elapsed}.");
     }
 
     [Fact]

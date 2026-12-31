@@ -500,17 +500,14 @@ public abstract class SubjectRestrictionTests(ProviderFixture fixture) : Conform
         var tenant = Guid.CreateVersion7();
         var company = Guid.CreateVersion7();
         var options = UserOptions(tenant, company);
-        Guid orderId, restrictedId;
+        Guid orderId;
         using (var seed = factory.CreateObjectSpace(options))
         {
-            var restricted = seed.CreateObject<RestrPerson>();
             var order = seed.CreateObject<RestrOrder>();
             order.Person = seed.CreateObject<RestrPerson>();
             await seed.CommitChangesAsync();
-            (orderId, restrictedId) = (order.Id, restricted.Id);
+            orderId = order.Id;
         }
-        using (var sys = factory.CreateSystemObjectSpace("apply restriction", SpoTenantScope.ForTenant(tenant)))
-            Assert.True(await sys.PersonalData.RestrictSubjectAsync<RestrPerson>(new SpoKeyValue(restrictedId), "fixture restriction"));
 
         using var writer = factory.CreateObjectSpace(options);
         var orderToRemove = Assert.IsType<RestrOrder>(await writer.GetObjectByKeyAsync<RestrOrder>(orderId));

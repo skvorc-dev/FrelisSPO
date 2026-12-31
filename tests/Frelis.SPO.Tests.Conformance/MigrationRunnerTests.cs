@@ -336,6 +336,92 @@ public abstract class MigrationRunnerTests(ProviderFixture fixture) : Conformanc
         Assert.Single(Rows());
     }
 
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RestartingAFailedUpgradeAppliesSchemaAndDataOnce(bool concurrent)
+    {
+        var originalDay = new DateOnly(2026, 12, 1);
+        var plannedDay = new DateOnly(2026, 12, 2);
+        Guid visitId;
+        long baselineVersion;
+        using (var baseline = Db.OpenObjectSpace(Model(false)))
+        {
+            var visit = baseline.CreateObject<Visit>();
+            visit.Day = originalDay;
+            visit.Start = new TimeOnly(9, 0);
+            baseline.CommitChanges();
+            visitId = visit.Id;
+            baselineVersion = visit.Version;
+        }
+        var target = Model(true);
+        var provider = target.Provider.Name;
+        var create = CreateDispatch(target);
+        var bumpVersion = Db.NativeSql("UPDATE \"Visit\" SET \"Version\" = \"Version\" + 1");
+        var copyPlannedDay = Db.NativeSql("UPDATE \"Visit\" SET \"Day\" = \"Planned\"");
+        SpoMigrationRegistration[] migrations =
+        [
+            Reg(1, migration =>
+            {
+                create(migration);
+                migration.Sql(provider, bumpVersion);
+            }),
+            Reg(2, migration => migration.Sql(provider, copyPlannedDay)),
+        ];
+        ISpoObjectSpaceFactory Upgrade() => Db.CreateFactory(WithVisitAndOptionalDispatch(true).UseMigrations(migrations).Define(),
+            options => options.SchemaMode = SpoSchemaMode.RequireCurrent);
+
+        using (var failed = Upgrade())
+        {
+            // Planned is null, so the second migration violates Day's NOT NULL constraint after the first step ran.
+            var error = await Assert.ThrowsAsync<SpoMigrationRunException>(() => failed.MigrateAsync());
+            Assert.Equal("SPO1056", error.Code);
+            Assert.Equal(2L, error.Version);
+            Assert.NotNull(error.InnerException);
+        }
+        Assert.DoesNotContain("Dispatch", Db.TableNames());
+        Assert.Single(Rows());
+        // Reopen the original row after rollback, then repair the prerequisite with a distinct date.
+        long repairedVersion;
+        using (var repair = Db.OpenObjectSpace(Model(false)))
+        {
+            var visit = Assert.IsType<Visit>(repair.GetObjectByKey<Visit>(visitId));
+            Assert.Equal(originalDay, visit.Day);
+            Assert.Null(visit.Planned);
+            Assert.Equal(baselineVersion, visit.Version);
+            visit.Planned = plannedDay;
+            repair.CommitChanges();
+            repairedVersion = visit.Version;
+        }
+
+        using var first = Upgrade();
+        if (concurrent)
+        {
+            using var second = Upgrade();
+            using var start = new Barrier(2);
+            Task MigrateTogether(ISpoObjectSpaceFactory app) => Task.Run(async () =>
+            {
+                Assert.True(start.SignalAndWait(TimeSpan.FromSeconds(15)));
+                await app.MigrateAsync();
+            });
+            await Task.WhenAll(MigrateTogether(first), MigrateTogether(second));
+        }
+        else
+        {
+            await first.MigrateAsync();
+        }
+
+        Assert.Equal(SpoMigrationState.Current, (await first.GetMigrationStatusAsync()).State);
+        Assert.Contains("Dispatch", Db.TableNames());
+        var rows = Rows();
+        Assert.Equal([0L, 1L, 2L], rows.Select(row => Convert.ToInt64(row[1])));
+        Assert.All(rows, row => Assert.Equal("applied", row[4]));
+        using var reopened = first.CreateObjectSpace();
+        var migrated = Assert.IsType<Visit>(reopened.GetObjectByKey<Visit>(visitId));
+        Assert.Equal(plannedDay, migrated.Day);
+        Assert.Equal(repairedVersion + 1, migrated.Version);
+    }
+
     [ConformanceFact]
     public void AMigrationThatDoesNotProduceTheModelRollsBackAtVerify()
     {

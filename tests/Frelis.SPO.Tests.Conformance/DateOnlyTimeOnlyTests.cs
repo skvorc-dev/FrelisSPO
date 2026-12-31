@@ -105,6 +105,42 @@ public abstract class DateOnlyTimeOnlyTests(ProviderFixture fixture) : Conforman
     }
 
     [ConformanceFact]
+    public void CalendarFiltersMatchAcrossLeapDayMonthAndYearBoundaries()
+    {
+        var yearStart = new DateOnly(2024, 1, 1);
+        var februaryStart = new DateOnly(2024, 2, 1);
+        var leapDay = new DateOnly(2024, 2, 29);
+        var marchStart = new DateOnly(2024, 3, 1);
+        var nextYearStart = new DateOnly(2025, 1, 1);
+        var firstMicrosecond = new TimeOnly(10);
+        Guid firstOfYear, firstOfFebruary, beforeLeapDay, leapAtMidnight, leapAtEndOfDay, firstOfMarch, lastOfYear;
+        using (var seed = Open())
+        {
+            NewVisit(seed, yearStart.AddDays(-1), LastMicrosecond);
+            firstOfYear = NewVisit(seed, yearStart, TimeOnly.MinValue).Id;
+            firstOfFebruary = NewVisit(seed, februaryStart, TimeOnly.MinValue).Id;
+            beforeLeapDay = NewVisit(seed, leapDay.AddDays(-1), LastMicrosecond).Id;
+            leapAtMidnight = NewVisit(seed, leapDay, TimeOnly.MinValue).Id;
+            leapAtEndOfDay = NewVisit(seed, leapDay, LastMicrosecond).Id;
+            firstOfMarch = NewVisit(seed, marchStart, TimeOnly.MinValue).Id;
+            lastOfYear = NewVisit(seed, nextYearStart.AddDays(-1), LastMicrosecond).Id;
+            NewVisit(seed, nextYearStart, TimeOnly.MinValue);
+            seed.CommitChanges();
+        }
+
+        using var check = Open();
+        var visits = check.Query<Visit>().OrderBy(v => v.Day).ThenBy(v => v.Start);
+        Assert.Equal([firstOfYear, firstOfFebruary, beforeLeapDay, leapAtMidnight, leapAtEndOfDay, firstOfMarch, lastOfYear],
+            visits.Where(v => v.Day >= yearStart && v.Day < nextYearStart).Select(v => v.Id).ToList());
+        Assert.Equal([firstOfFebruary, beforeLeapDay, leapAtMidnight, leapAtEndOfDay],
+            visits.Where(v => v.Day.Year == 2024 && v.Day.Month == 2).Select(v => v.Id).ToList());
+        Assert.Equal(leapAtMidnight, Assert.Single(visits
+            .Where(v => v.Day == leapDay && v.Start < firstMicrosecond).Select(v => v.Id).ToList()));
+        Assert.Equal(leapAtEndOfDay, Assert.Single(visits
+            .Where(v => v.Day == leapDay && v.Start >= LastMicrosecond).Select(v => v.Id).ToList()));
+    }
+
+    [ConformanceFact]
     public void MinAndMaxOfDatesAndTimesMatchLinqToObjects()
     {
         List<Visit> seeded;

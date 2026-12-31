@@ -178,12 +178,23 @@ public sealed class ConfigurationReaderTests
             SpoConfigurationException.UnknownKey).Key);
 
     [Fact]
-    public void AnUnknownDatabaseListsTheRegisteredKeys()
+    public void AnUnknownDatabaseNamesTheSettingAndListsTheRegisteredKeys()
     {
-        var error = Assert.Throws<SpoModelException>(() => Build(Config(("Spo:Database", "nosuch"), ("Spo:ConnectionString", "Data Source=:memory:"))));
+        var error = Assert.Throws<SpoModelException>(() => Build(Config(("Spo:Database", Marker), ("Spo:ConnectionString", "Data Source=:memory:"))));
 
         Assert.Equal(SpoModelException.UnknownProviderKey, error.Code);
+        Assert.Contains("Spo:Database", error.Message, StringComparison.Ordinal);
         Assert.Contains("sqlite", error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(Marker, error.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AMissingDatabaseNamesTheSettingWhenNoProviderIsSuppliedInCode()
+    {
+        var error = Assert.Throws<ArgumentException>(() => Build(Config(("Spo:ConnectionString", Marker))));
+
+        Assert.Contains("Spo:Database", error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(Marker, error.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]

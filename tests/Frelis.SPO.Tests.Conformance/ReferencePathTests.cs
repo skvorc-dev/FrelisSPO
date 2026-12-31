@@ -606,9 +606,10 @@ public abstract partial class ReferencePathTests(ProviderFixture fixture) : Conf
         var orders = space.Query<RpOrder>();
 
         var byRegion = orders.GroupBy(o => o.Customer!.Country!.Region!.Name)
-            .Select(g => new { Region = g.Key, Count = g.Count(), Total = g.Sum(o => o.Total) })
-            .ToList().Select(g => $"{g.Region ?? "-"}:{g.Count}:{g.Total}").Order(StringComparer.Ordinal).ToList();
-        Assert.Equal(["-:2:90", "north:2:80", "west:2:40"], byRegion);
+            .Select(g => new { Region = g.Key, Count = g.Count(), Total = g.Sum(o => o.Total), Mean = g.Average(o => o.Total) })
+            .ToList().OrderBy(g => g.Region, StringComparer.Ordinal)
+            .Select(g => ((string?)g.Region, g.Count, g.Total, g.Mean));
+        Assert.Equal([((string?)null, 2, 90, 45d), ("north", 2, 80, 40d), ("west", 2, 40, 20d)], byRegion);
 
         var byRank = orders.Where(o => o.Total > 10).GroupBy(o => (int?)o.Customer!.Rank).Select(g => new { g.Key, Count = g.Count() }).Where(g => g.Count > 0).ToList();
         Assert.Equal(5, byRank.Count);

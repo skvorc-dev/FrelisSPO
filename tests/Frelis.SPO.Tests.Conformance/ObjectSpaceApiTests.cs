@@ -4,6 +4,7 @@ using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Modules;
 using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Abstractions.Query;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.ObjectSpace;
 using Frelis.SPO.Core.Query;
@@ -265,6 +266,11 @@ public abstract class ObjectSpaceApiTests(ProviderFixture fixture) : Conformance
         await source.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => space.GetObjectByKeyAsync<ApIntItem>(2, source.Token));
+        var type = typeof(ApIntItem);
+        var filter = SpoFilter.FromLambda<ApIntItem>(item => item.Id == 2);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => space.GetObjectByKeyAsync(type, 2, source.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => space.FindObjectAsync(type, filter, source.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => space.EvaluateAsync(type, SpoAggregate.Count, null, filter, source.Token));
         var pending = Assert.Single(space.ModifiedObjects);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => space.GetObjectHandleAsync(pending, source.Token));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => space.GetObjectByHandleAsync(space.GetObjectHandle(pending), source.Token));
@@ -336,6 +342,16 @@ public abstract class ObjectSpaceApiTests(ProviderFixture fixture) : Conformance
         Assert.True(await space.Query<ApIntItem>().AnyAsync());
         Assert.Equal(3, await space.Query<ApIntItem>().SumAsync(i => i.Id));
         Assert.Equal(2, await space.Query<ApIntItem>().MaxAsync(i => i.Id));
+
+        var type = typeof(ApIntItem);
+        var filter = SpoFilter.FromLambda<ApIntItem>(item => item.Name == "b");
+        var byKey = Assert.IsType<ApIntItem>(await space.GetObjectByKeyAsync(type, 2));
+        Assert.Equal("b", byKey.Name);
+        Assert.Same(byKey, await space.FindObjectAsync(type, filter));
+        Assert.Same(byKey, await space.GetObjectByKeyAsync<ApIntItem>(2));
+        Assert.Same(byKey, await space.FindObjectAsync<ApIntItem>(filter));
+        Assert.Same(byKey, await space.FindObjectAsync((ApIntItem item) => item.Name == "b"));
+        Assert.Equal(1, Assert.IsType<int>(await space.EvaluateAsync(type, SpoAggregate.Count, null, filter)));
     }
 
     // ---- CreateObject(Type) ----

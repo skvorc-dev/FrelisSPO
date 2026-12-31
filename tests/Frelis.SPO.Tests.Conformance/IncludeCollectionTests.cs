@@ -180,7 +180,10 @@ public abstract class IncludeCollectionTests(ProviderFixture fixture) : Conforma
         var region = space.Query<IncRegion>().Include(r => r.Customers).ThenInclude(c => c.Orders).ThenInclude(o => o.Assignee).Single();
         Assert.Equal(4, _statements.Count);
         Assert.Equal(["Ann", "Bob"], region.Customers.Select(c => c.Name).Order());
-        Assert.Equal("Ann", region.Customers.Single(c => c.Name == "Bob").Orders.Single().Assignee!.Name);
+        var ann = region.Customers.Single(c => c.Name == "Ann");
+        var assigned = region.Customers.Single(c => c.Name == "Bob").Orders.Single();
+        Assert.Same(ann, assigned.Assignee);
+        Assert.Equal([1, 2], ann.Orders.Select(o => o.Number).Order());
     }
 
     [ConformanceFact]

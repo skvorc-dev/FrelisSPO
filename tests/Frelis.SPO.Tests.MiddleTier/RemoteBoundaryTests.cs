@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.Files;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.ObjectSpace;
@@ -31,6 +32,48 @@ public sealed class RemoteBoundaryTests
     {
         using var document = JsonDocument.Parse(filter.ToJson());
         return document.RootElement.Clone();
+    }
+
+    [Fact]
+    public async Task AStoredFileIsDownloadableOnlyInItsOwnTenant()
+    {
+        var definition = new SpoModelBuilder().AddModule<FpCardModule>().UseTenantMode().UseMiddleTierRequestLog()
+            .UseFileStorage<FpStores>(files => files.AddDatabase(FpStores.Main).Default(FpStores.Main)).Define();
+        await using var host = await TestServerHost.StartAsync(options => options.Expose<FpCard>().Expose<SpoFile>(),
+            definition: definition);
+        var tenant = Guid.CreateVersion7();
+        var otherTenant = Guid.CreateVersion7();
+        const string payload = "private document";
+        Guid fileId;
+        await using (var scope = host.App.Services.CreateAsyncScope())
+        {
+            var factory = scope.ServiceProvider.GetRequiredService<ISpoObjectSpaceFactory>();
+            await using var seed = factory.CreateObjectSpace(new SpoObjectSpaceOptions
+            {
+                Context = SpoExecutionContext.Create(context => { context.TenantId = tenant; context.UserId = "u1"; }),
+            });
+            var card = seed.CreateObject<FpCard>();
+            card.Name = "alice";
+            await using var content = new MemoryStream(Encoding.UTF8.GetBytes(payload));
+            var file = await SpoFile.FromStreamAsync(seed, content, "document.txt");
+            card.Scan = file;
+            await seed.CommitChangesAsync();
+            fileId = file.Id;
+        }
+
+        Task<(int Status, SpoWireError? Error, string Body)> DownloadAsync(Guid id, Guid scope)
+        {
+            var body = TestServerHost.Json(new SpoRemoteFileRequest { Entity = SpoFile.SpoMetadata.Id.Value, Id = id },
+                SpoWireJsonContext.Default.SpoRemoteFileRequest);
+            return host.SendAsync(host.Request(SpoWireProtocol.FileRoute, body, tenant: scope.ToString("D")));
+        }
+
+        var own = await DownloadAsync(fileId, tenant);
+        Assert.Equal((200, payload), (own.Status, own.Body));
+        var foreign = await DownloadAsync(fileId, otherTenant);
+        var missing = await DownloadAsync(Guid.CreateVersion7(), otherTenant);
+        Assert.Equal((404, SpoFileStoreException.ContentNotStored), (foreign.Status, foreign.Error?.Code));
+        Assert.Equal((missing.Status, missing.Error?.Code), (foreign.Status, foreign.Error?.Code));
     }
 
     [Fact]

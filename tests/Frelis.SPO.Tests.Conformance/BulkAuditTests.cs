@@ -4,6 +4,7 @@ using Frelis.SPO.Abstractions.Exceptions;
 using Frelis.SPO.Abstractions.Metadata;
 using Frelis.SPO.Abstractions.Modules;
 using Frelis.SPO.Abstractions.ObjectSpace;
+using Frelis.SPO.Core.Audit;
 using Frelis.SPO.Core.Data;
 using Frelis.SPO.Core.Model;
 using Frelis.SPO.Core.ObjectSpace;
@@ -290,6 +291,32 @@ public abstract class BulkAuditTests(ProviderFixture fixture) : ConformanceTests
         return [.. reader.Audit.Query().ByEntity<T>().ByKind(kind).IncludeValues().ToList().OrderBy(static e => e.EntityKey, StringComparer.Ordinal)];
     }
 
+    [ConformanceTheory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void EmptyAndSingleRowWritesReportExactCountsAndAuditEntries(int rowCount)
+    {
+        using var factory = AuditedFactory(SpoAuditLevel.Changes);
+        using var space = factory.CreateObjectSpace();
+        var events = new List<(SpoWriteOperation Operation, int Count)>();
+        space.BulkExecuted += (_, e) => events.Add((e.Operation, e.RowsAffected));
+
+        if (rowCount == 1)
+            space.CreateObject<BaChanged>(1).Text = "seed";
+        Assert.Equal(rowCount, space.CommitChanges().Inserted.Count);
+
+        var rows = space.Query<BaChanged>().Where(row => row.Id == 1);
+        Assert.Equal(rowCount, rows.ExecuteUpdate(set => set.Set(row => row.Amount, 7)));
+        Assert.Equal(rowCount, rows.ExecuteDelete());
+
+        using var read = factory.CreateObjectSpace();
+        Assert.Empty(read.Query<BaChanged>().ToList());
+        Assert.Equal(Enumerable.Repeat(7, rowCount), read.Query<BaChanged>().OnlyDeleted().Select(row => row.Amount).ToList());
+        foreach (var kind in new[] { SpoAuditKind.Create, SpoAuditKind.BulkUpdate, SpoAuditKind.BulkDelete })
+            Assert.Equal(Enumerable.Repeat("1", rowCount), Entries<BaChanged>(factory, kind).Select(entry => entry.EntityKey));
+        Assert.Equal([(SpoWriteOperation.Update, rowCount), (SpoWriteOperation.Delete, rowCount)], events);
+    }
+
     [ConformanceFact]
     public void AStatementThatOverflowsWritesNoAuditEntry()
     {
@@ -468,10 +495,20 @@ public abstract class BulkAuditTests(ProviderFixture fixture) : ConformanceTests
         Assert.Single(space.Query<BaLinkA>().Include(x => x.Others).Single().Others);
     }
 
+    private sealed class BulkAuditReadAccess : ISpoAuditAccess, ISpoSynchronousAuditAccess
+    {
+        public bool IsAllowed(ISpoExecutionContext context, SpoAuditPermission permission, CancellationToken cancellationToken) =>
+            permission == SpoAuditPermission.Read;
+
+        public Task<bool> IsAllowedAsync(ISpoExecutionContext context, SpoAuditPermission permission, CancellationToken cancellationToken = default) =>
+            Task.FromResult(IsAllowed(context, permission, cancellationToken));
+    }
+
     [ConformanceFact]
     public void ABulkEntryOfAClassWithAProtectedFieldCarriesTheCompanyOfTheRowNotTheCurrentOne()
     {
-        var tenant = Guid.CreateVersion7();
+        var tenantA = Guid.CreateVersion7();
+        var tenantB = Guid.CreateVersion7();
         var companyA = Guid.CreateVersion7();
         var companyB = Guid.CreateVersion7();
         var root = new byte[32];
@@ -482,10 +519,10 @@ public abstract class BulkAuditTests(ProviderFixture fixture) : ConformanceTests
         using var factory = SpoDataLayers.Create(d => d.Default(definition, provider, provider.HasConnectionSource ? null : Db.ConnectionString,
             o =>
             {
-                o.AllowSystemObjectSpace = true;
+                o.UseAuditAccess(new BulkAuditReadAccess());
                 o.UseTenantKeys(new BulkRootKey(root));
             }));
-        SpoObjectSpaceOptions Options(Guid current, params Guid[] active) => new()
+        SpoObjectSpaceOptions Options(Guid tenant, Guid current, params Guid[] active) => new()
         {
             Context = SpoExecutionContext.Create(b =>
             {
@@ -495,20 +532,36 @@ public abstract class BulkAuditTests(ProviderFixture fixture) : ConformanceTests
                     b.ActiveCompanyIds.Add(company);
             }),
         };
-        foreach (var (company, key) in new[] { (companyA, 1), (companyB, 2) })
+        var companies = new[] { (Company: companyA, Key: 1), (Company: companyB, Key: 2) };
+        foreach (var tenant in new[] { tenantA, tenantB })
         {
-            using var seed = factory.CreateObjectSpace(Options(company));
-            seed.CreateObject<BaCompany>(key).Amount = 1;
-            seed.CommitChanges();
+            foreach (var (company, key) in companies)
+            {
+                using var seed = factory.CreateObjectSpace(Options(tenant, company));
+                seed.CreateObject<BaCompany>(key).Amount = tenant == tenantA ? 1 : 2;
+                seed.CommitChanges();
+            }
         }
 
-        using (var space = factory.CreateObjectSpace(Options(companyA, companyB)))
+        using (var space = factory.CreateObjectSpace(Options(tenantA, companyA, companyB)))
             Assert.Equal(2, space.Query<BaCompany>().ExecuteUpdate(s => s.Set(x => x.Amount, 9)));
 
-        using var reader = factory.CreateSystemObjectSpace("bulk-audit-company", SpoTenantScope.ForTenant(tenant, [companyA, companyB]));
-        var entries = reader.Audit.Query().ByEntity<BaCompany>().ByKind(SpoAuditKind.BulkUpdate).ToList();
-        Assert.Equal(companyA, Assert.Single(entries, e => e.EntityKey == "1").CompanyId);
-        Assert.Equal(companyB, Assert.Single(entries, e => e.EntityKey == "2").CompanyId);
+        foreach (var (company, key) in companies)
+        {
+            using var changed = factory.CreateObjectSpace(Options(tenantA, company));
+            var changedRow = changed.Query<BaCompany>().Select(x => new { x.Id, x.Amount }).Single();
+            Assert.Equal((key, 9), (changedRow.Id, changedRow.Amount));
+
+            using var untouched = factory.CreateObjectSpace(Options(tenantB, company));
+            var untouchedRow = untouched.Query<BaCompany>().Select(x => new { x.Id, x.Amount }).Single();
+            Assert.Equal((key, 2), (untouchedRow.Id, untouchedRow.Amount));
+
+            var entry = Assert.Single(changed.Audit.Query().ByEntity<BaCompany>().ByKind(SpoAuditKind.BulkUpdate).ToList());
+            Assert.Equal(company, entry.CompanyId);
+            Assert.Equal(key.ToString(System.Globalization.CultureInfo.InvariantCulture), entry.EntityKey);
+
+            Assert.Empty(untouched.Audit.Query().ByEntity<BaCompany>().ByKind(SpoAuditKind.BulkUpdate).ToList());
+        }
     }
 
     [ConformanceFact]

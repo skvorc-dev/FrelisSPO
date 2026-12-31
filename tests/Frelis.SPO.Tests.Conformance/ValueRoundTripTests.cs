@@ -280,7 +280,8 @@ public abstract class ValueRoundTripTests(ProviderFixture fixture) : Conformance
             .. Of(x => x.MaybeMoment, ("null", null), ("min", Utc(0))),
             .. Of(x => x.Stamp, ("epoch", DateTimeOffset.UnixEpoch), ("min", DateTimeOffset.MinValue),
                 ("max microsecond", new DateTimeOffset(DateTime.MaxValue.Ticks - 9, TimeSpan.Zero))),
-            .. Of(x => x.Stamp, micro ? "SPO1018" : null, ("one tick", new DateTimeOffset(day.Ticks + 1, TimeSpan.Zero))),
+            .. Of(x => x.Stamp, micro ? "SPO1018" : null, ("one tick", new DateTimeOffset(day.Ticks + 1, TimeSpan.Zero)),
+                ("max", DateTimeOffset.MaxValue)),
             .. Of(x => x.Stamp, offsetRefusal, ("+14", new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.FromHours(14))),
                 ("-14", new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.FromHours(-14))),
                 ("+05:45", new DateTimeOffset(2026, 1, 1, 12, 0, 0, new TimeSpan(5, 45, 0))),
@@ -884,6 +885,62 @@ public abstract class ValueRoundTripTests(ProviderFixture fixture) : Conformance
         Enum member => Convert.ToInt64(member, CultureInfo.InvariantCulture) == 0,
         _ => false,
     };
+
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheSmallestSubnormalIsStoredExactlyOrRefusedWithItsRangeCode(bool negative)
+    {
+        using var model = Model();
+        using var write = Open(model);
+        var item = NewItem(write);
+        var expected = negative ? -double.Epsilon : double.Epsilon;
+        item.Real = expected;
+        var failure = Record.Exception(() => write.CommitChanges());
+
+        if (failure is null)
+        {
+            using var read = Open(model);
+            var actual = Assert.IsType<VrtItem>(read.GetObjectByKey<VrtItem>(item.Id));
+            Assert.Equal(BitConverter.DoubleToInt64Bits(expected), BitConverter.DoubleToInt64Bits(actual.Real));
+            return;
+        }
+
+        Assert.True(SqlServer, $"Unexpected refusal on {model.Provider.Name}: {failure.GetType().Name}");
+        Assert.Equal(SpoValueException.ProviderValueOutOfRangeCode, Assert.IsType<SpoValueException>(failure).Code);
+        Assert.Equal(0L, Rows());
+        Assert.Equal(SpoPendingIntent.Insert, write.GetPendingIntent(item));
+        item.Real = negative ? -1d : 1d;
+        Assert.Single(write.CommitChanges().Inserted);
+        Assert.Equal(1L, Rows());
+    }
+
+    [ConformanceFact]
+    public async Task EqualityUsesTheFullUnboundedTextWhenAParameterIsRebound()
+    {
+        using var model = Model();
+        var prefix = new string('x', 4_000);
+        var firstText = prefix + "a";
+        var secondText = prefix + "b";
+        Guid firstId, secondId;
+        await using (var write = Open(model))
+        {
+            var first = NewItem(write);
+            var second = NewItem(write);
+            (first.Text, second.Text) = (firstText, secondText);
+            await write.CommitChangesAsync();
+            (firstId, secondId) = (first.Id, second.Id);
+        }
+
+        await using var read = Open(model);
+        var value = firstText;
+        var query = read.Query<VrtItem>().Where(item => item.Text == value).Select(item => item.Id);
+        Assert.Equal(firstId, Assert.Single(await query.ToListAsync()));
+        value = secondText;
+        Assert.Equal(secondId, Assert.Single(await query.ToListAsync()));
+        value = prefix;
+        Assert.Empty(await query.ToListAsync());
+    }
 
     // ---- decimals of other sizes ---------------------------------------------------------------------------------------------------
 

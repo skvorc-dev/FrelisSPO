@@ -378,6 +378,44 @@ public abstract class DiscardTests : ConformanceTests
         Assert.Empty(result.Updated);
     }
 
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ReloadKeepsPendingLinksAndRefreshDropsThemOnBothEnds(bool useAsync)
+    {
+        var model = new SpoModelBuilder().AddModule<BulkStatementModule>().Build(NewProvider());
+        using var space = Open(model);
+        var original = space.CreateObject<BkTag>(new SpoKeyValue("original"));
+        var pending = space.CreateObject<BkTag>(new SpoKeyValue("pending"));
+        var item = space.CreateObject<BkItem>(1);
+        item.Tags.Add(original);
+        space.CommitChanges();
+        Assert.Same(original, Assert.Single(item.Tags));
+        Assert.Same(item, Assert.Single(original.Items));
+        Assert.Empty(pending.Items);
+
+        item.Tags.Remove(original);
+        item.Tags.Add(pending);
+        if (useAsync)
+            await space.ReloadObjectAsync(item);
+        else
+            space.ReloadObject(item);
+
+        Assert.Same(pending, Assert.Single(item.Tags));
+        Assert.Same(item, Assert.Single(pending.Items));
+        Assert.Empty(original.Items);
+
+        if (useAsync)
+            await space.RefreshAsync();
+        else
+            space.Refresh();
+
+        Assert.Same(original, Assert.Single(item.Tags));
+        Assert.Same(item, Assert.Single(original.Items));
+        Assert.Empty(pending.Items);
+        Assert.Empty(space.CommitChanges().LinkChanges);
+    }
+
     [ConformanceFact]
     public void InATransactionBlockOnlyWhatTheBlockHasNotWrittenIsDiscarded()
     {

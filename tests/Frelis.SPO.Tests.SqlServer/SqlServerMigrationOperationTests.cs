@@ -69,7 +69,7 @@ public sealed class SqlServerMigrationOperationTests(SqlServerFixture fixture) :
     [ConformanceFact]
     public void ATableMayReferToOneCreatedLaterAndTheForeignKeyIsEnforced()
     {
-        var db = fixture.CreateDatabase();
+        using var db = fixture.CreateDatabase();
         Apply(db, m => m
             .CreateTable("Order", [Col("Id", SpoStorageType.Int64), Col("CustomerCode", SpoStorageType.String)], ["Id"], [new SpoMigrationForeignKey(["CustomerCode"], "Customer", ["Code"])])
             .CreateTable("Customer", [Col("Code", SpoStorageType.String), Col("Name", SpoStorageType.String)], ["Code"]));
@@ -82,7 +82,7 @@ public sealed class SqlServerMigrationOperationTests(SqlServerFixture fixture) :
     [ConformanceFact]
     public void AnAddedDefaultFillsTheExistingRowsOfANullableAndOfARequiredColumn()
     {
-        var db = fixture.CreateDatabase();
+        using var db = fixture.CreateDatabase();
         Apply(db, m => m.CreateTable("t", [Col("id", SpoStorageType.Int64)], ["id"]));
         db.Execute($"INSERT INTO [{db.Schema}].[t] ([id]) VALUES (1)");
 
@@ -99,7 +99,7 @@ public sealed class SqlServerMigrationOperationTests(SqlServerFixture fixture) :
     [ConformanceFact]
     public void AColumnWithADefaultCanBeRenamedAndDroppedAndATableRenamedSoThatItsOldNameIsFree()
     {
-        var db = fixture.CreateDatabase();
+        using var db = fixture.CreateDatabase();
         Apply(db, m => m.CreateTable("t", [Col("id", SpoStorageType.Int64)], ["id"])
             .AddColumn("t", new SpoMigrationColumn("rank", SpoStorageType.Int32, false) { DefaultValue = 1 })
             .AddColumn("t", new SpoMigrationColumn("level", SpoStorageType.Int32, false) { DefaultValue = 2 }));
@@ -116,7 +116,7 @@ public sealed class SqlServerMigrationOperationTests(SqlServerFixture fixture) :
     [ConformanceFact]
     public void AUniqueIndexIsFilteredOnItsNullableColumnsOnly()
     {
-        var db = fixture.CreateDatabase();
+        using var db = fixture.CreateDatabase();
         Apply(db, m => m.CreateTable("t", [Col("id", SpoStorageType.Int64), Col("code", SpoStorageType.Int32), Col("tax", SpoStorageType.Int32, true)], ["id"])
             .CreateUniqueIndex("t", "ux_t_tax", ["tax"]).CreateUniqueIndex("t", "ux_t_code", ["code"]).CreateIndex("t", "ix_t_code_tax", ["code", "tax"]));
         var table = $"[{db.Schema}].[t]";
@@ -134,7 +134,7 @@ public sealed class SqlServerMigrationOperationTests(SqlServerFixture fixture) :
     [ConformanceFact]
     public void AFailingMigrationLeavesNothingBehindAndNamesTheOperation()
     {
-        var db = fixture.CreateDatabase();
+        using var db = fixture.CreateDatabase();
 
         var ex = Fails(db, m => m.CreateTable("kept", [Col("id", SpoStorageType.Int64)], ["id"]).DropTable("missing"));
 
@@ -148,7 +148,7 @@ public sealed class SqlServerMigrationOperationTests(SqlServerFixture fixture) :
     [ConformanceFact]
     public void ARowThatRefersToNothingFailsTheMigrationWithTheForeignKeyCode()
     {
-        var db = fixture.CreateDatabase();
+        using var db = fixture.CreateDatabase();
         Apply(db, m => m.CreateTable("parent", [Col("id", SpoStorageType.Int64)], ["id"]));
 
         var ex = Fails(db, m => m
@@ -162,7 +162,7 @@ public sealed class SqlServerMigrationOperationTests(SqlServerFixture fixture) :
     [ConformanceFact]
     public void DroppingAKeyColumnIsRefusedWithACodeBeforeAnyStatement()
     {
-        var db = fixture.CreateDatabase();
+        using var db = fixture.CreateDatabase();
         Apply(db, m => m.CreateTable("t", [Col("id", SpoStorageType.Int64), Col("code", SpoStorageType.Int32)], ["id"]).CreateIndex("t", "ix_t_code", ["code"]));
 
         foreach (var column in new[] { "id", "code" })
@@ -175,7 +175,7 @@ public sealed class SqlServerMigrationOperationTests(SqlServerFixture fixture) :
     [ConformanceFact]
     public void RawSqlRunsWithParametersAndOnlyForItsProvider()
     {
-        var db = fixture.CreateDatabase();
+        using var db = fixture.CreateDatabase();
         const string hostile = "x'); DROP TABLE [t]; --";
 
         Apply(db, m => m.CreateTable("t", [Col("id", SpoStorageType.Int64), Col("note", SpoStorageType.String, true)], ["id"])
@@ -189,7 +189,7 @@ public sealed class SqlServerMigrationOperationTests(SqlServerFixture fixture) :
     [ConformanceFact]
     public void TheSessionsLockTimeoutIsPutBackAfterAMigration()
     {
-        var db = fixture.CreateDatabase();
+        using var db = fixture.CreateDatabase();
         using var connection = new SqlConnection(db.ConnectionString);
         connection.Open();
         int LockTimeout()
@@ -213,7 +213,7 @@ public sealed class SqlServerMigrationOperationTests(SqlServerFixture fixture) :
     [ConformanceFact]
     public void MigrateCreatesAndStampsAnEmptySchemaAndThenHasNothingToDo()
     {
-        var db = fixture.CreateDatabase();
+        using var db = fixture.CreateDatabase();
         var model = new SpoModelBuilder().AddModule<MgModule>().Build(db.CreateProvider());
         using var connection = Open(db);
 
@@ -235,7 +235,7 @@ public sealed class SqlServerMigrationOperationTests(SqlServerFixture fixture) :
     [ConformanceFact]
     public void AMigratorThatCannotGetTheLockFailsWithTheLockCodeAndTheNextOneGoesThrough()
     {
-        var db = fixture.CreateDatabase();
+        using var db = fixture.CreateDatabase();
         var model = new SpoModelBuilder().AddModule<MgModule>().Build(db.CreateProvider());
         var history = model.Schema.History!;
         using (var holder = new SqlConnection(db.ConnectionString))
