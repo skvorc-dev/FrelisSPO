@@ -19,20 +19,29 @@ It is built for modern .NET only: it targets the newest .NET LTS (today .NET 10 
 
 ## Try it
 
-Download the `.nupkg` files from the [0.1.0-alpha.10 release page](https://github.com/skvorc-dev/FrelisSPO/releases/tag/v0.1.0-alpha.10)
+Download the `.nupkg` files from the [0.1.0-alpha.11 release page](https://github.com/skvorc-dev/FrelisSPO/releases/tag/v0.1.0-alpha.11)
 into a folder named `frelis-packages`. With the .NET 10 SDK installed, run these commands from its parent directory
-outside the repository checkout.
+outside the repository checkout. First save this
+there as `nuget.config`:
+
+```xml
+<configuration>
+  <packageSources>
+    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+    <add key="frelis" value="./frelis-packages" />
+  </packageSources>
+</configuration>
+```
 
 ```bash
 dotnet new console -n TryFrelis -f net10.0
 cd TryFrelis
-dotnet add package Frelis.SPO.Core --version 0.1.0-alpha.10 --no-restore
-dotnet add package Frelis.SPO.Provider.SQLite --version 0.1.0-alpha.10 --no-restore
-dotnet restore --source ../frelis-packages --source https://api.nuget.org/v3/index.json
+dotnet add package Frelis.SPO.Core --version 0.1.0-alpha.11
+dotnet add package Frelis.SPO.Provider.SQLite --version 0.1.0-alpha.11
 ```
 
 `Frelis.SPO.Core` includes the source generator. Paste the [first look](#a-first-look) below into `Program.cs`, then run
-`dotnet run --no-restore`. The example creates `invoices.db` and saves an invoice. See the [first steps](site/first-steps.md)
+`dotnet run`. The example creates `invoices.db` and saves an invoice. See the [first steps](site/first-steps.md)
 for a longer walkthrough or the [samples](samples/README.md) for SQLite and PostgreSQL projects.
 
 ## What works today, and what does not
@@ -71,7 +80,8 @@ seams in `0.1.0-alpha.3`; inheritance and complex value types in `0.1.0-alpha.4.
 users, roles and rules, files, audit, personal data and views in `0.1.0-alpha.5`; built-in sign-in in `0.1.0-alpha.6`;
 templates, scaffolding and migration scripts in `0.1.0-alpha.7`; view grants for roles and the provider conformance package in `0.1.0-alpha.8`;
 the API names planned for the first preview in `0.1.0-alpha.9`;
-roles managed at run time through a service in `0.1.0-alpha.10`.
+roles managed at run time through a service in `0.1.0-alpha.10`;
+saving again after a lost connection in `0.1.0-alpha.11`.
 
 ### SQL Server
 
@@ -144,7 +154,7 @@ Data layers, configuration from `appsettings.json` and the generic host are expe
 ([data layers](site/data-layers.md), [configuration](site/configuration.md)).
 
 The [roadmap](docs/ROADMAP.md) lists what comes next. The API is still alpha and may change; what changed in each build is
-in the [release notes](docs/release-notes/0.1.0-alpha.10.md).
+in the [release notes](docs/release-notes/0.1.0-alpha.11.md).
 
 ## Development
 

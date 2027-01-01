@@ -1,23 +1,32 @@
 # Built-in sign-in
 
 <!-- spo-feature: password_external_signin -->
-Available since `0.1.0-alpha.6`. Current pre-release: `0.1.0-alpha.10`.
+Available since `0.1.0-alpha.6`. Current pre-release: `0.1.0-alpha.11`.
 
 ## Set up an ASP.NET Core host
 
 For a new SQLite host, put the `.nupkg` files from the
-[0.1.0-alpha.10 release](https://github.com/skvorc-dev/FrelisSPO/releases/tag/v0.1.0-alpha.10) in `frelis-packages`.
-From its parent directory, outside the repository checkout, use the .NET 10 SDK to create the app and restore its packages.
+[0.1.0-alpha.11 release](https://github.com/skvorc-dev/FrelisSPO/releases/tag/v0.1.0-alpha.11) in `frelis-packages`.
+From its parent directory, outside the repository checkout, use the .NET 10 SDK to create the app and restore its packages. First save this
+there as `nuget.config`:
+
+```xml
+<configuration>
+  <packageSources>
+    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+    <add key="frelis" value="./frelis-packages" />
+  </packageSources>
+</configuration>
+```
 
 ```bash
 dotnet new web -n SignInHost -f net10.0
 cd SignInHost
-dotnet add package Frelis.SPO.Core --version 0.1.0-alpha.10 --no-restore
-dotnet add package Frelis.SPO.Hosting --version 0.1.0-alpha.10 --no-restore
-dotnet add package Frelis.SPO.Provider.SQLite --version 0.1.0-alpha.10 --no-restore
-dotnet add package Frelis.SPO.Security --version 0.1.0-alpha.10 --no-restore
-dotnet add package Frelis.SPO.Security.AspNetCore --version 0.1.0-alpha.10 --no-restore
-dotnet restore --source ../frelis-packages --source https://api.nuget.org/v3/index.json
+dotnet add package Frelis.SPO.Core --version 0.1.0-alpha.11
+dotnet add package Frelis.SPO.Hosting --version 0.1.0-alpha.11
+dotnet add package Frelis.SPO.Provider.SQLite --version 0.1.0-alpha.11
+dotnet add package Frelis.SPO.Security --version 0.1.0-alpha.11
+dotnet add package Frelis.SPO.Security.AspNetCore --version 0.1.0-alpha.11
 ```
 
 Register the [built-in security middleware](security.md#aspnet-core-in-built-in-mode) with your model and cookie scheme.

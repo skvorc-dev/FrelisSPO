@@ -50,7 +50,7 @@ dotnet build --no-restore -c Release -m:1 -warnaserror
 output="$(dotnet run --no-build -c Release)"
 printf '%s\n' "$output"
 [[ "$output" == "Saved and reloaded: Your first note" ]]
-test -s notes.db
+test -s Example_Shop_Preview.db
 
 cp spo-ids.json "$scratch/original-registry.json"
 template_new spo-module -n Sales

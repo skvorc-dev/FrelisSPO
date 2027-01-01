@@ -28,8 +28,8 @@ title: Frelis SPO — Modern ORM for .NET
   ./Frelis.SPO.Templates.*.nupkg
 dotnet new spo-app -n Notes
 dotnet restore Notes \
-  --source /path/to/local/feed \
-  --source https://api.nuget.org/v3/index.json
+  --source https://api.nuget.org/v3/index.json \
+  --source /path/to/local/feed
 dotnet run --project Notes --no-restore</code></pre>
 </div>
 </section>

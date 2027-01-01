@@ -1,9 +1,9 @@
 # Migrations
 
 <!-- spo-feature: schema_migrations -->
-Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.10`.
+Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.11`.
 
-This page covers how to scaffold the next migration from the model, two checks an application runs in its own tests, and how a stream
+This page covers a first walk on SQLite, how to scaffold the next migration from the model, two checks an application runs in its own tests, and how a stream
 declares its oldest supported version. The
 migrations themselves, the runner and the upgrade rules are in the [design note](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/architecture/migrations.md).
 
@@ -11,11 +11,165 @@ migrations themselves, the runner and the upgrade rules are in the [design note]
 
 An application that ships on a SQLite file has an update flow of its own, with a backup before the migrate step: see [Shipping an application on SQLite](shipping-sqlite-apps.md).
 
+## From an empty database to version 2
+
+This walk uses SQLite and one console project. Set up the package feed as in [First steps](first-steps.md#start-with-a-template), then create the project:
+
+```bash
+dotnet new console -n Shop -f net10.0
+cd Shop
+dotnet add package Frelis.SPO.Core --version 0.1.0-alpha.11
+dotnet add package Frelis.SPO.Provider.SQLite --version 0.1.0-alpha.11
+```
+
+### 1. The class
+
+Save this as `Model.cs`:
+
+```csharp
+using System.Collections.Generic;
+using Frelis.SPO.Abstractions.Entities;
+using Frelis.SPO.Abstractions.Metadata;
+using Frelis.SPO.Abstractions.Modules;
+
+[SpoEntity("8d0f3a52-6c1e-4b7a-9a44-2f5e1c7b9d03")]
+public partial class Customer : SPOBaseObject
+{
+    [SpoField(1)]
+    public string Name { get => field; set => SetPropertyValue(nameof(Name), ref field, value); } = "";
+}
+
+public sealed class ShopModule : ISpoModule
+{
+    public IEnumerable<EntityMetadata> Entities => [Customer.SpoMetadata];
+}
+```
+
+### 2. The program
+
+Replace `Program.cs`. It scaffolds, applies, exports the script or only prints the status, depending on the argument.
+
+```csharp
+using System;
+using System.Globalization;
+using System.IO;
+using Frelis.SPO.Abstractions.Schema;
+using Frelis.SPO.Core.Migrations;
+using Frelis.SPO.Core.Model;
+using Frelis.SPO.Provider.SQLite;
+
+var definition = new SpoModelBuilder()
+    .AddModule<ShopModule>()
+    .UseSchemaMode(SpoSchemaMode.RequireCurrent)
+    .Define();
+
+if (args is ["scaffold", var version, var name, .. var rest])
+{
+    var number = long.Parse(version, CultureInfo.InvariantCulture);
+    var previous = rest is [var snapshotFile] ? File.ReadAllText(snapshotFile) : null;
+    var result = SpoMigrationScaffolder.Scaffold(definition, new SqliteProvider(), previous,
+        new SpoMigrationScaffoldOptions { Version = number, Name = name, ClassName = $"M{number:D4}_{name}", Namespace = "Shop.Migrations" });
+    foreach (var refusal in result.Refused)
+        Console.WriteLine(refusal.Message);
+    foreach (var path in result.WriteFiles("Migrations"))
+        Console.WriteLine(path);
+    return;
+}
+
+await using var factory = SpoDataLayers.Create(d => d.Default(definition, o => o.UseSqlite("Data Source=shop.db")));
+
+if (args is ["migrate"])
+    await factory.MigrateAsync();
+
+if (args is ["script"])
+{
+    var script = await factory.GenerateMigrationScriptAsync();
+    await File.WriteAllTextAsync("pending.sql", script.Sql);
+}
+
+var status = await factory.GetMigrationStatusAsync();
+Console.WriteLine(status.State);
+foreach (var stream in status.Streams)
+    Console.WriteLine($"  stream {stream.Stream}: at {stream.CurrentVersion?.ToString() ?? "-"}, latest {stream.LatestVersion}, pending {stream.PendingCount}");
+```
+
+The application uses `RequireCurrent`: it does not open a database that is behind. Only `migrate` changes the schema.
+
+### 3. Scaffold and register the first migration
+
+```bash
+dotnet run -- scaffold 1 Initial
+```
+
+This writes `M0001_Initial.cs`, `.sql` and `.snapshot.json` into `Migrations`. Commit all three. The source generator now lists the
+migration classes of the assembly `Shop` in `Frelis.SPO.Generated.ShopMigrations.All`. Register the list in `Program.cs`:
+
+```csharp
+var definition = new SpoModelBuilder()
+    .AddModule<ShopModule>()
+    .UseSchemaMode(SpoSchemaMode.RequireCurrent)
+    .UseMigrations(Frelis.SPO.Generated.ShopMigrations.All)
+    .Define();
+```
+
+### 4. Apply it and check
+
+```bash
+dotnet run              # Empty:   stream app: at -, latest 1, pending 0
+dotnet run -- migrate   # Current: stream app: at 1, latest 1, pending 0
+```
+
+### 5. Change the class
+
+Add two properties to `Customer`, one not nullable and one nullable:
+
+```csharp
+[SpoField(2)]
+public int Rank { get => field; set => SetPropertyValue(nameof(Rank), ref field, value); }
+
+[SpoField(3)]
+public string? Email { get => field; set => SetPropertyValue(nameof(Email), ref field, value); }
+```
+
+`dotnet run` now prints `ModelAhead`: the model has changes that no migration holds.
+
+### 6. Scaffold version 2
+
+Pass the snapshot of the last migration:
+
+```bash
+dotnet run -- scaffold 2 AddRankAndEmail Migrations/M0001_Initial.snapshot.json
+```
+
+The project does not compile until you edit `Migrations/M0002_AddRankAndEmail.cs`: replace `FILL_IN_DEFAULT_VALUE` with the value
+that the existing rows get. `DefaultValue` takes a C# value of the column's type, here an `int`, not SQL text:
+
+```csharp
+m.AddColumn("Customer", new SpoMigrationColumn("Rank", SpoStorageType.Int32, false) { DefaultValue = 0 });
+```
+
+The `.sql` file beside the class is a preview from the time of scaffolding. It is not updated when you edit the `.cs` file, so
+do not run it. Export the script that runs, after the edit:
+
+```bash
+dotnet run -- script    # writes pending.sql, changes nothing
+```
+
+### 7. Apply version 2 and check
+
+```bash
+dotnet run              # Pending: stream app: at 1, latest 2, pending 1
+dotnet run -- migrate   # Current: stream app: at 2, latest 2, pending 0
+```
+
 ## Adopt an existing database
 
 Keep `CheckOnly` for day-to-day mapping checks if another application's deployment still owns the schema. To give
 Frelis SPO responsibility for later migrations, register the snapshot of the schema that already exists as a
 baseline. Check it against a representative database first.
+
+`SpoBaselineRegistration` and `SpoMigrationState` are in `Frelis.SPO.Abstractions.Migrations`, `SpoSchemaMode` in
+`Frelis.SPO.Abstractions.Schema`, and `SpoMigrationScaffolder` and `SpoMigrationVerifier` in `Frelis.SPO.Core.Migrations`.
 
 For a legacy marker or lock-counter model, use the additive audit migration script to bring an older table to
 the baseline shape if it needs the nullable audit columns. The older writer can omit them. Export the snapshot
@@ -43,6 +197,7 @@ An administrator can generate SQL for a default or named SQLite, PostgreSQL, or 
 reads the schema and migration history without activating the data layer or applying changes.
 
 ```csharp
+// The default data layer: factory.GenerateMigrationScriptAsync()
 var script = await factory.GenerateMigrationScriptAsync(dataLayer: "billing", cancellationToken);
 if (script.IsEmpty)
     Console.WriteLine("The database is current.");
@@ -108,7 +263,7 @@ result.WriteFiles("Migrations");   // M0002_AddRank.cs, .sql and .snapshot.json:
   meets such a row fails with `SPO1188`.
 - A new property that is not nullable needs a value for the rows that are there: the class says `FILL_IN_DEFAULT_VALUE`, which does
   not compile until you write one.
-- The first snapshot: pass `null` for a database that has no tables, or export it once with `SpoModel.ExportSchemaSnapshot()`.
+- The first snapshot: pass `null` for a database that has no tables, or export it once with `model.ExportSchemaSnapshot()`, a method of the model that `Build(provider)` returns.
   A snapshot that cannot be read, or that holds a name that is not a valid identifier, is refused with `SPO1143`.
 
 After you save the generated migration class, the source generator creates a list in `Frelis.SPO.Generated`. In an assembly named `MyApp`, pass `Frelis.SPO.Generated.MyAppMigrations.All` to `SpoModelBuilder.UseMigrations`. The generated list is internal to the assembly containing the migration classes. If that assembly is separate, expose the list through a property or a module in that assembly. Apply the registered migrations in your deployment step with `factory.MigrateAsync()`.
@@ -243,7 +398,7 @@ Scaffold a module without tenant mode in both cases.
 
 ## File tables
 
-The tables of [files and images](files.md) migrate in the module stream `frankenspo.files`. Switching soft delete of a file type
+The tables of [files and images](files.md) migrate in the module stream `frankenspo.files`, a stored name that does not change. Switching soft delete of a file type
 off is refused while soft-deleted rows exist (`SPO1600`), and registering the first database file store adds its content tables.
 
 ## Switching tenant mode and company mode

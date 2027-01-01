@@ -7,42 +7,54 @@ This example uses two entity classes, one factory and a SQLite database created 
 ## Start with a template
 
 The templates are available since `0.1.0-alpha.7`. Download the `.nupkg` files from the
-[0.1.0-alpha.10 release page](https://github.com/skvorc-dev/FrelisSPO/releases/tag/v0.1.0-alpha.10) into `frelis-packages`.
+[0.1.0-alpha.11 release page](https://github.com/skvorc-dev/FrelisSPO/releases/tag/v0.1.0-alpha.11) into `frelis-packages`.
 Run the commands below from its parent directory, outside the repository checkout. Use matching template and library
 package versions if you are working from a different release or a local pack.
 
-```bash
-dotnet new install ./frelis-packages/Frelis.SPO.Templates.0.1.0-alpha.10.nupkg
-dotnet new spo-app -n Notes
-dotnet restore Notes --source ./frelis-packages --source https://api.nuget.org/v3/index.json
-dotnet run --project Notes --no-restore
+Save this as `nuget.config` next to the `frelis-packages` folder. Every project below that directory then finds the packages:
+
+```xml
+<configuration>
+  <packageSources>
+    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+    <add key="frelis" value="./frelis-packages" />
+  </packageSources>
+</configuration>
 ```
 
-The app saves a note and reads it back from `notes.db` in the working directory. It includes a module and a
+```bash
+dotnet new install ./frelis-packages/Frelis.SPO.Templates.0.1.0-alpha.11.nupkg
+dotnet new spo-app -n Notes
+dotnet run --project Notes
+```
+
+The app saves a note and reads it back from `Notes.db` in the working directory. It includes a module and a
 `spo-ids.json` registry configured to treat registry diagnostics as errors.
 
-In an existing project that references Core, `dotnet new spo-entity -n Note` adds a partial entity with one tracked
+In an existing project that references Core, `dotnet new spo-entity -n Tag` adds a partial entity with one tracked
 field. Use `--base base|lite|full` and `--key guid|string|int|long` to choose its base and key.
 The default is `SPOBaseObject` with a Guid key. The `base` choice with another key uses `SPOObject<TKey>`. The template
 engine assigns a random entity GUID. The **Assign a new entity ID** code fix creates a GUID with a timestamp. When a
-project includes a registry, use **Synchronize registry** on the missing-record diagnostic after adding the entity.
+project includes a registry, as the template app does, the build reports `SPO0194` until the new entity is in `spo-ids.json`: use
+**Synchronize registry** on that diagnostic in your IDE. [Entity IDs and field numbers](tooling.md#keep-entity-ids-and-field-numbers)
+describes the file and the `SpoIdRegistry` modes for work without an IDE. Pass `--namespace Notes` to put
+the class in a namespace.
 
-`dotnet new spo-module -n Sales` writes `SalesModule.cs`. Add your namespace as needed, list the model's entity
+`dotnet new spo-module -n Sales` writes `SalesModule.cs`, also with `--namespace` if you want one. List the model's entity
 metadata in the module, and register it with `SpoModelBuilder.AddModule<T>()`.
 
 ## Start from a console project
 
-If you are building the example without the template, create a .NET 10 console project outside the repository. Add both library packages at the same version from your local feed. Core includes the source generator.
+If you are building the example without the template, create a .NET 10 console project outside the repository. Add both library packages at the same version from your local feed, with the `nuget.config` above in the parent directory. Core includes the source generator.
 
 ```bash
 dotnet new console -n Shop -f net10.0
 cd Shop
-dotnet add package Frelis.SPO.Core --version 0.1.0-alpha.10 --no-restore
-dotnet add package Frelis.SPO.Provider.SQLite --version 0.1.0-alpha.10 --no-restore
-dotnet restore --source ../frelis-packages --source https://api.nuget.org/v3/index.json
+dotnet add package Frelis.SPO.Core --version 0.1.0-alpha.11
+dotnet add package Frelis.SPO.Provider.SQLite --version 0.1.0-alpha.11
 ```
 
-Use the version in your feed if it differs from the example. Replace the generated `Program.cs` with steps 2 through 5, then run `dotnet run --no-restore`.
+Use the version in your feed if it differs from the example. Replace the generated `Program.cs` with steps 2 through 5, then run `dotnet run`.
 
 To use [PostgreSQL](postgresql.md#setup-with-an-npgsqldatasource), install `Frelis.SPO.Provider.PostgreSQL` in place of the SQLite provider and
 use `o.UsePostgreSql(connectionString)` in step 2. Import `Frelis.SPO.Provider.PostgreSQL`.
@@ -108,6 +120,8 @@ public sealed class ShopModule : ISpoModule
 
 - The GUID in `[SpoEntity]` and the numbers in `[SpoField]` never change, even when you rename the class or a property.
 - `Id` (a UUIDv7), `CreatedAt`, `ModifiedAt` and soft delete come from the base class.
+- `Total` uses the C# 14 `field` keyword and the other properties a named field only to show both forms, which work the same.
+- The classes are in no namespace, so `Program.cs` needs no `using` for them; if you add a namespace, add that `using` to `Program.cs`.
 - The source generator writes the metadata (`Customer.SpoMetadata`) at build time: no reflection at run time.
 - A `[SpoField]` setter that does not call `SetPropertyValue` is a build error (SPO0042), so a change can never be lost silently.
 
@@ -170,6 +184,14 @@ using (var space = factory.CreateObjectSpace())
         Console.WriteLine($"{customer.Name}: {customer.Orders.Count} order(s)");
 }
 ```
+
+On a new `shop.db`, `dotnet run` prints:
+
+```text
+Ada Lovelace: 1 order(s)
+```
+
+Each later run on the same file adds a customer and prints one more line.
 
 The filter and the sort run in the database. A query that cannot be translated is an error, never a silent evaluation in
 memory: for example, SQLite stores a `decimal` as text, so filtering or sorting by `Credit` there is refused. See

@@ -3,7 +3,7 @@ using Frelis.SPO.Abstractions.Modules;
 
 namespace Spo.Starter_App;
 
-public sealed class NotesModule : ISpoModule
+public sealed class TemplateProjectModule : ISpoModule
 {
     public IEnumerable<EntityMetadata> Entities => [Note.SpoMetadata];
 }

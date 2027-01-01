@@ -1,7 +1,7 @@
 # Error handling
 
 <!-- spo-feature: objectspace_crud -->
-Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.10`.
+Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.11`.
 
 Look up the cause and how to resolve a code in the [error-code catalog](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/error-codes.md).
 
@@ -146,7 +146,7 @@ Constraint violations are detected and mapped behind the dialect seam (`ISqlDial
   - `23514` (`check_violation`) &rarr; `SpoCheckViolationException`
   Structured properties (`Table`, `Constraint`, `Columns`) are extracted from `PostgresException`.
 
-Unrelated provider errors (such as syntax errors, missing columns, or connection loss) are not wrapped and propagate as their original database exceptions.
+Unrelated provider errors (such as syntax errors or missing columns) are not wrapped and propagate as their original database exceptions. A lost connection is `SpoTransientException` (`SPO1260`), see [Resilience](resilience.md).
 
 ## Lock errors and retry
 

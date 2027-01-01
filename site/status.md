@@ -24,6 +24,7 @@ What each build added:
 | `0.1.0-alpha.8` | [Existing tables with orphan references](existing-databases.md#associations-on-an-existing-schema), [packaged provider conformance tests](provider-guide.md#run-conformance-tests), and fixes to queries and value storage |
 | `0.1.0-alpha.9` | API names for the first preview, [audit entries](audit.md#written-audit-kinds) for migrations, number series and encryption keys, indexes used by more filters, and fixes to audit, personal data, security and concurrent saves |
 | `0.1.0-alpha.10` | [Roles managed at run time](security.md#administer-data-roles) through a service, names of the security API for the first preview, and fixes to [personal data](personal-data.md) whose references change |
+| `0.1.0-alpha.11` | Saving again after a [lost connection](resilience.md), earlier [audit](audit.md) states from the stored row, complete keys in [conflicts](transactions.md), and guides for [.NET MAUI](mobile.md) and [sign-in](sign-in.md) |
 
 ## Feature status values
 

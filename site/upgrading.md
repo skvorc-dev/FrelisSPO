@@ -1,7 +1,7 @@
 # Upgrading between versions
 
 <!-- spo-feature: schema_migrations -->
-Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.10`.
+Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.11`.
 
 This page says how to move an application from one Frelis SPO build to the next: first the steps that hold for every upgrade, then
 what each version needs. The alpha API is not stable yet, so read every version between yours and the target, oldest first.
@@ -87,18 +87,25 @@ tools, restore it from source control too.
 
 ## Versions
 
-### After 0.1.0-alpha.10
+### 0.1.0-alpha.11
 
-These API updates are in development for the next release.
+[Release notes](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/release-notes/0.1.0-alpha.11.md)
 
-| In 0.1.0-alpha.10 | In the next release |
-| --- | --- |
-| `SpoConcurrencyException.Id` and `SpoChangeSummary.Id` | Use `Key` to read the complete entity key. |
-| `new SpoChangeSummary(entity, id, operation)` and positional deconstruction | The second member is `SpoKeyValue Key`. Pass a `SpoKeyValue` and update any deconstruction variable with an explicit type. A `Guid` argument still converts implicitly. |
-| Runtime-type async key lookup, find and evaluation | The cancellation token is optional, as on the generic async entry points. Existing calls can still pass a token. |
-| Ambiguous positional arguments to `OpenObjectSpace` or `CreateObjectSpace` | Use parameter names such as `context:`, `options:`, `connectionString:` and `dataLayer:` to select the overload. |
+What to do:
 
-The database schema and middle-tier wire format stay the same for these API changes.
+1. Read `Key` instead of `Id` on `SpoConcurrencyException` and `SpoChangeSummary`. The second member of `SpoChangeSummary` is
+   `SpoKeyValue Key`; a `Guid` argument still converts implicitly, a deconstruction variable of type `Guid` needs the new type.
+2. Load the saved object in the same ObjectSpace before calling `Audit.GetStateAt` or `GetStateAtAsync`; another object is refused with
+   `SPO1012`. The snapshot uses the stored values, not your unsaved changes. `Revert` refuses to overwrite unsaved changes
+   (`SPO1389`) unless forced.
+3. Check that every data layer in your configuration names its `Database` or chooses its provider in code.
+   See [Configuration](configuration.md).
+4. If you catch the driver's exception around a bulk call, raw SQL, a streamed read or an audit call, catch `SpoTransientException` for a lost connection and
+   `SpoTransientLockException` for a lock error. The driver's exception is the inner exception.
+
+If a call of `OpenObjectSpace` or `CreateObjectSpace` is ambiguous, name the arguments, for example `context:` or `options:`.
+
+There is no schema change.
 
 ### 0.1.0-alpha.10
 
@@ -117,12 +124,6 @@ What to do:
    person and on `spo_subject_state`. See [PostgreSQL](postgresql.md) and [Privacy requests](privacy-requests.md).
 
 There is no schema change.
-
-#### Audit snapshots in the next release
-
-| In 0.1.0-alpha.10 | In the next release |
-| --- | --- |
-| A snapshot could start from an object supplied by another ObjectSpace or from the tracked object's current edits. | Load the saved row in the same ObjectSpace before calling `GetStateAt` or `GetStateAtAsync`. The snapshot uses stored values. `Revert` refuses unsaved edits that overlap the requested change unless forced. |
 
 ### 0.1.0-alpha.9
 

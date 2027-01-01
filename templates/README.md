@@ -12,10 +12,12 @@ Install the packed templates with `dotnet new install ./Frelis.SPO.Templates.{ve
 | Module in an existing project | `dotnet new spo-module -n Sales` |
 
 The console application references the matching versions of Core and the SQLite provider. Make those packages available
-to restore, then run `dotnet run --project Notes` to save and reload a note in `notes.db` in the working directory.
+to restore, then run `dotnet run --project Notes` to save and reload a note in `Notes.db` in the working directory.
+The module class and the database file take the project's name: `-n My.Notes` gives `My_NotesModule` and `My_Notes.db`.
+The example entity is `Note`.
 
-In a project that references Core, the item templates create source files in the chosen output directory. Set the
-namespace as needed. Register entity metadata in the module's `Entities` list, and register the module with
+In a project that references Core, the item templates create source files in the chosen output directory. A class is
+in the global namespace unless you pass `--namespace`, for example `dotnet new spo-entity -n Tag --namespace Notes`. Register entity metadata in the module's `Entities` list, and register the module with
 `SpoModelBuilder.AddModule<T>()`.
 
 Quote project or item names that contain spaces. Generated C# identifiers can differ from the filenames.
