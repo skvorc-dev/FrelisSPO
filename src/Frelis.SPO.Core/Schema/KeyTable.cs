@@ -8,7 +8,7 @@ namespace Frelis.SPO.Core.Schema;
 /// <remarks>
 /// <para>A system table like the counter table: it belongs to no entity, so no query of the application reaches it, has the
 /// application's table prefix, and is part of the schema only when the model has a protected property. The stream
-/// <see cref="Stream"/>, which FrankenSPO owns, creates it.</para>
+/// <see cref="Stream"/>, which Frelis SPO owns, creates it.</para>
 /// <para>Columns: the tenant (the empty Guid without tenant mode) and the key id, which together are the primary key; the kind
 /// (<c>KeyKind</c>); the owner as text; the id of the key it is wrapped under (the empty Guid for the tenant's root, which is not in
 /// the table); the wrapped bytes, NULL once the key is destroyed; the state (<c>KeyState</c>); the creation time; and for a destroyed
@@ -22,7 +22,7 @@ internal static class KeyTable
     /// <summary>The table name after the application prefix.</summary>
     public const string Name = "spo_keys";
 
-    /// <summary>The migration stream FrankenSPO owns for this table.</summary>
+    /// <summary>The migration stream Frelis SPO owns for this table.</summary>
     public const string Stream = "frankenspo-keys";
 
     public const string TenantId = "tenant_id";

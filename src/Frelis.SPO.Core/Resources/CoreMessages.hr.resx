@@ -635,7 +635,7 @@
     <comment>Error codes: SPO1189</comment>
   </data>
   <data name="ObjectSpaceUnknownStoredType" xml:space="preserve">
-    <value>Redak tablice '{0}' u stupcu tipa navodi klasu koju ovaj model ne poznaje (SPO1188); nikad se ne učitava kao druga klasa. Zapisao ga je model ili podatkovni sloj s tom klasom, ili je stupac promijenjen izvan FrankenSPO-a.</value>
+    <value>Redak tablice '{0}' u stupcu tipa navodi klasu koju ovaj model ne poznaje (SPO1188); nikad se ne učitava kao druga klasa. Zapisao ga je model ili podatkovni sloj s tom klasom, ili je stupac promijenjen izvan Frelis SPO-a.</value>
     <comment>Error codes: SPO1188</comment>
   </data>
   <data name="ObjectSpaceBulkOnHierarchy" xml:space="preserve">
@@ -643,7 +643,7 @@
     <comment>Error codes: SPO1190</comment>
   </data>
   <data name="ObjectSpaceReferenceTypeMismatch" xml:space="preserve">
-    <value>Referenca '{0}.{1}' deklarirana je kao '{2}', ali redak na koji pokazuje njezin ključ objekt je klase '{3}' (SPO1191). Podaci nisu dosljedni: ključ je zapisan izvan FrankenSPO-a ili modelom s drugim klasama. Objekt se nikad ne učitava kao pogrešna klasa, a referenca se nikad ne čita kao prazna.</value>
+    <value>Referenca '{0}.{1}' deklarirana je kao '{2}', ali redak na koji pokazuje njezin ključ objekt je klase '{3}' (SPO1191). Podaci nisu dosljedni: ključ je zapisan izvan Frelis SPO-a ili modelom s drugim klasama. Objekt se nikad ne učitava kao pogrešna klasa, a referenca se nikad ne čita kao prazna.</value>
     <comment>Error codes: SPO1191</comment>
   </data>
   <data name="ModelCollationNoNative" xml:space="preserve">
@@ -651,7 +651,7 @@
     <comment>Error codes: SPO1237</comment>
   </data>
   <data name="QueryCollationNotSupported" xml:space="preserve">
-    <value>Stupac '{0}' sortira se po kulturi '{1}', za što su potrebne FrankenSPO kolacije; ovaj pružatelj nema nijednu (imaju ih SQLite, PostgreSQL i SQL Server) (SPO1235). Redoslijed se nikad ne sortira na klijentu, pa ništa nije pokrenuto.</value>
+    <value>Stupac '{0}' sortira se po kulturi '{1}', za što su potrebne Frelis SPO kolacije; ovaj pružatelj nema nijednu (imaju ih SQLite, PostgreSQL i SQL Server) (SPO1235). Redoslijed se nikad ne sortira na klijentu, pa ništa nije pokrenuto.</value>
     <comment>Error codes: SPO1235</comment>
   </data>
   <data name="QueryCollationNotDeclared" xml:space="preserve">

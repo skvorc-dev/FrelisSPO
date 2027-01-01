@@ -192,8 +192,8 @@ internal interface ISqlDialect : ISpoSchemaDialect
     string OrderingKey(string column, SchemaColumn schema, bool descending);
 
     /// <summary>
-    /// <see cref="OrderingKey(string, SchemaColumn, bool)"/> in the FrankenSPO collation <paramref name="collation"/> (D-154, card P1.F18.12),
-    /// for example <c>"Name" COLLATE "spo_hr_hr" ASC NULLS FIRST</c>. A dialect without FrankenSPO collations refuses it (the default), so the
+    /// <see cref="OrderingKey(string, SchemaColumn, bool)"/> in the Frelis SPO collation <paramref name="collation"/> (D-154, card P1.F18.12),
+    /// for example <c>"Name" COLLATE "spo_hr_hr" ASC NULLS FIRST</c>. A dialect without Frelis SPO collations refuses it (the default), so the
     /// order is never the database's default in its place.
     /// </summary>
     /// <param name="column">The quoted (and qualified) column.</param>

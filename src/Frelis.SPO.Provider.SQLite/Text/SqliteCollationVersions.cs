@@ -9,7 +9,7 @@ using Frelis.SPO.Core.Text;
 namespace Frelis.SPO.Provider.SQLite.Text;
 
 /// <summary>
-/// Keeps the indexes that use a FrankenSPO collation in the order of this process's collation data (D-154): the version each collation was
+/// Keeps the indexes that use a Frelis SPO collation in the order of this process's collation data (D-154): the version each collation was
 /// built with is recorded in the database, and a change rebuilds the indexes that use it.
 /// </summary>
 /// <remarks>
@@ -22,7 +22,7 @@ internal static class SqliteCollationVersions
     /// <summary>The table that records the version of each collation.</summary>
     internal const string TableName = "spo_collations";
 
-    /// <summary>The FrankenSPO collations the model's columns use, by SQL name; empty for a model that declares none.</summary>
+    /// <summary>The Frelis SPO collations the model's columns use, by SQL name; empty for a model that declares none.</summary>
     internal static Dictionary<string, TextCollation> Used(SchemaModel model)
     {
         var used = new Dictionary<string, TextCollation>(StringComparer.OrdinalIgnoreCase);

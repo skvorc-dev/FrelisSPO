@@ -18,7 +18,7 @@ namespace Frelis.SPO.Provider.SqlServer.Migrations;
 /// The shape of every table comes from the catalog of the same database: the primary key, unique constraints, foreign keys (by shape,
 /// never by name) and indexes with their <c>filter_definition</c>. Every name read from it is validated as an identifier and quoted by
 /// the dialect; a collation must be a plain name. A filter is reused only as this database's own text for the same index. A part
-/// FrankenSPO does not rebuild (an index that is not a plain row index, a descending or included column, a foreign key with an action
+/// Frelis SPO does not rebuild (an index that is not a plain row index, a descending or included column, a foreign key with an action
 /// or to another schema) fails closed (SPO1152), named by table and part.
 /// </para>
 /// <para>

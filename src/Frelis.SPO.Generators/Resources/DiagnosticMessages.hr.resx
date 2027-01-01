@@ -524,10 +524,10 @@
     <value>'{0}' ima [SpoBaseClass] i nasljeđuje trajnu klasu '{1}'; osnovna klasa nasljeđuje osnovnu klasu okvira ili drugu [SpoBaseClass] klasu, nikad entitet. Promijenite bazu u klasu okvira ili klasu [SpoBaseClass].</value>
   </data>
   <data name="SPO0085_Title" xml:space="preserve">
-    <value>Broj polja manji od 1000 ispod FrankenSPO klase</value>
+    <value>Broj polja manji od 1000 ispod Frelis SPO klase</value>
   </data>
   <data name="SPO0085_Message" xml:space="preserve">
-    <value>Polje '{0}' koristi broj {1}, ali je '{2}' FrankenSPO klasa koju aplikacije smiju proširiti i rezervira 1 do 999; vlastita polja aplikacije počinju od 1000. {3}</value>
+    <value>Polje '{0}' koristi broj {1}, ali je '{2}' Frelis SPO klasa koju aplikacije smiju proširiti i rezervira 1 do 999; vlastita polja aplikacije počinju od 1000. {3}</value>
   </data>
   <data name="SPO0086_Title" xml:space="preserve">
     <value>SeriesBy navodi polje spremljeno u drugoj tablici hijerarhije</value>

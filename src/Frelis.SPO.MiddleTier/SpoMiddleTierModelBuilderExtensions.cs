@@ -6,7 +6,7 @@ namespace Frelis.SPO.MiddleTier;
 /// <remarks>Experimental (D-64).</remarks>
 public static class SpoMiddleTierModelBuilderExtensions
 {
-    /// <summary>Adds the middle tier's request log to the model: the system table <c>spo_requests</c>, created by FrankenSPO's own migration stream <c>spo.middletier</c>.</summary>
+    /// <summary>Adds the middle tier's request log to the model: the system table <c>spo_requests</c>, created by Frelis SPO's own migration stream <c>spo.middletier</c>.</summary>
     /// <param name="builder">The model builder of the model the server serves.</param>
     /// <returns><paramref name="builder"/>, for chaining.</returns>
     /// <remarks>

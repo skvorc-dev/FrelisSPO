@@ -400,7 +400,7 @@ internal sealed class SqlServerDialect(string schema) : ISqlDialect
         ArgumentException.ThrowIfNullOrEmpty(collation);
         if (schema.StorageType != SpoStorageType.String || Frelis.SPO.Core.Text.TextCollation.TryResolveSqlName(collation, invariantGlobalization: false) is not { } known
             || !string.Equals(known.SqlName, collation, StringComparison.Ordinal) || SqlServerCollations.Native(known.Name, known.IgnoreCase) is not { } native)
-            throw new ArgumentException("The collation is not a FrankenSPO collation of a text column.", nameof(collation));
+            throw new ArgumentException("The collation is not a Frelis SPO collation of a text column.", nameof(collation));
         return $"{column} COLLATE {native}";
     }
 

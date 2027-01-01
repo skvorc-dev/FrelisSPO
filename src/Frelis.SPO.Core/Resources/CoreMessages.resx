@@ -635,7 +635,7 @@
     <comment>Error codes: SPO1189</comment>
   </data>
   <data name="ObjectSpaceUnknownStoredType" xml:space="preserve">
-    <value>A row of table '{0}' names a class that this model does not know in its type column (SPO1188); it is never loaded as another class. A model or data layer with that class wrote it, or the column was changed outside FrankenSPO.</value>
+    <value>A row of table '{0}' names a class that this model does not know in its type column (SPO1188); it is never loaded as another class. A model or data layer with that class wrote it, or the column was changed outside Frelis SPO.</value>
     <comment>Error codes: SPO1188</comment>
   </data>
   <data name="ObjectSpaceBulkOnHierarchy" xml:space="preserve">
@@ -643,7 +643,7 @@
     <comment>Error codes: SPO1190</comment>
   </data>
   <data name="ObjectSpaceReferenceTypeMismatch" xml:space="preserve">
-    <value>The reference '{0}.{1}' is declared as '{2}', but the row its key points to is an object of class '{3}' (SPO1191). The data is inconsistent: the key was written outside FrankenSPO or by a model with other classes. The object is never loaded as the wrong class and the reference is never read as empty.</value>
+    <value>The reference '{0}.{1}' is declared as '{2}', but the row its key points to is an object of class '{3}' (SPO1191). The data is inconsistent: the key was written outside Frelis SPO or by a model with other classes. The object is never loaded as the wrong class and the reference is never read as empty.</value>
     <comment>Error codes: SPO1191</comment>
   </data>
   <data name="ModelCollationNoNative" xml:space="preserve">
@@ -651,7 +651,7 @@
     <comment>Error codes: SPO1237</comment>
   </data>
   <data name="QueryCollationNotSupported" xml:space="preserve">
-    <value>Column '{0}' is ordered by the culture '{1}', which needs FrankenSPO collations; this provider has none (SQLite, PostgreSQL and SQL Server have them) (SPO1235). The order is never sorted on the client, so nothing ran.</value>
+    <value>Column '{0}' is ordered by the culture '{1}', which needs Frelis SPO collations; this provider has none (SQLite, PostgreSQL and SQL Server have them) (SPO1235). The order is never sorted on the client, so nothing ran.</value>
     <comment>Error codes: SPO1235</comment>
   </data>
   <data name="QueryCollationNotDeclared" xml:space="preserve">

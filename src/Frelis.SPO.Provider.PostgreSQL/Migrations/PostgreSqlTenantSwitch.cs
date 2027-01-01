@@ -15,7 +15,7 @@ namespace Frelis.SPO.Provider.PostgreSQL.Migrations;
 /// The shape of every table comes from the catalog of the same database: the primary key, unique constraints, foreign keys (by shape,
 /// never by name: a database created before card P1.F10.2 has PostgreSQL's own names such as <c>&lt;table&gt;_&lt;col&gt;_fkey</c>)
 /// and indexes with the text of their condition from <c>pg_get_expr</c>. Every name read from it is validated as an identifier and
-/// quoted by the dialect. A condition is reused only as this database's own text for the same index. A part FrankenSPO does not
+/// quoted by the dialect. A condition is reused only as this database's own text for the same index. A part Frelis SPO does not
 /// rebuild (an expression or <c>INCLUDE</c> index, another access method, operator class, collation or sort order, an exclusion or
 /// deferrable key, a foreign key with an action or <c>MATCH FULL</c>) fails closed (SPO1152), named by table and part.
 /// </para>

@@ -635,7 +635,7 @@
     <comment>Error codes: SPO1189</comment>
   </data>
   <data name="ObjectSpaceUnknownStoredType" xml:space="preserve">
-    <value>Eine Zeile der Tabelle '{0}' nennt in ihrer Typspalte eine Klasse, die dieses Modell nicht kennt (SPO1188); sie wird nie als eine andere Klasse geladen. Ein Modell oder eine Datenschicht mit dieser Klasse hat sie geschrieben, oder die Spalte wurde außerhalb von FrankenSPO geändert.</value>
+    <value>Eine Zeile der Tabelle '{0}' nennt in ihrer Typspalte eine Klasse, die dieses Modell nicht kennt (SPO1188); sie wird nie als eine andere Klasse geladen. Ein Modell oder eine Datenschicht mit dieser Klasse hat sie geschrieben, oder die Spalte wurde außerhalb von Frelis SPO geändert.</value>
     <comment>Error codes: SPO1188</comment>
   </data>
   <data name="ObjectSpaceBulkOnHierarchy" xml:space="preserve">
@@ -643,7 +643,7 @@
     <comment>Error codes: SPO1190</comment>
   </data>
   <data name="ObjectSpaceReferenceTypeMismatch" xml:space="preserve">
-    <value>Die Referenz '{0}.{1}' ist als '{2}' deklariert, aber die Zeile, auf die ihr Schlüssel zeigt, ist ein Objekt der Klasse '{3}' (SPO1191). Die Daten sind inkonsistent: Der Schlüssel wurde außerhalb von FrankenSPO oder von einem Modell mit anderen Klassen geschrieben. Das Objekt wird nie als falsche Klasse geladen und die Referenz nie als leer gelesen.</value>
+    <value>Die Referenz '{0}.{1}' ist als '{2}' deklariert, aber die Zeile, auf die ihr Schlüssel zeigt, ist ein Objekt der Klasse '{3}' (SPO1191). Die Daten sind inkonsistent: Der Schlüssel wurde außerhalb von Frelis SPO oder von einem Modell mit anderen Klassen geschrieben. Das Objekt wird nie als falsche Klasse geladen und die Referenz nie als leer gelesen.</value>
     <comment>Error codes: SPO1191</comment>
   </data>
   <data name="ModelCollationNoNative" xml:space="preserve">
@@ -651,7 +651,7 @@
     <comment>Error codes: SPO1237</comment>
   </data>
   <data name="QueryCollationNotSupported" xml:space="preserve">
-    <value>Die Spalte '{0}' wird nach der Kultur '{1}' sortiert, wofür FrankenSPO-Kollationen nötig sind; dieser Provider hat keine (SQLite, PostgreSQL und SQL Server haben sie) (SPO1235). Die Reihenfolge wird nie auf dem Client sortiert, daher wurde nichts ausgeführt.</value>
+    <value>Die Spalte '{0}' wird nach der Kultur '{1}' sortiert, wofür Frelis-SPO-Kollationen nötig sind; dieser Provider hat keine (SQLite, PostgreSQL und SQL Server haben sie) (SPO1235). Die Reihenfolge wird nie auf dem Client sortiert, daher wurde nichts ausgeführt.</value>
     <comment>Error codes: SPO1235</comment>
   </data>
   <data name="QueryCollationNotDeclared" xml:space="preserve">

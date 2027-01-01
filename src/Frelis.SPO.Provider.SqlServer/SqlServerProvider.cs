@@ -17,7 +17,7 @@ namespace Frelis.SPO.Provider.SqlServer;
 /// <c>Latin1_General_100_BIN2</c>, <c>READ_COMMITTED_SNAPSHOT</c> and snapshot isolation on, and compatibility level 160 or higher;
 /// anything else is refused with <see cref="SpoSqlServerActivationException"/>, never changed.</para>
 /// <para>A connection factory stays the application's: its connection string, credentials and pooling are used as they are, and
-/// FrankenSPO never creates a database through it.</para>
+/// Frelis SPO never creates a database through it.</para>
 /// </remarks>
 public sealed partial class SqlServerProvider : ISpoProvider, Frelis.SPO.Core.Data.ISpoAvailabilityProbe, IMicrosecondTimestamps, Frelis.SPO.Core.Migrations.IMigrationScriptProvider,
     Frelis.SPO.Core.Migrations.ITenantSwitchProvider, Frelis.SPO.Core.Migrations.ICompanySwitchProvider,
@@ -102,7 +102,7 @@ public sealed partial class SqlServerProvider : ISpoProvider, Frelis.SPO.Core.Da
     }
 
     /// <summary>Creates a provider that takes its connections from the application's factory (D-59).</summary>
-    /// <param name="connectionFactory">Returns a new connection, open or closed, on every call. FrankenSPO opens a closed one and disposes each connection when it is done with it.</param>
+    /// <param name="connectionFactory">Returns a new connection, open or closed, on every call. Frelis SPO opens a closed one and disposes each connection when it is done with it.</param>
     /// <remarks>Experimental (D-64). The factory's connections are used as they are; a missing database is never created through it.</remarks>
     public SqlServerProvider(Func<SqlConnection> connectionFactory)
     {
@@ -124,7 +124,7 @@ public sealed partial class SqlServerProvider : ISpoProvider, Frelis.SPO.Core.Da
         Schema = options.Schema;
     }
 
-    /// <summary>The database schema of FrankenSPO's tables.</summary>
+    /// <summary>The database schema of Frelis SPO's tables.</summary>
     internal string Schema { get; } = DefaultSchema;
 
     /// <summary>The dialect of this provider: Transact-SQL with this provider's schema.</summary>

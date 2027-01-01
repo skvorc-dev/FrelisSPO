@@ -17,7 +17,7 @@ namespace Frelis.SPO.Provider.SQLite.Migrations;
 /// The shape of every table comes from the catalog of the same database: columns with their declared types and defaults, the primary
 /// key, foreign keys by shape and indexes with their conditions. Every name read from it is validated as an identifier and quoted by the
 /// dialect; a declared type must be plain words; a default and an index condition are reused only as this database's own text for the
-/// same table, never taken from the snapshot or from input. A part FrankenSPO does not rebuild (an expression index, a check, a
+/// same table, never taken from the snapshot or from input. A part Frelis SPO does not rebuild (an expression index, a check, a
 /// generated column, an <c>ON DELETE</c> action, a foreign key to a table outside the switch, a trigger on a rebuilt table, a partial index whose condition cannot be read exactly, a view the new shape leaves unreadable) fails closed (SPO1152).
 /// </para>
 /// <para>
@@ -90,7 +90,7 @@ internal static partial class SqliteTenantSwitch
     /// Replaces the tables with their targets: each is created under a temporary name and filled, the old tables are dropped, the new
     /// ones renamed and their indexes created. A unique index that the rows that are there break fails as SPO1152, named by table and index.
     /// </summary>
-    /// <param name="temporary">The start of the temporary names: a name no application table has, in the prefix-free system namespace of FrankenSPO.</param>
+    /// <param name="temporary">The start of the temporary names: a name no application table has, in the prefix-free system namespace of Frelis SPO.</param>
     internal static void Rebuild(SqliteConnection connection, SqliteTransaction transaction, IReadOnlyList<string> tables, IReadOnlyList<Target> targets,
         string temporary, string kind, Action<string>? write = null)
     {
@@ -525,7 +525,7 @@ internal static partial class SqliteTenantSwitch
 
     internal sealed record CatalogColumn(string Name, string Type, bool NotNull, string? Default)
     {
-        /// <summary>The column's FrankenSPO collation by SQL name (D-154), or null for SQLite's default.</summary>
+        /// <summary>The column's Frelis SPO collation by SQL name (D-154), or null for SQLite's default.</summary>
         public string? Collation { get; init; }
     }
 

@@ -30,7 +30,7 @@ namespace Frelis.SPO.Provider.PostgreSQL.Schema;
 /// The statement reads system catalogs and names the counter table only inside <c>query_to_xml</c>, which runs only when the table exists
 /// and the role may read it. A missing script or a missing right therefore raises no error (which would abort the application's
 /// transaction). An error is still possible when the table is dropped during the statement: without a transaction of the application
-/// the plain fingerprint is read instead; inside one the error stands and the open fails. FrankenSPO creates nothing.
+/// the plain fingerprint is read instead; inside one the error stands and the open fails. Frelis SPO creates nothing.
 /// </para>
 /// <para>
 /// What the counter cannot see is in the script's header: PostgreSQL fires no event trigger for commands on shared objects (roles and

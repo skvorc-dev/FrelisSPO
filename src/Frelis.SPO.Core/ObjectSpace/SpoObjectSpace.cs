@@ -4151,6 +4151,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
         var mapped = OpenedDialect?.MapLockError(exception) ?? OpenedDialect?.MapTransientError(exception);
         if (mapped is SpoLockTimeoutException)
             SpoMetrics.NoteLockTimeout(model.Provider.Name, model.DataLayerName); // card P1.F23.3
+        if (mapped is SpoTransientException && opened is { } lost && lost is not IApplicationTransactionConnection { InApplicationTransaction: true })
+            (RootSpace.rare ??= new()).LostConnection = lost;
         return mapped;
     }
 
@@ -4385,6 +4387,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                 throw new SpoObjectSpaceException(SpoObjectSpaceException.HookCallRefused, CoreMessages.ObjectSpaceHookCallRefused(call, tree.userCodeName ?? string.Empty));
         }
 
+        if (tree.callDepth == 0 && (tree.rare?.LostConnection is not null || tree.HasClosedConnection))
+            RunSynchronously(tree.ReleaseLostConnectionAsync(false));
         DropStaleBorrow(tree);
 
         tree.callDepth++;

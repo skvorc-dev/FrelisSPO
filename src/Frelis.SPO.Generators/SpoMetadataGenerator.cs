@@ -9,7 +9,7 @@ using Frelis.SPO.Generators.Resources;
 
 namespace Frelis.SPO.Generators;
 
-/// <summary>Emits metadata and typed row access for attributed FrankenSPO classes.</summary>
+/// <summary>Emits metadata and typed row access for attributed Frelis SPO classes.</summary>
 /// <remarks>Reports invalid declarations as errors. Generated row access uses typed delegates.</remarks>
 [Generator(LanguageNames.CSharp)]
 public sealed partial class SpoMetadataGenerator : IIncrementalGenerator

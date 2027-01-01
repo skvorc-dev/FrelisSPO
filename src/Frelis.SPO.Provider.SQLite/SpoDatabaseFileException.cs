@@ -15,7 +15,7 @@ public enum SpoDatabaseFileProblem
 
 /// <summary>Thrown when a file given as the database is not a SQLite database or is damaged, so the provider cannot open it (SPO1194).</summary>
 /// <remarks>
-/// It is thrown while the connection is opened, before any FrankenSPO statement ran: the file is not changed. The message carries no
+/// It is thrown while the connection is opened, before any Frelis SPO statement ran: the file is not changed. The message carries no
 /// path and no SQL; the driver's exception, when there is one, is the <see cref="Exception.InnerException"/>. Restore the file from a backup.
 /// Experimental (D-64).
 /// </remarks>

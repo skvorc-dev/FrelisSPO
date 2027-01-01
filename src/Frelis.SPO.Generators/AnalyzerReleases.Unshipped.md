@@ -73,7 +73,7 @@ SPO0081 | Frelis.SPO | Error | Entity class must not be static
 SPO0082 | Frelis.SPO | Error | Invalid [SpoBaseClass] class
 SPO0083 | Frelis.SPO | Error | A [SpoBaseClass] class cannot carry an entity attribute, a setting or an association
 SPO0084 | Frelis.SPO | Error | A [SpoBaseClass] class derives from a persistent class
-SPO0085 | Frelis.SPO | Warning | Field number below 1000 under a FrankenSPO class
+SPO0085 | Frelis.SPO | Warning | Field number below 1000 under a Frelis SPO class
 SPO0086 | Frelis.SPO | Error | SeriesBy names a field stored in another table of the hierarchy
 SPO0087 | Frelis.SPO | Error | A complex value type is not a readonly record struct or sealed record, has no members, or a member has a bad number or a setter
 SPO0088 | Frelis.SPO | Error | A member of a complex value type is not a scalar (reference, collection, nested value type, sequential, key or unsupported type)

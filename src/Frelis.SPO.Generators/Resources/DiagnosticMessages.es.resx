@@ -524,10 +524,10 @@
     <value>'{0}' tiene [SpoBaseClass] y deriva de la clase persistente '{1}'; una clase base deriva de una clase base del framework o de otra clase [SpoBaseClass], nunca de una entidad. Cambia la clase base por una del framework o una clase [SpoBaseClass].</value>
   </data>
   <data name="SPO0085_Title" xml:space="preserve">
-    <value>Número de campo menor que 1000 bajo una clase de FrankenSPO</value>
+    <value>Número de campo menor que 1000 bajo una clase de Frelis SPO</value>
   </data>
   <data name="SPO0085_Message" xml:space="preserve">
-    <value>El campo '{0}' usa el número {1}, pero '{2}' es una clase de FrankenSPO que las aplicaciones pueden extender y reserva del 1 al 999; los campos propios de la aplicación empiezan en 1000. {3}</value>
+    <value>El campo '{0}' usa el número {1}, pero '{2}' es una clase de Frelis SPO que las aplicaciones pueden extender y reserva del 1 al 999; los campos propios de la aplicación empiezan en 1000. {3}</value>
   </data>
   <data name="SPO0086_Title" xml:space="preserve">
     <value>SeriesBy nombra un campo almacenado en otra tabla de la jerarquía</value>

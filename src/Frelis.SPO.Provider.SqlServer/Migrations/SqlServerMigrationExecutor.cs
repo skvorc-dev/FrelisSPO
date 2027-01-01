@@ -32,7 +32,7 @@ internal static class SqlServerMigrationExecutor
     /// <param name="dialect">The dialect with the schema.</param>
     /// <param name="tablePrefix">The application prefix.</param>
     /// <param name="lockTimeout">How long an operation waits for a lock.</param>
-    /// <param name="model">The model the migrations lead to, or null. In tenant mode FrankenSPO's counter table is created in the tenant
+    /// <param name="model">The model the migrations lead to, or null. In tenant mode Frelis SPO's counter table is created in the tenant
     /// shape, and a tenant switch reads the declared text lengths from it (D-88, card P1.F10.3b-2).</param>
     public static void Apply(SqlConnection connection, SqlTransaction transaction, IReadOnlyList<SpoMigrationOperation> operations, SqlServerDialect dialect,
         string? tablePrefix, TimeSpan? lockTimeout = null, Frelis.SPO.Abstractions.Schema.SchemaModel? model = null)

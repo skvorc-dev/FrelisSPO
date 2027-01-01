@@ -635,7 +635,7 @@
     <comment>Error codes: SPO1189</comment>
   </data>
   <data name="ObjectSpaceUnknownStoredType" xml:space="preserve">
-    <value>Una fila de la tabla '{0}' nombra en su columna de tipo una clase que este modelo no conoce (SPO1188); nunca se carga como otra clase. La escribió un modelo o una capa de datos con esa clase, o la columna se cambió fuera de FrankenSPO.</value>
+    <value>Una fila de la tabla '{0}' nombra en su columna de tipo una clase que este modelo no conoce (SPO1188); nunca se carga como otra clase. La escribió un modelo o una capa de datos con esa clase, o la columna se cambió fuera de Frelis SPO.</value>
     <comment>Error codes: SPO1188</comment>
   </data>
   <data name="ObjectSpaceBulkOnHierarchy" xml:space="preserve">
@@ -643,7 +643,7 @@
     <comment>Error codes: SPO1190</comment>
   </data>
   <data name="ObjectSpaceReferenceTypeMismatch" xml:space="preserve">
-    <value>La referencia '{0}.{1}' está declarada como '{2}', pero la fila a la que apunta su clave es un objeto de la clase '{3}' (SPO1191). Los datos son incoherentes: la clave se escribió fuera de FrankenSPO o con un modelo con otras clases. El objeto nunca se carga como la clase equivocada y la referencia nunca se lee como vacía.</value>
+    <value>La referencia '{0}.{1}' está declarada como '{2}', pero la fila a la que apunta su clave es un objeto de la clase '{3}' (SPO1191). Los datos son incoherentes: la clave se escribió fuera de Frelis SPO o con un modelo con otras clases. El objeto nunca se carga como la clase equivocada y la referencia nunca se lee como vacía.</value>
     <comment>Error codes: SPO1191</comment>
   </data>
   <data name="ModelCollationNoNative" xml:space="preserve">
@@ -651,7 +651,7 @@
     <comment>Error codes: SPO1237</comment>
   </data>
   <data name="QueryCollationNotSupported" xml:space="preserve">
-    <value>La columna '{0}' se ordena según la cultura '{1}', lo que requiere intercalaciones de FrankenSPO; este proveedor no tiene ninguna (SQLite, PostgreSQL y SQL Server las tienen) (SPO1235). El orden nunca se calcula en el cliente, así que no se ejecutó nada.</value>
+    <value>La columna '{0}' se ordena según la cultura '{1}', lo que requiere intercalaciones de Frelis SPO; este proveedor no tiene ninguna (SQLite, PostgreSQL y SQL Server las tienen) (SPO1235). El orden nunca se calcula en el cliente, así que no se ejecutó nada.</value>
     <comment>Error codes: SPO1235</comment>
   </data>
   <data name="QueryCollationNotDeclared" xml:space="preserve">

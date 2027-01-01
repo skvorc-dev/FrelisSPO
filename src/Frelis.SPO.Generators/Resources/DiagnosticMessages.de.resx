@@ -524,10 +524,10 @@
     <value>'{0}' trägt [SpoBaseClass] und leitet von der persistenten Klasse '{1}' ab; eine Basisklasse leitet von einer Framework-Basisklasse oder einer anderen [SpoBaseClass]-Klasse ab, nie von einer Entität. Ändern Sie die Basisklasse in eine Framework-Basisklasse oder eine [SpoBaseClass]-Klasse.</value>
   </data>
   <data name="SPO0085_Title" xml:space="preserve">
-    <value>Feldnummer unter 1000 unter einer FrankenSPO-Klasse</value>
+    <value>Feldnummer unter 1000 unter einer Frelis-SPO-Klasse</value>
   </data>
   <data name="SPO0085_Message" xml:space="preserve">
-    <value>Das Feld '{0}' verwendet die Nummer {1}, aber '{2}' ist eine FrankenSPO-Klasse, die Anwendungen erweitern dürfen, und sie reserviert 1 bis 999; die eigenen Felder der Anwendung beginnen bei 1000. {3}</value>
+    <value>Das Feld '{0}' verwendet die Nummer {1}, aber '{2}' ist eine Frelis-SPO-Klasse, die Anwendungen erweitern dürfen, und sie reserviert 1 bis 999; die eigenen Felder der Anwendung beginnen bei 1000. {3}</value>
   </data>
   <data name="SPO0086_Title" xml:space="preserve">
     <value>SeriesBy nennt ein Feld, das in einer anderen Tabelle der Hierarchie gespeichert ist</value>
