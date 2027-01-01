@@ -10,12 +10,12 @@ namespace Frelis.SPO.Tests.Conformance;
 
 /// <summary>
 /// The file tables under migrations (card P1.F5d.1a; owner decision of 2026-12-04, amends D-90 and D-68): they are a built-in module with
-/// its own stream, <c>frankenspo.files</c>, which the application scaffolds. A subclass column and a switch flip are ordinary migrations,
+/// its own stream, <c>frelis-spo.files</c>, which the application scaffolds. A subclass column and a switch flip are ordinary migrations,
 /// and soft delete is not switched off while soft-deleted rows exist.
 /// </summary>
 public abstract class FileMigrationTests(ProviderFixture fixture) : ConformanceTests(fixture)
 {
-    private const string FilesStream = "frankenspo.files";
+    private const string FilesStream = "frelis-spo.files";
 
     /// <summary>Replays scaffolded operations through the public builder, as the scaffolded class does.</summary>
     private sealed class Replay(IReadOnlyList<SpoMigrationOperation> operations) : SpoMigration

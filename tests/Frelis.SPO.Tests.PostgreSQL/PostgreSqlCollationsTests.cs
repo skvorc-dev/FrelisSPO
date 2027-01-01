@@ -6,7 +6,7 @@ using Xunit;
 
 namespace Frelis.SPO.Tests.PostgreSQL;
 
-/// <summary>FrankenSPO collations as PostgreSQL ICU collations (D-154, card P1.F18.20).</summary>
+/// <summary>Frelis SPO collations as PostgreSQL ICU collations (D-154, card P1.F18.20).</summary>
 public sealed class PostgreSqlCollationsTests
 {
     [Theory]

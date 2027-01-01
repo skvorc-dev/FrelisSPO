@@ -6,7 +6,7 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
-    <!-- Outside the solution: it restores the freshly packed FrankenSPO packages, whose hashes change on every pack,
+    <!-- Outside the solution: it restores the freshly packed Frelis SPO packages, whose hashes change on every pack,
          so it uses neither central versions nor a lock file (D-104). Its only packages are ours. -->
     <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
     <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>

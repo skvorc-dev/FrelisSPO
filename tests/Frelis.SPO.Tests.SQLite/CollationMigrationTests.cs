@@ -216,7 +216,7 @@ public sealed class CollationMigrationTests : IDisposable
     }
 
     [Fact]
-    public void TheTenantSwitchStillRefusesACollationThatIsNotFrankenSpos()
+    public void TheTenantSwitchStillRefusesACollationThatIsNotFrelisSpos()
     {
         db.Execute("CREATE TABLE \"Plain\" (\"Id\" INTEGER NOT NULL PRIMARY KEY, \"Name\" TEXT COLLATE NOCASE)");
 

@@ -195,7 +195,7 @@ public sealed class CollationTests : IDisposable
     }
 
     [Fact]
-    public void AColumnWithAFrankenSpoCollationTheModelDoesNotDeclareIsADifference()
+    public void AColumnWithAFrelisSpoCollationTheModelDoesNotDeclareIsADifference()
     {
         var provider = new SqliteProvider();
         using var connection = provider.Open(db.ConnectionString);
@@ -316,7 +316,7 @@ public sealed class CollationTests : IDisposable
     }
 
     [Fact]
-    public void AProviderWithoutFrankenSpoCollationsRefusesTheModel()
+    public void AProviderWithoutFrelisSpoCollationsRefusesTheModel()
     {
         var error = Assert.Throws<SpoModelException>(() => new SpoModelBuilder().AddModule<CoWordModule>().Build(new NoCollationProvider()));
 

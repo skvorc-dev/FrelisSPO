@@ -36,7 +36,7 @@ public sealed class NoSequenceModule : ISpoModule
 }
 
 /// <summary>
-/// The schema of sequential numbers (card P1.F8.2b, D-87): the counter table, created by FrankenSPO's own stream, and the unique
+/// The schema of sequential numbers (card P1.F8.2b, D-87): the counter table, created by Frelis SPO's own stream, and the unique
 /// index of each numbered property. What the index guards is shown with a counter set back by hand; the assignment is tested
 /// in <see cref="SequentialAssignTests"/>.
 /// </summary>
@@ -87,7 +87,7 @@ public abstract class SequenceSchemaTests(ProviderFixture fixture) : Conformance
         Assert.DoesNotContain(model.Schema.Tables, t => t.Name == "spo_sequence");
         Open(model).Dispose();
         Assert.DoesNotContain("spo_sequence", Db.TableNames());
-        Assert.DoesNotContain("frankenspo", Db.Rows("SELECT \"stream\" FROM \"spo_migrations\"").Select(r => (string)r[0]!));
+        Assert.DoesNotContain("frelis-spo", Db.Rows("SELECT \"stream\" FROM \"spo_migrations\"").Select(r => (string)r[0]!));
     }
 
     [ConformanceFact]
@@ -193,7 +193,7 @@ public abstract class SequenceSchemaTests(ProviderFixture fixture) : Conformance
     public void AReplayCreatesTheCounterTableItselfAndEqualsCreateWhenTheApplicationAddsItsIndexes()
     {
         var plain = Model();
-        // The application's migration creates its own table and the two indexes; the counter table is FrankenSPO's.
+        // The application's migration creates its own table and the two indexes; the counter table is Frelis SPO's.
         void Indexes(SpoMigrationBuilder m) => m
             .CreateUniqueIndex("SqInvoice", "ux_SqInvoice_DeviceCode_Year_Number", ["DeviceCode", "Year", "Number"], NumberSet)
             .CreateUniqueIndex("SqInvoice", "ux_SqInvoice_Ticket", ["Ticket"], TicketSet);
@@ -208,13 +208,13 @@ public abstract class SequenceSchemaTests(ProviderFixture fixture) : Conformance
     }
 
     [ConformanceFact]
-    public void AFreshMigratedDatabaseIsStampedWithFrankenSposStreamAndAnOlderOneGetsTheTableByItsMigration()
+    public void AFreshMigratedDatabaseIsStampedWithFrelisSposStreamAndAnOlderOneGetsTheTableByItsMigration()
     {
         // A database of a release without numbers, under migrations.
         Open(new SpoModelBuilder().AddModule<NoSequenceModule>().UseSchemaMode(SpoSchemaMode.Migrate).Build(NewProvider())).Dispose();
         Assert.DoesNotContain("spo_sequence", Db.TableNames());
 
-        // The next release has a numbered class: its own migration adds the class, FrankenSPO's stream adds the counter table.
+        // The next release has a numbered class: its own migration adds the class, Frelis SPO's stream adds the counter table.
         var plain = Model();
         var next = new SpoModelBuilder().AddModule<NoSequenceModule>().AddModule<SequenceModule>().UseSchemaMode(SpoSchemaMode.Migrate)
             .UseMigrations([new SpoMigrationRegistration("app", 1, "M1", new Ops(m =>
@@ -228,7 +228,7 @@ public abstract class SequenceSchemaTests(ProviderFixture fixture) : Conformance
         Assert.Contains("spo_sequence", Db.TableNames());
         var streams = Db.Rows("SELECT \"stream\", \"version\" FROM \"spo_migrations\"")
             .Select(r => ((string)r[0]!, Convert.ToInt64(r[1], System.Globalization.CultureInfo.InvariantCulture))).ToList();
-        Assert.Contains(("frankenspo", 1L), streams);
+        Assert.Contains(("frelis-spo", 1L), streams);
         Assert.Contains(("app", 1L), streams);
         // And it is current: opening again applies nothing and changes nothing.
         var before = Db.SchemaFingerprint();

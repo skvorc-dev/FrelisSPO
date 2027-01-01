@@ -45,7 +45,7 @@ public abstract class LostConnectionCases(ProviderFixture fixture) : Conformance
         return data;
     }
 
-    [Theory]
+    [ConformanceTheory]
     [MemberData(nameof(Calls))]
     public async Task TheCallAfterALostConnectionWorks(string call, bool async, bool fromModel)
     {
@@ -65,7 +65,7 @@ public abstract class LostConnectionCases(ProviderFixture fixture) : Conformance
         Assert.Equal(1, space.Query<CrNote>().Count());
     }
 
-    [Theory]
+    [ConformanceTheory]
     [InlineData(false, false)]
     [InlineData(false, true)]
     [InlineData(true, false)]
@@ -95,7 +95,7 @@ public abstract class LostConnectionCases(ProviderFixture fixture) : Conformance
         Assert.Equal(1, space.Query<CrNote>().Count());
     }
 
-    [Theory]
+    [ConformanceTheory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task AStreamThatLosesItsConnectionMidwayFailsAndTheNextCallWorks(bool async)

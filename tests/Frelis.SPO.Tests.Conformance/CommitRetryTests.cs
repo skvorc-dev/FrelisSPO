@@ -278,7 +278,7 @@ public abstract class CommitRetryTests : ConformanceTests
 
         Assert.Equal(2, result.Inserted.Count);
         Assert.Equal(2, Attempts);
-        Assert.Equal(2L, Count("CrItem")); // counted outside FrankenSPO, on another connection
+        Assert.Equal(2L, Count("CrItem")); // counted outside Frelis SPO, on another connection
         // The server hooks ran in each attempt; the hooks behind the commit once, after the attempt that succeeded.
         Assert.Equal(["server a", "server b", "server a", "server b", "saved a", "saved b"], CrScript.Now);
         Assert.Single(clock.Pauses);

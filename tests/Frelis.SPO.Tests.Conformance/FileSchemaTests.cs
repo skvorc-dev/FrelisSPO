@@ -11,7 +11,7 @@ namespace Frelis.SPO.Tests.Conformance;
 
 public enum FsStores { Database }
 
-/// <summary>An application's file class: its own column in the file table, and a way for its own code to assign what only FrankenSPO sets.</summary>
+/// <summary>An application's file class: its own column in the file table, and a way for its own code to assign what only Frelis SPO sets.</summary>
 [SpoMapInheritance(SpoInheritance.ParentTable)]
 [SpoEntity("6c1d8f42-3a57-4e90-b2c4-8f0a15d7e301")]
 public partial class FsDocument : SpoFile
@@ -32,7 +32,7 @@ public sealed class FsModule : ISpoModule
 
 /// <summary>
 /// Card P1.F5d.1a (D-90): the built-in file and image classes join a model through <c>UseFileStorage</c>, with their tables, the type
-/// column, one owner per file by a unique index, the switches per type, and the fields only FrankenSPO sets.
+/// column, one owner per file by a unique index, the switches per type, and the fields only Frelis SPO sets.
 /// </summary>
 public abstract class FileSchemaTests(ProviderFixture fixture) : ConformanceTests(fixture)
 {
@@ -149,7 +149,7 @@ public abstract class FileSchemaTests(ProviderFixture fixture) : ConformanceTest
     [ConformanceTheory]
     [InlineData(true)]
     [InlineData(false)]
-    public void WhatFrankenSpoSetsOnAStoredFileCannotBeChangedByTheApplication(bool owner)
+    public void WhatFrelisSpoSetsOnAStoredFileCannotBeChangedByTheApplication(bool owner)
     {
         var model = Model(Files());
         var id = Stored(model);
