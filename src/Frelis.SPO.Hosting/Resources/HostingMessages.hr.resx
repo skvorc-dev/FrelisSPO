@@ -75,7 +75,7 @@
     <comment>Error codes: SPO1139</comment>
   </data>
   <data name="ConnectionStringNameMissing" xml:space="preserve">
-    <value>Niz za povezivanje koji '{0}' imenuje nije u ConnectionStrings (SPO1140). Ime se ovdje ne ponavlja.</value>
+    <value>Niz za povezivanje koji '{0}' imenuje nije u ConnectionStrings (SPO1140). Ime se ovdje ne ponavlja. Dodajte odgovarajući unos u ConnectionStrings ili ispravite navedenu postavku.</value>
     <comment>Error codes: SPO1140</comment>
   </data>
   <data name="DatabaseMissing" xml:space="preserve">

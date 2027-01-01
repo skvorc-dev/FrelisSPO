@@ -95,6 +95,7 @@ public abstract class CommitRetryTests : ConformanceTests
     private readonly List<string> log = [];
     private Func<string, Exception?>? fault;
     private int inserts;
+    private bool closed;
 
     protected CommitRetryTests(ProviderFixture fixture) : base(fixture) => CrScript.Reset();
 
@@ -215,9 +216,15 @@ public abstract class CommitRetryTests : ConformanceTests
             else
                 Step(kind);
         };
-        return !keys ? CommitFaultProvider.Wrap(inner, beforeCommit: faultAfterCommit ? null : beforeCommit,
-                afterCommit: faultAfterCommit ? beforeCommit : null, onBegin: onBegin, onDispose: onDispose, onWrite: onWrite, onRows: onRows)
-            : inner is IMicrosecondTimestamps ? new KeyedMicrosecondFaultProvider(inner, beforeCommit, onBegin, onWrite, onRows)
+        if (!keys)
+        {
+            var wrapped = CommitFaultProvider.Wrap(inner, beforeCommit: faultAfterCommit ? null : beforeCommit,
+                afterCommit: faultAfterCommit ? beforeCommit : null, onBegin: onBegin, onDispose: onDispose, onWrite: onWrite, onRows: onRows);
+            wrapped.SaysClosed = () => closed;
+            return wrapped;
+        }
+
+        return inner is IMicrosecondTimestamps ? new KeyedMicrosecondFaultProvider(inner, beforeCommit, onBegin, onWrite, onRows)
             : new KeyedFaultProvider(inner, beforeCommit, onBegin, onWrite, onRows);
     }
 
@@ -286,6 +293,34 @@ public abstract class CommitRetryTests : ConformanceTests
         Assert.Contains("SPO1260", message, StringComparison.Ordinal);
         Assert.DoesNotContain(Marker, message, StringComparison.Ordinal);
         Assert.Empty(space.ModifiedObjects);
+    }
+
+    [ConformanceTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AConnectionClosedAfterARetriedCommitIsReplacedByTheNextCall(bool async)
+    {
+        // The first BEGIN loses connection one, the retry saves on connection two, and a driver then closes connection two without an
+        // error that says so. What was noted about connection one must not hide that.
+        var disposals = 0;
+        using var factory = Factory(onDispose: _ =>
+        {
+            disposals++;
+            closed = false; // the connection opened in its place is an open one
+        });
+        Warm(factory);
+        disposals = 0;
+        await using var space = factory.CreateObjectSpace();
+        Item(space, "a");
+        FailAt("begin");
+        _ = async ? await space.CommitChangesAsync() : space.CommitChanges();
+        Assert.Equal((2, 1), (Attempts, disposals));
+
+        closed = true;
+        var rows = async ? await space.Query<CrItem>().CountAsync() : space.Query<CrItem>().Count();
+
+        Assert.Equal((1, 2), (rows, disposals));
+        Assert.False(closed);
     }
 
     [ConformanceTheory]
@@ -409,7 +444,7 @@ public abstract class CommitRetryTests : ConformanceTests
             Item(seed, "seed");
             seed.CommitChanges();
         }
-        await using var root = factory.CreateObjectSpace();
+        await using var root = factory.CreateObjectSpace(new SpoObjectSpaceOptions { Context = SpoExecutionContext.Create(static b => b.UserId = "reader") });
         await using var borrower = linked ? root.CreateNonPersistentObjectSpace() : root.CreateNestedObjectSpace();
         var known = async ? await borrower.Query<CrItem>().SingleAsync() : borrower.Query<CrItem>().Single();
         Item(root, "item");

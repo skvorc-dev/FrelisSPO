@@ -59,6 +59,9 @@ public class CommitFaultProvider(ISpoProvider inner, Action? beforeCommit = null
     /// <summary>Reports a query and whether it uses the asynchronous provider method.</summary>
     public Action<SpoQuery, bool>? OnQueryMode { get; set; }
 
+    /// <summary>Lets a connection with typed row access say that its driver has closed it, as one does after a hard cancellation.</summary>
+    public Func<bool>? SaysClosed { get; set; }
+
     public string Name => inner.Name;
 
     public IReadOnlySet<SpoCapability> Capabilities => inner.Capabilities;
@@ -81,7 +84,7 @@ public class CommitFaultProvider(ISpoProvider inner, Action? beforeCommit = null
         if (ForwardsUpdates && opened is IUpdateTableConnection tables && opened is IMigrationStateConnection state)
             return new UpdateConnection(opened, tables, state, beforeCommit, afterCommit, onQuery, onBegin, onDispose, onWrite, onSavepoint, onLock) { OnQueryMode = OnQueryMode, SeesRequestLog = SeesRequestLog };
         if (onRows is not null && opened is ISpoRowConnection)
-            return new RowConnection(opened, beforeCommit, afterCommit, onQuery, onBegin, onDispose, onWrite, onSavepoint, onLock, onRows) { OnQueryMode = OnQueryMode, SeesRequestLog = SeesRequestLog, RefuseOverlappingReads = RefuseOverlappingReads, OnStreamRow = OnStreamRow, OnRead = OnRead };
+            return new RowConnection(opened, beforeCommit, afterCommit, onQuery, onBegin, onDispose, onWrite, onSavepoint, onLock, onRows) { SaysClosed = SaysClosed, OnQueryMode = OnQueryMode, SeesRequestLog = SeesRequestLog, RefuseOverlappingReads = RefuseOverlappingReads, OnStreamRow = OnStreamRow, OnRead = OnRead };
         if (opened is IRawReadConnection raw)
             return new RawReadConnection(opened, raw, beforeCommit, afterCommit, onQuery, onBegin, onDispose, onWrite, onSavepoint, onLock) { OnQueryMode = OnQueryMode, SeesRequestLog = SeesRequestLog, RefuseOverlappingReads = RefuseOverlappingReads, OnStreamRow = OnStreamRow };
         return new LockedConnection(opened, beforeCommit, afterCommit, onQuery, onBegin, onDispose, onWrite, onSavepoint, onLock) { OnQueryMode = OnQueryMode, SeesRequestLog = SeesRequestLog, RefuseOverlappingReads = RefuseOverlappingReads, OnStreamRow = OnStreamRow };
@@ -355,10 +358,14 @@ public class CommitFaultProvider(ISpoProvider inner, Action? beforeCommit = null
     // Typed row access over the wrapped connection. Writes are reported as "insert", "update" or "delete" with the number of rows of the statement, and a
     // callback may throw to make that statement fail. A provider without batched updates and deletes is given them here, as single-row statements with
     // a row count each, so the object space's batch logic runs against any database.
-    private sealed class RowConnection : Connection, Frelis.SPO.Core.Data.ISpoRowConnection, Frelis.SPO.Core.Sql.ISqlDialectProvider, IRowLockConnection
+    private sealed class RowConnection : Connection, Frelis.SPO.Core.Data.ISpoRowConnection, Frelis.SPO.Core.Sql.ISqlDialectProvider, IRowLockConnection, IClosableConnection
     {
         private readonly ISpoConnection wrapped;
         private readonly Action<string, int> onRows;
+
+        public Func<bool>? SaysClosed { get; init; }
+
+        public bool IsClosed => SaysClosed?.Invoke() == true;
 
         public RowConnection(ISpoConnection opened, Action? beforeCommit, Action? afterCommit, Action<SpoQuery>? onQuery, Action? onBegin,
             Action<bool>? onDispose, Action<string>? onWrite, Action<string>? onSavepoint, Action<SpoKeyValue>? onLock, Action<string, int> onRows)

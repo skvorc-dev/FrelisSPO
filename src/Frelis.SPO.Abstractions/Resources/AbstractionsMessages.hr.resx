@@ -170,19 +170,19 @@
     <comment>Error codes: SPO1033</comment>
   </data>
   <data name="MigrationStateNotUnderMigrations" xml:space="preserve">
-    <value>Tablica '{0}' ne postoji: baza ima tablice, ali nema povijest migracija, pa nije pod migracijama. Ništa nije promijenjeno.</value>
+    <value>Tablica '{0}' ne postoji: baza ima tablice, ali nema povijest migracija, pa nije pod migracijama. Ništa nije promijenjeno. Provjerite postojeću shemu, a zatim usvojite pregledano polazno stanje ako namjeravate koristiti migracije na ovoj bazi.</value>
     <comment>Error codes: SPO1041</comment>
   </data>
   <data name="MigrationStatePendingEmpty" xml:space="preserve">
-    <value>Baza je prazna i nema povijest migracija, pa još nije instalirana. Ništa nije promijenjeno.</value>
+    <value>Baza je prazna i nema povijest migracija, pa još nije instalirana. Ništa nije promijenjeno. Pokrenite korak migracije aplikacije da biste inicijalizirali bazu podataka.</value>
     <comment>Error codes: SPO1042</comment>
   </data>
   <data name="MigrationStatePending" xml:space="preserve">
-    <value>Tok '{0}' baze je stariji od modela: migracija čeka ili se model promijenio otkako je baza označena. Ništa nije promijenjeno.</value>
+    <value>Tok '{0}' baze je stariji od modela: migracija čeka ili se model promijenio otkako je baza označena. Ništa nije promijenjeno. Provjerite stanje migracija i primijenite pregledane migracije na čekanju. Ako za promjenu modela još nema migracije, najprije je dodajte.</value>
     <comment>Error codes: SPO1042</comment>
   </data>
   <data name="MigrationStateNewer" xml:space="preserve">
-    <value>Baza je novija od aplikacije: tok '{0}' ima verziju {1}, koju ova aplikacija ne poznaje. Ništa nije promijenjeno.</value>
+    <value>Baza je novija od aplikacije: tok '{0}' ima verziju {1}, koju ova aplikacija ne poznaje. Ništa nije promijenjeno. Upotrijebite verziju aplikacije koja prepoznaje instaliranu povijest migracija.</value>
     <comment>Error codes: SPO1043</comment>
   </data>
   <data name="MigrationOperationEngineTooOld" xml:space="preserve">
@@ -214,7 +214,7 @@
     <comment>Error codes: SPO1151</comment>
   </data>
   <data name="MigrationOperationTableNotConvertible" xml:space="preserve">
-    <value>{0} ne može ponovno izgraditi tablicu '{2}' za promjenu načina rada sa zakupcima: '{3}' je dio koji Frelis SPO ne gradi ponovno (indeks nad izrazom, stupac s provjerom ili izračunati stupac, ili strani ključ prema tablici izvan promjene). Ništa nije promijenjeno.</value>
+    <value>{0} ne može ponovno izgraditi tablicu '{2}' za promjenu načina rada sa zakupcima: '{3}' je dio koji Frelis SPO ne gradi ponovno (indeks nad izrazom, ograničenje CHECK, generirani stupac, ili strani ključ prema tablici izvan promjene). Ništa nije promijenjeno.</value>
     <comment>Error codes: SPO1152</comment>
   </data>
   <data name="MigrationOperationDuplicateRows" xml:space="preserve">
