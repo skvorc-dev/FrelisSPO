@@ -2,9 +2,9 @@
 using Frelis.SPO.Provider.SQLite;
 using Example.Sales_Order;
 
-var definition = new SpoModelBuilder().AddModule<NotesModule>().Define();
+var definition = new SpoModelBuilder().AddModule<Example_Sales_OrderModule>().Define();
 using var factory = SpoDataLayers.Create(layers =>
-    layers.Default(definition, options => options.UseSqlite("Data Source=notes.db")));
+    layers.Default(definition, options => options.UseSqlite("Data Source=Example_Sales_Order.db")));
 
 Guid noteId;
 using (var write = factory.CreateObjectSpace())
