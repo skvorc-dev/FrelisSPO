@@ -145,7 +145,7 @@ A synchronous upload, read or commit needs a store, and a scanner, with the sync
 
 ## Soft delete and migrations
 
-The file tables belong to the module stream `frankenspo.files`, whose migrations the application scaffolds. Soft delete is on
+The file tables belong to the module stream `frelis-spo.files`, whose migrations the application scaffolds. Soft delete is on
 by default and set per file type with `SoftDelete<SpoFile>(false)` or `SoftDelete<SpoImage>(false)`. Switching it off while
 soft-deleted rows exist is refused (`SPO1600`): purge them first. Without soft delete on the file type, the files of a
 soft-deleted object stay with it. Registering the first database store adds the content tables, which is a migration too.
@@ -228,7 +228,7 @@ inside that call, over the `upload` route, and the next commit that names the ob
 - The server reads, counts, hashes, types and scans the content as for a local file; nothing a client says is trusted. A refusal is
   the same `SpoFileRejectedException`, from the same call (the scanner's reason code does not travel). Property and store limits are
   checked at the commit, as locally.
-- Until a commit claims it, an upload waits in two system tables of the `frankenspo.files` stream, `spo_file_upload` and
+- Until a commit claims it, an upload waits in two system tables of the `frelis-spo.files` stream, `spo_file_upload` and
   `spo_file_upload_piece`, so any server instance can take the commit. A model that serves remote clients
   (`UseMiddleTierRequestLog`) with file storage has them: scaffold a migration.
 - An upload can be claimed once, for one hour, by the same user in the same tenant and current company, for a file of the same

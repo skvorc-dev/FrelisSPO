@@ -10,7 +10,7 @@ from pathlib import Path
 
 import gate_compare as gate
 
-DEFAULT_MEDIANS = {gate.FRANKENSPO: 100.0, gate.EFCORE: 200.0, gate.DAPPER: 80.0}
+DEFAULT_MEDIANS = {gate.FRELIS_SPO: 100.0, gate.EFCORE: 200.0, gate.DAPPER: 80.0}
 
 
 def benchmark(scenario, method, median, parameters=""):
@@ -64,7 +64,7 @@ class GateCompareTests(unittest.TestCase):
         self.assertEqual([], gate.slower_scenarios(gate.load_cases(self.first)))
 
     def test_forced_slower_scenario_fails_after_the_rerun(self):
-        slow = {"QueryFilterBenchmarks": {gate.FRANKENSPO: 300.0}}  # 50 % slower than EF Core (200)
+        slow = {"QueryFilterBenchmarks": {gate.FRELIS_SPO: 300.0}}  # 50 % slower than EF Core (200)
         write_report(self.first, slow)
         write_report(self.rerun, slow, only={"QueryFilterBenchmarks"})
         self.assertEqual(["QueryFilterBenchmarks"], gate.slower_scenarios(gate.load_cases(self.first)))
@@ -78,7 +78,7 @@ class GateCompareTests(unittest.TestCase):
         self.assertIn("❌ fail", self.summary.read_text(encoding="utf-8"))
 
     def test_slower_but_within_the_margin_passes(self):
-        within = {"GetByKeyBenchmarks": {gate.FRANKENSPO: 209.0}}  # 4.5 % slower than EF Core (200)
+        within = {"GetByKeyBenchmarks": {gate.FRELIS_SPO: 209.0}}  # 4.5 % slower than EF Core (200)
         write_report(self.first, within)
         write_report(self.rerun, within, only={"GetByKeyBenchmarks"})
         self.assertEqual(["GetByKeyBenchmarks"], gate.slower_scenarios(gate.load_cases(self.first)))
@@ -89,19 +89,19 @@ class GateCompareTests(unittest.TestCase):
         self.assertIn("within the margin after the rerun", out)
 
     def test_exactly_five_percent_slower_passes_and_just_above_fails(self):
-        at_limit = {"UpdateBenchmarks": {gate.FRANKENSPO: 210.0}}  # exactly 5 %
+        at_limit = {"UpdateBenchmarks": {gate.FRELIS_SPO: 210.0}}  # exactly 5 %
         write_report(self.first, at_limit)
         write_report(self.rerun, at_limit, only={"UpdateBenchmarks"})
         self.assertEqual(0, self.run_gate("--rerun", str(self.rerun))[0])
 
-        above = {"UpdateBenchmarks": {gate.FRANKENSPO: 210.1}}
+        above = {"UpdateBenchmarks": {gate.FRELIS_SPO: 210.1}}
         write_report(self.first, above)
         write_report(self.rerun, above, only={"UpdateBenchmarks"})
         self.assertEqual(1, self.run_gate("--rerun", str(self.rerun))[0])
 
     def test_slower_first_but_passes_on_rerun_passes(self):
-        write_report(self.first, {"ProjectionBenchmarks": {gate.FRANKENSPO: 300.0}})
-        write_report(self.rerun, {"ProjectionBenchmarks": {gate.FRANKENSPO: 150.0}}, only={"ProjectionBenchmarks"})
+        write_report(self.first, {"ProjectionBenchmarks": {gate.FRELIS_SPO: 300.0}})
+        write_report(self.rerun, {"ProjectionBenchmarks": {gate.FRELIS_SPO: 150.0}}, only={"ProjectionBenchmarks"})
 
         code, out, _ = self.run_gate("--rerun", str(self.rerun))
 
@@ -111,12 +111,12 @@ class GateCompareTests(unittest.TestCase):
     def test_fast_first_slow_rerun_is_not_judged_by_the_rerun(self):
         # Only a case that was slower in the first run is rerun; a fast first run stands.
         write_report(self.first)
-        write_report(self.rerun, {"UpdateBenchmarks": {gate.FRANKENSPO: 900.0}}, only={"UpdateBenchmarks"})
+        write_report(self.rerun, {"UpdateBenchmarks": {gate.FRELIS_SPO: 900.0}}, only={"UpdateBenchmarks"})
 
         self.assertEqual(0, self.run_gate("--rerun", str(self.rerun))[0])
 
     def test_slower_in_first_run_without_rerun_result_fails(self):
-        write_report(self.first, {"InsertBenchmarks": {gate.FRANKENSPO: 300.0}})
+        write_report(self.first, {"InsertBenchmarks": {gate.FRELIS_SPO: 300.0}})
 
         code, out, _ = self.run_gate()  # no --rerun directory
 
@@ -146,7 +146,7 @@ class GateCompareTests(unittest.TestCase):
 
         self.assertEqual(0, code)
 
-    def test_dapper_faster_than_frankenspo_never_fails(self):
+    def test_dapper_faster_than_frelis_spo_never_fails(self):
         write_report(self.first, {"QueryFilterBenchmarks": {gate.DAPPER: 1.0}})
 
         code, out, _ = self.run_gate()
@@ -160,7 +160,7 @@ class GateCompareTests(unittest.TestCase):
         report = self.first / "results" / "Frelis.SPO.Benchmarks.InsertBenchmarks-report-full.json"
         data = json.loads(report.read_text(encoding="utf-8"))
         for entry in data["Benchmarks"]:
-            if entry["Parameters"] == "Count=1000" and entry["Method"] == gate.FRANKENSPO:
+            if entry["Parameters"] == "Count=1000" and entry["Method"] == gate.FRELIS_SPO:
                 entry["Statistics"]["Median"] = 500.0
         report.write_text(json.dumps(data), encoding="utf-8")
         shutil_copy = self.rerun / "results"
@@ -180,13 +180,13 @@ class GateCompareTests(unittest.TestCase):
 
         for scenario in gate.SCENARIOS:
             self.assertIn(scenario, summary)
-        self.assertIn("FrankenSPO / EF Core", summary)
-        self.assertIn("FrankenSPO / Dapper", summary)
+        self.assertIn("Frelis SPO / EF Core", summary)
+        self.assertIn("Frelis SPO / Dapper", summary)
         self.assertIn("0.500", summary)  # 100 / 200
         self.assertIn("1.250", summary)  # 100 / 80
 
     def test_reference_only_never_fails_and_has_no_verdict(self):
-        write_report(self.first, {"QueryFilterBenchmarks": {gate.FRANKENSPO: 900.0}})
+        write_report(self.first, {"QueryFilterBenchmarks": {gate.FRELIS_SPO: 900.0}})
 
         code, out, _ = self.run_gate("--reference-only", "--title", "Baseline")
 
@@ -195,7 +195,7 @@ class GateCompareTests(unittest.TestCase):
         self.assertNotIn("Gate failed", out)
 
     def test_reference_only_shows_the_rerun_without_judging_it(self):
-        slow = {"QueryFilterBenchmarks": {gate.FRANKENSPO: 300.0}}
+        slow = {"QueryFilterBenchmarks": {gate.FRELIS_SPO: 300.0}}
         write_report(self.first, slow)
         write_report(self.rerun, slow, only={"QueryFilterBenchmarks"})
 
@@ -249,7 +249,7 @@ class GateCompareTests(unittest.TestCase):
 
 
 LOB_MODES = ("Mode=Plain&Provider=Sqlite", "Mode=Company&Provider=Sqlite", "Mode=Secured&Provider=Sqlite")
-LOB_MEDIANS = {gate.FRANKENSPO: 100.0, gate.EFCORE: 200.0, gate.DAPPER: 80.0}
+LOB_MEDIANS = {gate.FRELIS_SPO: 100.0, gate.EFCORE: 200.0, gate.DAPPER: 80.0}
 
 
 def write_lob_report(directory, overrides=None, drop=None, only=None, provider="Sqlite", hand_written=150.0):
@@ -308,7 +308,7 @@ class LineOfBusinessGateTests(unittest.TestCase):
 
     def test_the_default_gate_ignores_the_line_of_business_scenarios(self):
         write_report(self.first)
-        write_lob_report(self.first, {("LobPageBenchmarks", LOB_MODES[1]): {gate.FRANKENSPO: 900.0}})
+        write_lob_report(self.first, {("LobPageBenchmarks", LOB_MODES[1]): {gate.FRELIS_SPO: 900.0}})
 
         code, out, _ = self.run_gate()
 
@@ -316,7 +316,7 @@ class LineOfBusinessGateTests(unittest.TestCase):
         self.assertNotIn("LobPageBenchmarks", out)
 
     def test_a_slower_mode_fails_the_gated_line_of_business_run_after_the_rerun(self):
-        slow = {("LobListBenchmarks", LOB_MODES[2]): {gate.FRANKENSPO: 300.0}}
+        slow = {("LobListBenchmarks", LOB_MODES[2]): {gate.FRELIS_SPO: 300.0}}
         write_lob_report(self.first, slow)
         write_lob_report(self.rerun, slow, only={"LobListBenchmarks"})
         self.assertEqual(["LobListBenchmarks"], gate.slower_scenarios(gate.load_cases(self.first), gate.LOB_SCENARIOS))
@@ -337,7 +337,7 @@ class LineOfBusinessGateTests(unittest.TestCase):
         self.assertIn("LobCommitTenBenchmarks", out)
 
     def test_report_only_never_fails_and_still_names_who_is_behind(self):
-        slow = {("LobPageBenchmarks", LOB_MODES[1]): {gate.FRANKENSPO: 900.0}}
+        slow = {("LobPageBenchmarks", LOB_MODES[1]): {gate.FRELIS_SPO: 900.0}}
         write_lob_report(self.first, slow)
 
         code, out, _ = self.run_gate("--scenarios", "lob", "--report-only")
@@ -374,12 +374,12 @@ class LineOfBusinessGateTests(unittest.TestCase):
         self.assertIn("method EFCore is missing from the benchmark results", out)
 
     def test_the_hand_written_ratio_is_shown_and_not_gated_by_default(self):
-        write_lob_report(self.first, hand_written=20.0)  # FrankenSPO 100 is 5x the hand-written 20
+        write_lob_report(self.first, hand_written=20.0)  # Frelis SPO 100 is 5x the hand-written 20
 
         code, out, _ = self.run_gate("--scenarios", "lob")
 
         self.assertEqual(0, code)
-        self.assertIn("FrankenSPO / hand-written", out)
+        self.assertIn("Frelis SPO / hand-written", out)
         self.assertIn("5.000", out)
 
     def test_the_hand_written_limit_fails_a_case_above_it_and_passes_the_limit_itself(self):

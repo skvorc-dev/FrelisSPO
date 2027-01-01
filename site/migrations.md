@@ -169,7 +169,8 @@ Frelis SPO responsibility for later migrations, register the snapshot of the sch
 baseline. Check it against a representative database first.
 
 `SpoBaselineRegistration` and `SpoMigrationState` are in `Frelis.SPO.Abstractions.Migrations`, `SpoSchemaMode` in
-`Frelis.SPO.Abstractions.Schema`, and `SpoMigrationScaffolder` and `SpoMigrationVerifier` in `Frelis.SPO.Core.Migrations`.
+`Frelis.SPO.Abstractions.Schema`, `SpoMigrationScaffolder` in `Frelis.SPO.Core.Migrations`, and `SpoMigrationVerifier` in
+`Frelis.SPO.Core.Model`.
 
 For a legacy marker or lock-counter model, use the additive audit migration script to bring an older table to
 the baseline shape if it needs the nullable audit columns. The older writer can omit them. Export the snapshot
@@ -398,7 +399,7 @@ Scaffold a module without tenant mode in both cases.
 
 ## File tables
 
-The tables of [files and images](files.md) migrate in the module stream `frankenspo.files`, a stored name that does not change. Switching soft delete of a file type
+The tables of [files and images](files.md) migrate in the module stream `frelis-spo.files`, a stored name that does not change. Switching soft delete of a file type
 off is refused while soft-deleted rows exist (`SPO1600`), and registering the first database file store adds its content tables.
 
 ## Switching tenant mode and company mode

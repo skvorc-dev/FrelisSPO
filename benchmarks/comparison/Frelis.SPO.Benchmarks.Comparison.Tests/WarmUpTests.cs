@@ -38,7 +38,7 @@ public sealed class WarmUpTests
     {
         using var target = DatabaseTarget.Create(SqliteStorageMode.TempFile);
         SeedData.CreateSchemaAndSeed(target);
-        using var warm = new FrankenSpoSubject(SubjectLifecycle.ShortLived, TrackingMode.Tracked);
+        using var warm = new FrelisSpoSubject(SubjectLifecycle.ShortLived, TrackingMode.Tracked);
         warm.Initialize(target);
         Assert.NotNull(warm.GetByKeyHit(SeedData.HitKey));
 
@@ -50,7 +50,7 @@ public sealed class WarmUpTests
         }
 
         // A new model checks the schema and sees the missing table; the warm one must not look.
-        using var cold = new FrankenSpoSubject(SubjectLifecycle.ShortLived, TrackingMode.Tracked);
+        using var cold = new FrelisSpoSubject(SubjectLifecycle.ShortLived, TrackingMode.Tracked);
         cold.Initialize(target);
         Assert.ThrowsAny<Exception>(() => cold.GetByKeyHit(SeedData.HitKey));
         Assert.NotNull(warm.GetByKeyHit(SeedData.HitKey));

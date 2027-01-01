@@ -146,7 +146,7 @@ Constraint violations are detected and mapped behind the dialect seam (`ISqlDial
   - `23514` (`check_violation`) &rarr; `SpoCheckViolationException`
   Structured properties (`Table`, `Constraint`, `Columns`) are extracted from `PostgresException`.
 
-Unrelated provider errors (such as syntax errors or missing columns) are not wrapped and propagate as their original database exceptions. A lost connection is `SpoTransientException` (`SPO1260`), see [Resilience](resilience.md).
+Unrelated provider errors (such as syntax errors or missing columns) are not wrapped and propagate as their original database exceptions. A lost connection is `SpoTransientException` (`SPO1260`). When it is lost during the commit and the outcome is unknown, the error is `SpoCommitUncertainException` (`SPO1014`): check the stored rows before you try again. See [Resilience](resilience.md).
 
 ## Lock errors and retry
 

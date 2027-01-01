@@ -50,7 +50,7 @@ public class InsertBenchmarks : BenchmarkBase
     }
 
     [Benchmark(Baseline = true)]
-    public void FrankenSPO()
+    public void FrelisSPO()
     {
         using var space = SpoModel.OpenObjectSpace(ConnectionString);
         for (var i = 0; i < Count; i++)

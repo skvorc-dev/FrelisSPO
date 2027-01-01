@@ -16,7 +16,7 @@ snapshot diff. The administrator API exports pending migrations from the databas
 | Adoption of an existing database at a declared baseline | Available |
 | Read-only migration status per source (`GetMigrationStatus`) | Available, experimental |
 | Schema check once per model, database and mode; check at every open as an opt-in | Available |
-| **A Frelis SPO-owned stream for system tables**, `frankenspo`: its migrations are built in, it comes in front of every other stream, and it exists only in a model that needs one of its tables. Version 1 creates the counter table of sequential numbers, `<application prefix>spo_sequence` | Available (the counter table) |
+| **A Frelis SPO-owned stream for system tables**, `frelis-spo`: its migrations are built in, it comes in front of every other stream, and it exists only in a model that needs one of its tables. Version 1 creates the counter table of sequential numbers, `<application prefix>spo_sequence` | Available (the counter table) |
 | More system tables in that stream: files and images, encryption keys, audit, security | Experimental |
 | Indexes with an optional condition in the schema model, snapshots, migrations (`CreateIndex` and `CreateUniqueIndex` with a `SchemaIndexCondition`) and `CheckOnly`; the unique index of a one-to-one reference | Available |
 | Declared indexes (`[SpoIndex]`): in the schema, in snapshots (a declared name is recorded), checked by `CheckOnly` | Available |

@@ -33,7 +33,8 @@ opened may set it (`SPO1111`). A data layer can also opt in to retries outside a
 - **A plain `CommitChanges`, a query or a get**, unless the data layer switched on `RetryOnTransientError` (next section). After a failed
   commit the changes stay pending, so your code can commit again once the cause is gone. When a save, a read (also a streamed one or an audit call),
   a bulk or raw write or a transaction block ends with `SPO1260` on a connection Frelis SPO opened itself, the next call opens a fresh connection even when automatic
-  retries are off. A connection your code supplied stays yours to replace.
+  retries are off. Inside a transaction block the connection stays until the block has ended, so let the block end before you try again.
+  A connection your code supplied stays yours to replace.
   Open nested and linked ObjectSpaces borrow the fresh connection on their next database operation and keep their tracked objects.
 
 ## Retry around whole reads and whole commits

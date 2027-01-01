@@ -5,7 +5,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
 scratch=${SPO_TRIM_SMOKE_SCRATCH:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}}
 mkdir -p "$scratch"
-work=$(mktemp -d "$scratch/frankenspo-trim-smoke.XXXXXXXX")
+work=$(mktemp -d "$scratch/frelis-spo-trim-smoke.XXXXXXXX")
 work=$(cd "$work" && pwd)
 export MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0
 export SPO_TRIM_SMOKE_FEED="$work/packages"

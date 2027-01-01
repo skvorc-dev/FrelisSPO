@@ -64,7 +64,7 @@ Use **Assign the next free field number** for a missing, conflicting, reserved o
 `[SpoField]` to a mapped reference that has `[SpoAssociation]` and reports `SPO0052`. For example, an `Order.Customer`
 reference without a field attribute can report `Add [SpoField(3)]` when 1 and 2 are already in use.
 The diagnostic checks the compilation's hierarchy and registry. The IDE also checks linked files and the rest of the
-solution before it assigns a number. Under a FrankenSPO-owned parent, application fields start at 1000.
+solution before it assigns a number. Under a Frelis SPO-owned parent, application fields start at 1000.
 **Fix all** can allocate across the solution in one operation. When the registry is present, the IDE saves the
 entity declaration and its registry entry together.
 

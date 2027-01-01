@@ -10,6 +10,6 @@ Intel Core i5-7500T CPU 2.70GHz (Max: 3.15GHz) (Kaby Lake), 1 CPU, 4 logical and
 ```
 | Method     | Mean     | Error   | StdDev  | Ratio | RatioSD | Gen0    | Allocated | Alloc Ratio |
 |----------- |---------:|--------:|--------:|------:|--------:|--------:|----------:|------------:|
-| FrankenSPO | 118.0 μs | 2.33 μs | 3.19 μs |  1.00 |    0.04 |  8.7891 |  27.01 KB |        1.00 |
+| Frelis SPO | 118.0 μs | 2.33 μs | 3.19 μs |  1.00 |    0.04 |  8.7891 |  27.01 KB |        1.00 |
 | Dapper     | 115.6 μs | 2.24 μs | 2.49 μs |  0.98 |    0.03 |  4.1504 |  12.95 KB |        0.48 |
 | EFCore     | 353.4 μs | 6.51 μs | 6.09 μs |  3.00 |    0.09 | 31.2500 |  97.15 KB |        3.60 |

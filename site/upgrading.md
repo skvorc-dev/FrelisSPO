@@ -99,13 +99,32 @@ What to do:
    `SPO1012`. The snapshot uses the stored values, not your unsaved changes. `Revert` refuses to overwrite unsaved changes
    (`SPO1389`) unless forced.
 3. Check that every data layer in your configuration names its `Database` or chooses its provider in code.
-   See [Configuration](configuration.md).
+   A layer with `UseResolver` needs neither. See [Configuration](configuration.md).
 4. If you catch the driver's exception around a bulk call, raw SQL, a streamed read or an audit call, catch `SpoTransientException` for a lost connection and
-   `SpoTransientLockException` for a lock error. The driver's exception is the inner exception.
+   `SpoTransientLockException` for a lock error. On SQLite also catch
+   `SpoLockConflictException`: waiting does not solve that conflict. The driver's exception is the inner exception.
+
+5. Rename the built-in migration streams once in every existing database, before the new version opens it. Put your table prefix in
+   front of `spo_migrations` if you use one:
+
+   ```sql
+   UPDATE "spo_migrations" SET "stream" = REPLACE("stream", 'frankenspo', 'frelis-spo') WHERE "stream" LIKE 'frankenspo%';
+   ```
+
+   If your migrations or scripts name the stream `frankenspo.files`, change it to `frelis-spo.files`.
+6. If you installed the PostgreSQL schema change counter, run
+   [its script](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/sql/postgresql-schema-change-counter.sql) again. It creates the
+   schema `frelis_spo`. Then remove the old one:
+
+   ```sql
+   DROP EVENT TRIGGER IF EXISTS frankenspo_schema_change_end;
+   DROP EVENT TRIGGER IF EXISTS frankenspo_schema_change_drop;
+   DROP SCHEMA IF EXISTS frankenspo CASCADE;
+   ```
 
 If a call of `OpenObjectSpace` or `CreateObjectSpace` is ambiguous, name the arguments, for example `context:` or `options:`.
 
-There is no schema change.
+There is no other schema change.
 
 ### 0.1.0-alpha.10
 

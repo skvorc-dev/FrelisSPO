@@ -18,12 +18,12 @@ public static class Program
             // A shared CI runner can exceed that, which crashed a class (no results) while the build itself was healthy.
             .WithBuildTimeout(TimeSpan.FromMinutes(10))
             .AddFilter(new SimpleFilter(benchmark => postgreSqlAvailable || !typeof(IRequiresPostgreSql).IsAssignableFrom(benchmark.Descriptor.Type)))
-            // The line-of-business scenarios (card P1.F6.1) run on a server only when one is named, and there only FrankenSPO's method:
+            // The line-of-business scenarios (card P1.F6.1) run on a server only when one is named, and there only Frelis SPO's method:
             // the report mode of D-144 has no other library on a server (the comparison suite, step F13, measures them).
             .AddFilter(new SimpleFilter(benchmark => ServerOf(benchmark) switch
             {
-                LobProvider.PostgreSql => postgreSqlAvailable && benchmark.Descriptor.WorkloadMethod.Name == "FrankenSPO",
-                LobProvider.SqlServer => sqlServerAvailable && benchmark.Descriptor.WorkloadMethod.Name == "FrankenSPO",
+                LobProvider.PostgreSql => postgreSqlAvailable && benchmark.Descriptor.WorkloadMethod.Name == "FrelisSPO",
+                LobProvider.SqlServer => sqlServerAvailable && benchmark.Descriptor.WorkloadMethod.Name == "FrelisSPO",
                 _ => true,
             }));
         BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(args, config);

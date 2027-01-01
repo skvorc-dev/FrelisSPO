@@ -3,7 +3,7 @@
   "updated_on": "2026-12-21",
   "products": [
     {
-      "id": "frankenspo",
+      "id": "frelis-spo",
       "name": "Frelis SPO",
       "docs_url": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json"
     },
@@ -74,9 +74,9 @@
     {
       "section": "model_and_tracking",
       "feature": "Source-generated / compile-time metadata",
-      "frankenspo_feature_key": "source_generated_metadata",
+      "frelis_spo_feature_key": "source_generated_metadata",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -127,9 +127,9 @@
     {
       "section": "model_and_tracking",
       "feature": "Unit of work / ObjectSpace CRUD",
-      "frankenspo_feature_key": "objectspace_crud",
+      "frelis_spo_feature_key": "objectspace_crud",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -180,9 +180,9 @@
     {
       "section": "model_and_tracking",
       "feature": "Change tracking",
-      "frankenspo_feature_key": "change_tracking",
+      "frelis_spo_feature_key": "change_tracking",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -235,9 +235,9 @@
     {
       "section": "model_and_tracking",
       "feature": "Optimistic concurrency",
-      "frankenspo_feature_key": "optimistic_concurrency",
+      "frelis_spo_feature_key": "optimistic_concurrency",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -287,9 +287,9 @@
     {
       "section": "model_and_tracking",
       "feature": "Lifecycle hooks",
-      "frankenspo_feature_key": "lifecycle_hooks",
+      "frelis_spo_feature_key": "lifecycle_hooks",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -341,9 +341,9 @@
     {
       "section": "model_and_tracking",
       "feature": "Nested unit of work",
-      "frankenspo_feature_key": "nested_objectspace",
+      "frelis_spo_feature_key": "nested_objectspace",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-28"
@@ -395,9 +395,9 @@
     {
       "section": "mapping",
       "feature": "Table and column mapping",
-      "frankenspo_feature_key": "column_mapping",
+      "frelis_spo_feature_key": "column_mapping",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -448,9 +448,9 @@
     {
       "section": "mapping",
       "feature": "Associations (1:N, M:N)",
-      "frankenspo_feature_key": "associations",
+      "frelis_spo_feature_key": "associations",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -503,9 +503,9 @@
     {
       "section": "mapping",
       "feature": "Inheritance mapping",
-      "frankenspo_feature_key": "inheritance_mapping",
+      "frelis_spo_feature_key": "inheritance_mapping",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -559,9 +559,9 @@
     {
       "section": "mapping",
       "feature": "Complex value types",
-      "frankenspo_feature_key": "complex_value_types",
+      "frelis_spo_feature_key": "complex_value_types",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -615,9 +615,9 @@
     {
       "section": "mapping",
       "feature": "Storage format control",
-      "frankenspo_feature_key": "storage_formats",
+      "frelis_spo_feature_key": "storage_formats",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -669,9 +669,9 @@
     {
       "section": "mapping",
       "feature": "Declared indexes",
-      "frankenspo_feature_key": "declared_indexes",
+      "frelis_spo_feature_key": "declared_indexes",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -721,9 +721,9 @@
     {
       "section": "mapping",
       "feature": "Text comparison and collations",
-      "frankenspo_feature_key": "text_collations",
+      "frelis_spo_feature_key": "text_collations",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -777,9 +777,9 @@
     {
       "section": "querying",
       "feature": "LINQ queries, projections and paging",
-      "frankenspo_feature_key": "queries",
+      "frelis_spo_feature_key": "queries",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -832,9 +832,9 @@
     {
       "section": "querying",
       "feature": "Lazy loading",
-      "frankenspo_feature_key": "lazy_loading",
+      "frelis_spo_feature_key": "lazy_loading",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -885,9 +885,9 @@
     {
       "section": "querying",
       "feature": "Global query filters",
-      "frankenspo_feature_key": "global_query_filters",
+      "frelis_spo_feature_key": "global_query_filters",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -938,9 +938,9 @@
     {
       "section": "querying",
       "feature": "Raw SQL reads",
-      "frankenspo_feature_key": "raw_sql_read",
+      "frelis_spo_feature_key": "raw_sql_read",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -990,9 +990,9 @@
     {
       "section": "querying",
       "feature": "Raw SQL writes",
-      "frankenspo_feature_key": "raw_sql_write",
+      "frelis_spo_feature_key": "raw_sql_write",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -1043,9 +1043,9 @@
     {
       "section": "querying",
       "feature": "Bulk update and delete",
-      "frankenspo_feature_key": "bulk_update_delete",
+      "frelis_spo_feature_key": "bulk_update_delete",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -1098,9 +1098,9 @@
     {
       "section": "querying",
       "feature": "Database views",
-      "frankenspo_feature_key": "views",
+      "frelis_spo_feature_key": "views",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-29"
@@ -1151,9 +1151,9 @@
     {
       "section": "querying",
       "feature": "Stored procedures",
-      "frankenspo_feature_key": "stored_procedures",
+      "frelis_spo_feature_key": "stored_procedures",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "no",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22",
@@ -1204,9 +1204,9 @@
     {
       "section": "built_in_business_features",
       "feature": "Soft delete and restore",
-      "frankenspo_feature_key": "soft_delete",
+      "frelis_spo_feature_key": "soft_delete",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -1260,9 +1260,9 @@
     {
       "section": "built_in_business_features",
       "feature": "Tenant and company mode",
-      "frankenspo_feature_key": "tenant_company_mode",
+      "frelis_spo_feature_key": "tenant_company_mode",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -1317,9 +1317,9 @@
     {
       "section": "built_in_business_features",
       "feature": "Security seams (filters, write gates, field access)",
-      "frankenspo_feature_key": "security_seams",
+      "frelis_spo_feature_key": "security_seams",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -1375,9 +1375,9 @@
     {
       "section": "built_in_business_features",
       "feature": "Sequential numbers",
-      "frankenspo_feature_key": "sequential_numbers",
+      "frelis_spo_feature_key": "sequential_numbers",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -1429,9 +1429,9 @@
     {
       "section": "built_in_business_features",
       "feature": "Audit trail",
-      "frankenspo_feature_key": "audit_levels",
+      "frelis_spo_feature_key": "audit_levels",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22",
@@ -1487,9 +1487,9 @@
     {
       "section": "built_in_business_features",
       "feature": "Explicit transactions and savepoints",
-      "frankenspo_feature_key": "explicit_transactions",
+      "frelis_spo_feature_key": "explicit_transactions",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -1547,9 +1547,9 @@
     {
       "section": "built_in_business_features",
       "feature": "Row locks (FOR UPDATE / UPDLOCK)",
-      "frankenspo_feature_key": "row_locks",
+      "frelis_spo_feature_key": "row_locks",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -1601,9 +1601,9 @@
     {
       "section": "schema_and_platform",
       "feature": "Schema migrations",
-      "frankenspo_feature_key": "schema_migrations",
+      "frelis_spo_feature_key": "schema_migrations",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -1657,9 +1657,9 @@
     {
       "section": "schema_and_platform",
       "feature": "Existing-database schema check (CheckOnly)",
-      "frankenspo_feature_key": "schema_check_only",
+      "frelis_spo_feature_key": "schema_check_only",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -1712,9 +1712,9 @@
     {
       "section": "schema_and_platform",
       "feature": "Data layer configuration and DI hosting",
-      "frankenspo_feature_key": "data_layer_configuration",
+      "frelis_spo_feature_key": "data_layer_configuration",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -1771,9 +1771,9 @@
     {
       "section": "schema_and_platform",
       "feature": "Sync and async API with cancellation",
-      "frankenspo_feature_key": "sync_async_cancellation",
+      "frelis_spo_feature_key": "sync_async_cancellation",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -1828,9 +1828,9 @@
     {
       "section": "schema_and_platform",
       "feature": "SQLite provider",
-      "frankenspo_feature_key": "provider:sqlite",
+      "frelis_spo_feature_key": "provider:sqlite",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "partly",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-12-21",
@@ -1886,9 +1886,9 @@
     {
       "section": "schema_and_platform",
       "feature": "PostgreSQL provider",
-      "frankenspo_feature_key": "provider:postgresql",
+      "frelis_spo_feature_key": "provider:postgresql",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "partly",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-12-21",
@@ -1944,9 +1944,9 @@
     {
       "section": "schema_and_platform",
       "feature": "SQL Server provider",
-      "frankenspo_feature_key": "provider:sqlserver",
+      "frelis_spo_feature_key": "provider:sqlserver",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "partly",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-12-21",

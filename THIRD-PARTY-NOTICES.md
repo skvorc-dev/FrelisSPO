@@ -101,7 +101,7 @@ The local Frelis SPO MCP tool bundles the same SQLite provider, Microsoft.Data.S
 | `Microsoft.Extensions.Configuration.Json` | 10.0.14 | MIT | samples only (`samples/SpoExample.Migrate`: reads `appsettings.json`) |
 | `Microsoft.Extensions.Configuration.FileExtensions` | 10.0.14 | MIT | samples only (transitive through `Microsoft.Extensions.Configuration.Json`) |
 | `Microsoft.Extensions.FileProviders.Physical` | 10.0.14 | MIT | samples only (transitive through `Microsoft.Extensions.Configuration.Json`) |
-| `Microsoft.AspNetCore.Authentication.JwtBearer` | 10.0.14 | MIT | samples only (`samples/MiddleTier/Server`: the sample's own JWT sign-in; never a dependency of a FrankenSPO package) |
+| `Microsoft.AspNetCore.Authentication.JwtBearer` | 10.0.14 | MIT | samples only (`samples/MiddleTier/Server`: the sample's own JWT sign-in; never a dependency of a Frelis SPO package) |
 | `Microsoft.IdentityModel.*` (Abstractions, JsonWebTokens, Logging, Protocols, Protocols.OpenIdConnect, Tokens) | 8.19.2 | MIT | samples only (transitive through `Microsoft.AspNetCore.Authentication.JwtBearer`) |
 | `Microsoft.Extensions.FileSystemGlobbing` | 10.0.14 | MIT | samples only (transitive through `Microsoft.Extensions.Configuration.Json`) |
 | `BenchmarkDotNet` | 0.15.8 | MIT | benchmarks only (`benchmarks/Frelis.SPO.Benchmarks`) |

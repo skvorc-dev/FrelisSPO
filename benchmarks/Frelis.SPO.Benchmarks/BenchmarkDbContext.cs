@@ -5,7 +5,7 @@ namespace Frelis.SPO.Benchmarks;
 
 public sealed class BenchmarkDbContext(DbContextOptions<BenchmarkDbContext> options) : DbContext(options)
 {
-    // FrankenSPO stores a DateTime as UTC ticks by default (SpoDateTimeFormat.Ticks); EF Core maps the same integer.
+    // Frelis SPO stores a DateTime as UTC ticks by default (SpoDateTimeFormat.Ticks); EF Core maps the same integer.
     private static readonly ValueConverter<DateTime, long> TicksConverter =
         new(v => v.Ticks, v => new DateTime(v, DateTimeKind.Utc));
 
