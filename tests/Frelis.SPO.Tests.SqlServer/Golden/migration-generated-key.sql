@@ -1,4 +1,4 @@
--- FrankenSPO migration script: stream 'app', version 1, 'Identity', for SQL Server.
+-- Frelis SPO migration script: stream 'app', version 1, 'Identity', for SQL Server.
 -- Scaffolded from the model for review. It writes no row to the migration history: Migrate records the migration when it applies it.
 SET XACT_ABORT ON;
 BEGIN TRANSACTION;
