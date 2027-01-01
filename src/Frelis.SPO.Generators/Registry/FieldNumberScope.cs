@@ -53,7 +53,7 @@ internal sealed class FieldNumberScope(int minimum, HashSet<int> numbers, HashSe
             ? scopes.Contains((record.Root, assembly)) : scopeNames.Contains(record.Root)).Select(static field => field.Number));
 
         var minimum = BaseChain(owner).Skip(1).Any(parent => SpoMetadataGenerator.IsPersistentParent(parent)
-            && SpoMetadataGenerator.IsFrankenSpoOwned(parent, owner)) ? SpoMetadataGenerator.FirstExtensionFieldNumber : 1;
+            && SpoMetadataGenerator.IsFrelisSpoOwned(parent, owner)) ? SpoMetadataGenerator.FirstExtensionFieldNumber : 1;
         return new(minimum, numbers, liveOthers);
     }
 

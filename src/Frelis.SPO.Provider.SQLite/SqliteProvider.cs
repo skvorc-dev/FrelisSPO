@@ -320,7 +320,7 @@ public sealed partial class SqliteProvider : ISpoProvider, Frelis.SPO.Core.Data.
         Execute(connection, "PRAGMA foreign_keys = ON");
     }
 
-    // The hook runs before any FrankenSPO SQL. A failure becomes a coded exception that keeps the hook's exception (D-57).
+    // The hook runs before any Frelis SPO SQL. A failure becomes a coded exception that keeps the hook's exception (D-57).
     private void RunConnectionHook(SqliteConnection connection)
     {
         if (connectionOpened is null)

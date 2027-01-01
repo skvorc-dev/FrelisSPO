@@ -116,7 +116,7 @@ internal static class SqlServerErrorMap
             case ConstraintConflict:
             {
                 var constraint = OwnConstraintName(message);
-                // FrankenSPO names its foreign keys fk_; a conflict with any other constraint of this number is a check constraint.
+                // Frelis SPO names its foreign keys fk_; a conflict with any other constraint of this number is a check constraint.
                 var isCheck = constraint is null && message.Contains("CHECK", StringComparison.Ordinal);
                 return isCheck
                     ? new SpoCheckViolationException(innerException: inner, table: table, constraint: null, columns: null, entity: entity)

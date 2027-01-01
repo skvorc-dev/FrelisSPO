@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 FrankenSPO contributors. See LICENSE in the repository root.
+// Copyright (c) 2026 Frelis SPO contributors. See LICENSE in the repository root.
 // Contributed by the copyright holder under MIT, 2026-11-16, from a consumer project of the same owner.
 
 using System.Text;
