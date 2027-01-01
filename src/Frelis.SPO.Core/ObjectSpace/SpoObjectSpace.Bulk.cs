@@ -604,6 +604,7 @@ internal sealed partial class SpoObjectSpace
     {
         var running = block;
         var uncertain = false;
+        var failed = false;
         ISpoTransaction transaction;
         var savepoint = default(SpoSavepoint);
         if (running is null)
@@ -651,7 +652,15 @@ internal sealed partial class SpoObjectSpace
         catch (Exception failure) when (running is not null && !kept)
         {
             await UndoSavepointAsync(async, running, savepoint, failure);
+            if (LockError(failure) is { } typed)
+                throw typed;
             throw;
+        }
+        // D-86: a lock or transient error leaves a set or raw write as the typed one, as it leaves a read and a save.
+        catch (Exception failure) when (LockError(failure) is { } typed)
+        {
+            failed = true;
+            throw typed;
         }
         finally
         {
@@ -662,14 +671,14 @@ internal sealed partial class SpoObjectSpace
                     if (async) await transaction.DisposeAsync();
                     else transaction.Dispose();
                 }
-                catch when (uncertain)
+                catch when (uncertain || failed)
                 {
-                    // Cleanup must not hide the COMMIT error or keep the failed connection alive.
+                    // Cleanup must not hide the error of the write or the COMMIT, or keep the failed connection alive.
                 }
-                if (uncertain && opened is { } failed)
+                if (uncertain && opened is { } broken)
                 {
-                    if (rare is not { LinkedConnectionBorrowers: > 0 } && !HasBorrowingChild(failed))
-                        await GiveBackAsync(async, failed, useModelSource: true);
+                    if (rare is not { LinkedConnectionBorrowers: > 0 } && !HasBorrowingChild(broken))
+                        await GiveBackAsync(async, broken, useModelSource: true);
                     discarded = opened is not null;
                     if (model.SecurityChangeSinks.Count > 0 && uncertainWriteTypes is not null)
                     {

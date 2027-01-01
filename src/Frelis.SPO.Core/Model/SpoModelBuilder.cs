@@ -281,7 +281,7 @@ public sealed class SpoModelBuilder
     /// (SPO1033) instead, so no statement ever runs that the code did not ask for: load with <c>Include</c>, <c>ThenInclude</c>,
     /// <c>Load</c> or <c>LoadAsync</c>, which all still work.
     /// </para>
-    /// <para>The loads FrankenSPO runs itself are not affected by it.</para>
+    /// <para>The loads Frelis SPO runs itself are not affected by it.</para>
     /// </remarks>
     public SpoModelBuilder UseExplicitLoading()
     {
@@ -410,7 +410,7 @@ public sealed class SpoModelBuilder
     /// <param name="schema">The schema name, used as written. It is checked as an identifier when the model is activated (SPO1003).</param>
     /// <returns>This builder, for chaining.</returns>
     /// <remarks>
-    /// A class's <c>[SpoEntity(Schema = …)]</c> wins. A provider without schemas (SQLite) refuses the model (SPO1001). FrankenSPO's own
+    /// A class's <c>[SpoEntity(Schema = …)]</c> wins. A provider without schemas (SQLite) refuses the model (SPO1001). Frelis SPO's own
     /// system tables and views stay in the provider's default schema. Experimental (D-64).
     /// </remarks>
     public SpoModelBuilder UseSchema(string schema)
@@ -625,7 +625,7 @@ public sealed class SpoModelBuilder
     private Func<string?, IReadOnlyList<Frelis.SPO.Abstractions.Updates.SpoUpdateUnit>>? updateScopes;
 
     /// <summary>Tells the update which tenants or companies exist, so scripts and seeders of a model in tenant or company mode run once for each (D-187).</summary>
-    /// <param name="scopes">Called with the target key of a database resolved at run time, or null; returns the units of that database. FrankenSPO keeps no catalog of tenants: the application owns it.</param>
+    /// <param name="scopes">Called with the target key of a database resolved at run time, or null; returns the units of that database. Frelis SPO keeps no catalog of tenants: the application owns it.</param>
     /// <returns>This builder, for chaining.</returns>
     /// <remarks>Experimental (D-64). Without it, a model in tenant or company mode that has update scripts or seeders fails closed (SPO1363).</remarks>
     public SpoModelBuilder UseUpdateScopes(Func<string?, IReadOnlyList<Frelis.SPO.Abstractions.Updates.SpoUpdateUnit>> scopes)

@@ -33,7 +33,7 @@ public interface ISpoKeyMaintenance
     /// <para><b>Order:</b> hand the new root to the provider's store (the secret store) first, then call; the call needs the current root from the provider, and
     /// after the commit only the new one works. A key made by another instance in the same moments, under the old root it had cached, is the one hazard left:
     /// run this when no tenant saves, and run <see cref="CheckKeysAsync"/> and a read of the tenant's data afterwards.</para>
-    /// <para>Other instances drop their cached keys within their check interval of the commit. The new root is the caller's to keep: FrankenSPO keeps no copy
+    /// <para>Other instances drop their cached keys within their check interval of the commit. The new root is the caller's to keep: Frelis SPO keeps no copy
     /// outside the database option. A lost root key means lost data.</para>
     /// </remarks>
     /// <exception cref="ArgumentException">The key is not 32 bytes, or the reason is not valid.</exception>

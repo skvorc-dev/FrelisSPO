@@ -474,7 +474,7 @@ public sealed class SpoDataLayerOptions
 
     /// <summary>Chooses a provider the application created; the provider packages' <c>Use…</c> extensions call it.</summary>
     /// <param name="provider">The provider; it stays owned by the application and is never disposed with the factory (D-59).</param>
-    /// <param name="connectionString">The connection string, or null for a provider that owns its connection source. It never appears in a FrankenSPO message.</param>
+    /// <param name="connectionString">The connection string, or null for a provider that owns its connection source. It never appears in a Frelis SPO message.</param>
     /// <returns>These options, for chaining.</returns>
     public SpoDataLayerOptions UseProvider(ISpoProvider provider, string? connectionString)
     {

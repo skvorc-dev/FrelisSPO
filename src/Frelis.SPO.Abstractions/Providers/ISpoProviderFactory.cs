@@ -4,7 +4,7 @@ namespace Frelis.SPO.Abstractions.Providers;
 /// <remarks>
 /// <para>
 /// A provider package ships one factory and marks it with <see cref="SpoProviderFactoryAttribute"/>; the
-/// FrankenSPO generator then registers it in every project that references the package, without reflection.
+/// Frelis SPO generator then registers it in every project that references the package, without reflection.
 /// </para>
 /// <para>
 /// A factory fails closed: a setting key it does not know, or a value it cannot read, is an error that names the key and never

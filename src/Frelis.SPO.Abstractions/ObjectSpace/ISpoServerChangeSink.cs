@@ -1,7 +1,7 @@
 namespace Frelis.SPO.Abstractions.ObjectSpace;
 
 /// <summary>
-/// Receives the server changes of a commit (D-80, card P1.F11.2a; experimental, D-64): the values FrankenSPO's server side set, for a
+/// Receives the server changes of a commit (D-80, card P1.F11.2a; experimental, D-64): the values Frelis SPO's server side set, for a
 /// remote ObjectSpace to send back to its client.
 /// </summary>
 /// <remarks>

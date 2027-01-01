@@ -22,6 +22,7 @@ internal sealed partial class SpoObjectSpace
         public bool DeferReferenceCollectionMoves;
         public int? CommitMarker;
         public int LinkedConnectionBorrowers;
+        public Abstractions.Providers.ISpoConnection? LostConnection;
         public List<StagedSecurityEvent>? StagedSecurityEvents;
         public FileWork? Files;
         public SubjectPathPlan? SubjectPaths;

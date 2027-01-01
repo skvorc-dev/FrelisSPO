@@ -19,7 +19,7 @@ public enum SpoTraceEvent
     /// <summary>A commit wrote its changes (<see cref="ISpoTrace.Commit"/>): counts per operation and the duration. Not raised inside a transaction block, which commits later.</summary>
     CommitFinished = 1100,
 
-    /// <summary>A commit did not commit (<see cref="ISpoTrace.Commit"/>): the phase, FrankenSPO's error code and the exception type. A cancelled call is not a failure and raises nothing.</summary>
+    /// <summary>A commit did not commit (<see cref="ISpoTrace.Commit"/>): the phase, Frelis SPO's error code and the exception type. A cancelled call is not a failure and raises nothing.</summary>
     CommitFailed = 1101,
 
     /// <summary>The trace implementation threw during an earlier call; reported once, on the next call (<see cref="ISpoTrace.Error"/>).</summary>

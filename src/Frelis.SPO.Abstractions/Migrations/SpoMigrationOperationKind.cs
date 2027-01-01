@@ -61,7 +61,7 @@ public enum SpoMigrationOperationKind
     UnmarkCompanyOwned,
 
     /// <summary>
-    /// Turns company mode on for an existing counter table (D-159): FrankenSPO's <c>spo_sequence</c> gets the company column behind the
+    /// Turns company mode on for an existing counter table (D-159): Frelis SPO's <c>spo_sequence</c> gets the company column behind the
     /// tenant column, with no company for the counters that are there. Experimental (D-64).
     /// </summary>
     EnableCompanyMode,

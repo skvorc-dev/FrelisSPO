@@ -7,7 +7,7 @@ namespace Frelis.SPO.Core.Audit;
 
 /// <summary>
 /// The five system tables of the audit trail (D-92, card P1.F15.2): <c>spo_audit</c>, <c>spo_audit_value</c>, <c>spo_audit_seal</c>,
-/// <c>spo_audit_read</c>, and <c>spo_audit_read_key</c>, in FrankenSPO-owned migration streams.
+/// <c>spo_audit_read</c>, and <c>spo_audit_read_key</c>, in Frelis SPO-owned migration streams.
 /// </summary>
 internal static class AuditTables
 {

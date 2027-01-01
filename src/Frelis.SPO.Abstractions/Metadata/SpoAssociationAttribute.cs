@@ -28,7 +28,7 @@ public sealed class SpoAssociationAttribute : Attribute
     public string Name { get; }
 
     /// <summary>Whether at most one row refers to a given target, which makes a reference one-to-one. Only on a reference (SPO0051).</summary>
-    /// <remarks>FrankenSPO does not check an existing database for a unique constraint.</remarks>
+    /// <remarks>Frelis SPO does not check an existing database for a unique constraint.</remarks>
     public bool Unique { get; set; }
 
     /// <summary>Whether a reference gets the default non-unique index on its key column (default true). Set false to opt out; only on a non-unique reference (SPO0094).</summary>

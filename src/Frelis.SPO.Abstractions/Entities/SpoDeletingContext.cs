@@ -7,7 +7,7 @@ namespace Frelis.SPO.Abstractions.Entities;
 /// <remarks>
 /// <para>
 /// One context is reused for every object of a pass, so do not keep it beyond the hook call that received it. Only the framework creates
-/// it. Rejection codes and messages are the application's own strings; FrankenSPO neither interprets nor translates them.
+/// it. Rejection codes and messages are the application's own strings; Frelis SPO neither interprets nor translates them.
 /// </para>
 /// <para>
 /// A commit runs <c>OnDeleting</c> once per attempt for every saved object that is pending delete, in the passes of the saving

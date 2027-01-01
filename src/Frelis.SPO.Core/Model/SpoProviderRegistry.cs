@@ -6,7 +6,7 @@ namespace Frelis.SPO.Core.Model;
 
 /// <summary>The provider factories a data layer can choose by key (D-85, card P1.F9.2).</summary>
 /// <remarks>
-/// Experimental (D-64). The FrankenSPO generator fills it: every project that references a provider package registers that
+/// Experimental (D-64). The Frelis SPO generator fills it: every project that references a provider package registers that
 /// package's factory in a module initializer, with a direct <c>new</c>, so no reflection or assembly scanning is involved. A model
 /// library and the application may both register the same factory; that is harmless. Safe to use from several threads.
 /// </remarks>

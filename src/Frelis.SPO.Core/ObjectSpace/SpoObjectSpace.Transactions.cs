@@ -369,6 +369,9 @@ internal sealed partial class SpoObjectSpace
                 catch when (failed)
                 {
                 }
+            // Before the deferred audit events and before another run of the block: both need a connection that works.
+            if (!disposed)
+                await RootSpace.ReleaseLostConnectionAsync(async);
             RaiseRestoredReadBackEvents(restoredReads); // card P1.CR.2: the block is over, so a handler finds a free ObjectSpace
             // D-92, card P1.F15.5: write deferred security audit events on the same connection now that the block's transaction has ended.
             if (running?.SecurityAudits is { Count: > 0 } deferredAudits && connection is not null && !disposed)

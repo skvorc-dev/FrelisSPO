@@ -4,7 +4,7 @@ using System.Runtime.CompilerServices;
 namespace Frelis.SPO.Abstractions.Entities;
 
 /// <summary>
-/// The one place FrankenSPO makes a Guid: a version-7 Guid (RFC 9562) that is larger than every one made before it from the same clock in this
+/// The one place Frelis SPO makes a Guid: a version-7 Guid (RFC 9562) that is larger than every one made before it from the same clock in this
 /// process, also within one millisecond (§6.2, a counter in <c>rand_a</c>), so rows ordered by such a key keep the order they were made in.
 /// </summary>
 /// <remarks>

@@ -201,7 +201,7 @@ public sealed class EntityMetadata
     /// <remarks>
     /// Set by the generator from <c>[System.ComponentModel.DefaultProperty(nameof(X))]</c> on the class, or on the nearest parent
     /// that declares one (a class's own attribute wins); always a persistent property of the class or its chain. Null when none is
-    /// declared, and on hand-written metadata unless it sets one. FrankenSPO itself does not use it yet and never puts it into an
+    /// declared, and on hand-written metadata unless it sets one. Frelis SPO itself does not use it yet and never puts it into an
     /// error text. Experimental (D-64, D-74).
     /// </remarks>
     public string? DefaultProperty { get; init; }

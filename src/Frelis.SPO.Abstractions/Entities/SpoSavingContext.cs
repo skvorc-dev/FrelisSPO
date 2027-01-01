@@ -9,7 +9,7 @@ namespace Frelis.SPO.Abstractions.Entities;
 /// <remarks>
 /// <para>
 /// One context is reused for every object of a saving pass, so do not keep it, or a <see cref="ChangedProperties"/> enumerator, beyond the
-/// hook call that received it. Only the framework creates it. Rejection codes and messages are the application's own strings; FrankenSPO
+/// hook call that received it. Only the framework creates it. Rejection codes and messages are the application's own strings; Frelis SPO
 /// neither interprets nor translates them.
 /// </para>
 /// <para>

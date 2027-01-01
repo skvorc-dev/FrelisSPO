@@ -19,7 +19,7 @@ internal static class MigrationCodeWriter
         var losesData = operations.Any(static o => o.LosesData);
         var usesSchema = operations.Any(static o => o.Column is not null || o.Columns.Count > 0 || o.Condition is not null);
         var code = new StringBuilder();
-        code.Append("// Scaffolded by FrankenSPO from the model. Review it, then commit it with its snapshot file.\n");
+        code.Append("// Scaffolded by Frelis SPO from the model. Review it, then commit it with its snapshot file.\n");
         if (operations.Any(static o => o.Kind is SpoMigrationOperationKind.EnableTenantMode or SpoMigrationOperationKind.MarkCompanyOwned || o.EntityIds.Count > 0))
             code.Append("using System;\n");
         code.Append("using Frelis.SPO.Abstractions.Migrations;\n");

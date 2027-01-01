@@ -364,7 +364,7 @@ internal sealed class QueryFilterSeam
             CoreMessages.QueryFilterEntityMismatch(source.GetType().Name, filter.EntityType!.Name, info.Metadata.ClrName)) { EntityName = info.Metadata.ClrName }; // Safe: a filter without an entity type fits any entity
     }
 
-    /// <summary>Whether <paramref name="filter"/> fits the entity named <paramref name="clrName"/>: built for it, for a base class of FrankenSPO, or for none.</summary>
+    /// <summary>Whether <paramref name="filter"/> fits the entity named <paramref name="clrName"/>: built for it, for a base class of Frelis SPO, or for none.</summary>
     internal static bool BuiltFor(SpoFilter filter, string clrName) =>
         filter.EntityType is not { } type
         || string.Equals(type.FullName?.Replace('+', '.'), clrName, StringComparison.Ordinal)

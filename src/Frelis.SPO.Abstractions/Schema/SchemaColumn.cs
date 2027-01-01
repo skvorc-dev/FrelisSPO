@@ -75,7 +75,7 @@ public sealed record SchemaColumn(
     public int? MaxLength { get; init; }
 
     /// <summary>The collation of a <see cref="SpoStorageType.String"/> column from <c>[SpoCollation]</c>: <c>unicode</c> or a culture name; null for the provider's default (D-154).</summary>
-    /// <remarks>On SQLite the column gets the matching FrankenSPO collation, and the schema check compares it.</remarks>
+    /// <remarks>On SQLite the column gets the matching Frelis SPO collation, and the schema check compares it.</remarks>
     public string? Collation { get; init; }
 
     /// <summary>Whether <see cref="Collation"/> ignores case (D-154); false without a collation.</summary>

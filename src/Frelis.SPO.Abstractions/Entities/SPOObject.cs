@@ -10,7 +10,7 @@ namespace Frelis.SPO.Abstractions.Entities;
 /// <see cref="CreatedBy"/>, <see cref="ModifiedBy"/> and <see cref="DeletedBy"/> hold the user id of the execution context at save time, or null
 /// when it has none; they are text of at most 250 characters (SPO1077). With built-in security (<c>UseSecurity</c>, card P1.F14.2) a
 /// <see cref="Guid"/> id column sits next to each of them: <see cref="CreatedById"/>, <see cref="ModifiedById"/> and <see cref="DeletedById"/>.
-/// <see cref="Id"/> and every field of this class are filled by FrankenSPO, so their setters are protected (D-125): only the entity's own
+/// <see cref="Id"/> and every field of this class are filled by Frelis SPO, so their setters are protected (D-125): only the entity's own
 /// code may assign them, for example a method that imports existing data; a commit still refuses a system field that was changed
 /// this way on a saved object where a save alone sets it (SPO1083). A class that needs a public <c>Id</c> setter derives from
 /// <see cref="SPOLiteObject{TKey}"/>.
@@ -77,7 +77,7 @@ public abstract class SPOObject<TKey> : SPOLiteObject<TKey>
 
     /// <summary>The primary key. Only the entity's own code may set it (D-125).</summary>
     /// <remarks>
-    /// FrankenSPO fills a <see cref="Guid"/> key with a UUIDv7 when the object is created or added. A key the application chooses (a
+    /// Frelis SPO fills a <see cref="Guid"/> key with a UUIDv7 when the object is created or added. A key the application chooses (a
     /// <see cref="string"/>, <see cref="int"/> or <see cref="long"/> key, or an existing <see cref="Guid"/>) is given to
     /// <c>CreateObject&lt;T&gt;(key)</c> of the ObjectSpace. The setter is protected for the entity's own code, under the rules of
     /// <see cref="SPOLiteObject{TKey}.Id"/> (SPO1072, SPO1073, SPO1078). An entity that needs a public <c>Id</c> setter derives from

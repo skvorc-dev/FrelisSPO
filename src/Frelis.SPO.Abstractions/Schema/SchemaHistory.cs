@@ -6,7 +6,7 @@ namespace Frelis.SPO.Abstractions.Schema;
 
 /// <summary>The migration history of a database: the table that records it, the state the model expects, and the check of that state (D-68, MG-03).</summary>
 /// <remarks>
-/// The table is <c>&lt;application prefix&gt;spo_migrations</c> and is written only by FrankenSPO. The check reads the history rows only and does not
+/// The table is <c>&lt;application prefix&gt;spo_migrations</c> and is written only by Frelis SPO. The check reads the history rows only and does not
 /// introspect the model's tables; the full structure check is the verify step of a later card. Experimental until the migration cards land.
 /// </remarks>
 internal sealed class SchemaHistory
@@ -27,7 +27,7 @@ internal sealed class SchemaHistory
     /// <param name="tableName">The full table name, prefix included; Core has validated it as a SQL identifier.</param>
     /// <param name="streams">The streams of the model, each with the state it expects.</param>
     /// <param name="installedAt">The time an install row is stamped with (the model's clock, D-35).</param>
-    /// <param name="frameworkVersion">The FrankenSPO version that writes the rows.</param>
+    /// <param name="frameworkVersion">The Frelis SPO version that writes the rows.</param>
     public SchemaHistory(string tableName, IEnumerable<SchemaHistoryStream> streams, DateTimeOffset installedAt, string frameworkVersion)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(tableName);
@@ -61,7 +61,7 @@ internal sealed class SchemaHistory
     public IReadOnlyList<SchemaHistoryBaseline> Baselines { get; init; } = [];
 
     /// <summary>
-    /// FrankenSPO's own tables of the model (counter, type and request log tables), each with the built-in stream that creates it. Adoption
+    /// Frelis SPO's own tables of the model (counter, type and request log tables), each with the built-in stream that creates it. Adoption
     /// checks the ones that already exist and stamps their streams too (D-175), so their create migrations do not run on a table that is there.
     /// </summary>
     public IReadOnlyList<SchemaHistoryBuiltIn> BuiltInTables { get; init; } = [];
@@ -103,7 +103,7 @@ internal sealed class SchemaHistory
     /// <summary>The time an install row is stamped with, as UTC text (<c>yyyy-MM-ddTHH:mm:ss.ffffffZ</c>).</summary>
     public string AppliedAt { get; }
 
-    /// <summary>The FrankenSPO version recorded in the rows it writes.</summary>
+    /// <summary>The Frelis SPO version recorded in the rows it writes.</summary>
     public string FrameworkVersion { get; }
 
     /// <summary>One <c>install</c> row per stream, stamped with the stream's current model hash (migrations.md, History table).</summary>
@@ -390,7 +390,7 @@ internal sealed record SpoHistoryRow(string Stream, long Version, string ModelHa
 /// <param name="Source">The adoption source, or null.</param>
 internal sealed record SchemaHistoryBaseline(string Stream, long Version, string Name, IReadOnlyList<SchemaTable> Tables, string SnapshotHash, SpoAdoptionSource? Source);
 
-/// <summary>A table FrankenSPO owns (counter, type or request log table) and the built-in stream whose migrations create it (D-175).</summary>
+/// <summary>A table Frelis SPO owns (counter, type or request log table) and the built-in stream whose migrations create it (D-175).</summary>
 /// <param name="Stream">The built-in stream ID.</param>
 /// <param name="Table">The table as the model has it: the application prefix and, for the counter table, the hidden tenant and company columns.</param>
 internal sealed record SchemaHistoryBuiltIn(string Stream, SchemaTable Table);
@@ -422,7 +422,7 @@ internal sealed record SchemaHistoryMigration(string Stream, long Version, strin
 /// <param name="Additive">Whether the migration only adds.</param>
 /// <param name="State">The row state: <c>applied</c>, or <c>unrecorded</c> on an install row until its update scripts are recorded.</param>
 /// <param name="AppliedAt">The time, as UTC text.</param>
-/// <param name="FrameworkVersion">The FrankenSPO version that wrote the row.</param>
+/// <param name="FrameworkVersion">The Frelis SPO version that wrote the row.</param>
 /// <param name="DurationMs">How long the migration took, in milliseconds.</param>
 internal sealed record SchemaHistoryRecord(string Stream, long Version, string Name, string Kind, string? AdoptedFrom, string Checksum,
     string ModelHash, bool Additive, string State, string AppliedAt, string FrameworkVersion, long DurationMs);

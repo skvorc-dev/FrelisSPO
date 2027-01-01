@@ -3,7 +3,7 @@ using System.Collections;
 namespace Frelis.SPO.Abstractions.Entities;
 
 /// <summary>The non-generic base of <see cref="SpoCollection{T}"/>: what the framework needs without knowing the element type (D-83).</summary>
-/// <remarks>It cannot be derived from outside FrankenSPO. Experimental (D-64).</remarks>
+/// <remarks>It cannot be derived from outside Frelis SPO. Experimental (D-64).</remarks>
 public abstract class SpoCollection
 {
     private protected SpoCollection(SPOLiteObject owner, string propertyName, string associationName, bool loaded)

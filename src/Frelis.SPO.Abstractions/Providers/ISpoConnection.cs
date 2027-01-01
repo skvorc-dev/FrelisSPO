@@ -30,7 +30,7 @@ public interface ISpoConnection : IDisposable, IAsyncDisposable
     /// <param name="cancellationToken">Cancels the call before it starts.</param>
     Task<ISpoTransaction> BeginTransactionAsync(CancellationToken cancellationToken);
 
-    /// <summary>Starts a transaction with what FrankenSPO asks of it, the lock wait first of all (D-86).</summary>
+    /// <summary>Starts a transaction with what Frelis SPO asks of it, the lock wait first of all (D-86).</summary>
     /// <param name="start">The wishes for this transaction.</param>
     /// <remarks>
     /// The default implementation starts a plain transaction and the provider's own lock wait applies; it
@@ -40,7 +40,7 @@ public interface ISpoConnection : IDisposable, IAsyncDisposable
     ISpoTransaction BeginTransaction(SpoTransactionStart start) =>
         start.Isolation is null ? BeginTransaction() : throw new SpoCapabilityMissingException(SpoCapability.TransactionIsolation, GetType().Name);
 
-    /// <summary>Starts a transaction with what FrankenSPO asks of it; the async twin of <see cref="BeginTransaction(SpoTransactionStart)"/>.</summary>
+    /// <summary>Starts a transaction with what Frelis SPO asks of it; the async twin of <see cref="BeginTransaction(SpoTransactionStart)"/>.</summary>
     /// <param name="start">The wishes for this transaction.</param>
     /// <param name="cancellationToken">Cancels the call before it starts.</param>
     Task<ISpoTransaction> BeginTransactionAsync(SpoTransactionStart start, CancellationToken cancellationToken) =>

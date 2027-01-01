@@ -41,7 +41,7 @@ public enum SpoSchemaMismatchKind
     TypeRowDiffers,
 
     /// <summary>
-    /// An index uses a FrankenSPO collation (D-154) whose collation data (ICU) changed since the index was built, or whose version the database
+    /// An index uses a Frelis SPO collation (D-154) whose collation data (ICU) changed since the index was built, or whose version the database
     /// has no record of, so the index may be in the wrong order. Reported by <c>CheckOnly</c>; <c>CreateOrCheck</c> rebuilds the index and records
     /// the version. The difference names the table and the index.
     /// </summary>

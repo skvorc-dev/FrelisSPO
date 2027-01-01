@@ -97,7 +97,7 @@ public sealed class SpoTraceCommand
                 SpoActivities.Fail(command.span, exception);
                 command.span.Dispose();
             }
-            SpoActivities.Fail(command.operation, exception, recordEvent: false); // the call that owns the span records the exception once, with FrankenSPO's code
+            SpoActivities.Fail(command.operation, exception, recordEvent: false); // the call that owns the span records the exception once, with Frelis SPO's code
         }
         return false;
     }

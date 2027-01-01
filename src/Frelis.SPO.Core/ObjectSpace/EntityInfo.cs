@@ -870,7 +870,7 @@ internal sealed class EntityInfo
         KeyColumns.Count == 1 ? IdKey.OfBoxed(row[KeyColumns[0]]!) : IdKey.From(KeyOf(row));
 
     /// <summary>The key of the entity for an identity-map lookup; false when a key value is null, which no tracked object can have.</summary>
-    /// <remarks>An empty string is a key here: a row written outside FrankenSPO may have it, and the object loaded from it is tracked with it.</remarks>
+    /// <remarks>An empty string is a key here: a row written outside Frelis SPO may have it, and the object loaded from it is tracked with it.</remarks>
     public bool TryKeyOf(object entity, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out SpoKeyValue? key)
     {
         for (var i = 0; i < KeyColumns.Count; i++)

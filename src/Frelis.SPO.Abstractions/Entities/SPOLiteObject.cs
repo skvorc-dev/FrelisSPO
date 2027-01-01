@@ -9,7 +9,7 @@ using Frelis.SPO.Abstractions.Resources;
 
 namespace Frelis.SPO.Abstractions.Entities;
 
-/// <summary>The non-generic root of every FrankenSPO entity: change tracking in the setter (D-76, D-106, D-110).</summary>
+/// <summary>The non-generic root of every Frelis SPO entity: change tracking in the setter (D-76, D-106, D-110).</summary>
 /// <remarks>
 /// <para>
 /// It cannot be derived from directly: an entity derives from <see cref="SPOLiteObject{TKey}"/>, <see cref="SPOObject{TKey}"/> or

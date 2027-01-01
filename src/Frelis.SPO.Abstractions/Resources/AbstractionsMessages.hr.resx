@@ -202,7 +202,7 @@
     <comment>Error codes: SPO1053</comment>
   </data>
   <data name="MigrationOperationNeedsTableRebuild" xml:space="preserve">
-    <value>{0} ne može izvršiti operaciju {1} nad stupcem '{3}' tablice '{2}' bez ponovne izgradnje tablice, što FrankenSPO još ne podržava. Ništa nije promijenjeno; kod ovog pružatelja umjesto toga dodajte stupac koji dopušta null, kopirajte i obrišite.</value>
+    <value>{0} ne može izvršiti operaciju {1} nad stupcem '{3}' tablice '{2}' bez ponovne izgradnje tablice, što Frelis SPO još ne podržava. Ništa nije promijenjeno; kod ovog pružatelja umjesto toga dodajte stupac koji dopušta null, kopirajte i obrišite.</value>
     <comment>Error codes: SPO1141</comment>
   </data>
   <data name="MigrationOperationKeyTooLong" xml:space="preserve">
@@ -214,7 +214,7 @@
     <comment>Error codes: SPO1151</comment>
   </data>
   <data name="MigrationOperationTableNotConvertible" xml:space="preserve">
-    <value>{0} ne može ponovno izgraditi tablicu '{2}' za promjenu načina rada sa zakupcima: '{3}' je dio koji FrankenSPO ne gradi ponovno (indeks nad izrazom, stupac s provjerom ili izračunati stupac, ili strani ključ prema tablici izvan promjene). Ništa nije promijenjeno.</value>
+    <value>{0} ne može ponovno izgraditi tablicu '{2}' za promjenu načina rada sa zakupcima: '{3}' je dio koji Frelis SPO ne gradi ponovno (indeks nad izrazom, stupac s provjerom ili izračunati stupac, ili strani ključ prema tablici izvan promjene). Ništa nije promijenjeno.</value>
     <comment>Error codes: SPO1152</comment>
   </data>
   <data name="MigrationOperationDuplicateRows" xml:space="preserve">
@@ -266,7 +266,7 @@
     <comment>Error codes: SPO1060</comment>
   </data>
   <data name="ApplicationConnectionClosed" xml:space="preserve">
-    <value>{0}: veza nije otvorena. Otvorite je prije otvaranja ObjectSpacea nad njom; FrankenSPO nikad ne otvara niti zatvara vezu koju nije sam stvorio.</value>
+    <value>{0}: veza nije otvorena. Otvorite je prije otvaranja ObjectSpacea nad njom; Frelis SPO nikad ne otvara niti zatvara vezu koju nije sam stvorio.</value>
     <comment>Error codes: SPO1062</comment>
   </data>
   <data name="ApplicationConnectionTransactionMismatch" xml:space="preserve">
@@ -274,7 +274,7 @@
     <comment>Error codes: SPO1063</comment>
   </data>
   <data name="ApplicationConnectionSettingsNotApplied" xml:space="preserve">
-    <value>{0}: veza nije postavljena kako FrankenSPO treba (provjera stranih ključeva je isključena) i ne može se promijeniti unutar otvorene transakcije. Uključite je prije početka transakcije.</value>
+    <value>{0}: veza nije postavljena kako Frelis SPO treba (provjera stranih ključeva je isključena) i ne može se promijeniti unutar otvorene transakcije. Uključite je prije početka transakcije.</value>
     <comment>Error codes: SPO1064</comment>
   </data>
   <data name="MigrationStateBelowOldest" xml:space="preserve">
@@ -502,7 +502,7 @@
     <comment>Error codes: SPO1362</comment>
   </data>
   <data name="UpdateErrorScopeSourceMissing" xml:space="preserve">
-    <value>Modul '{0}' ima skripte ažuriranja ili seedere, a model je u načinu najmoprimca ili tvrtke, ali podatkovni sloj nema izvor opsega ažuriranja (UseUpdateScopes): FrankenSPO ne može znati koji najmoprimci ili tvrtke postoje.</value>
+    <value>Modul '{0}' ima skripte ažuriranja ili seedere, a model je u načinu najmoprimca ili tvrtke, ali podatkovni sloj nema izvor opsega ažuriranja (UseUpdateScopes): Frelis SPO ne može znati koji najmoprimci ili tvrtke postoje.</value>
     <comment>Error codes: SPO1363</comment>
   </data>
   <data name="UpdateErrorPending" xml:space="preserve">
@@ -533,7 +533,7 @@
     <comment>Error codes: SPO1600</comment>
   </data>
   <data name="FileWithoutObjectSpace" xml:space="preserve">
-    <value>Za ovo je potrebna datoteka koja pripada FrankenSPO ObjectSpaceu.</value>
+    <value>Za ovo je potrebna datoteka koja pripada Frelis SPO ObjectSpaceu.</value>
   </data>
   <data name="KeyTextInvalid" xml:space="preserve">
     <value>Ulaz se ne može pretvoriti u tekst jednostupčanog ključa ni iz njega (SPO1505).</value>

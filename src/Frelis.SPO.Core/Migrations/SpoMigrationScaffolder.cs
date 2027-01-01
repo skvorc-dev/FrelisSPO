@@ -105,7 +105,7 @@ public static class SpoMigrationScaffolder
     private static string Script(IReadOnlyList<string> lines, SpoMigrationScaffoldOptions options, string provider, bool losesData)
     {
         var text = new StringBuilder();
-        text.Append("-- FrankenSPO migration script: stream '").Append(options.Stream).Append("', version ").Append(options.Version)
+        text.Append("-- Frelis SPO migration script: stream '").Append(options.Stream).Append("', version ").Append(options.Version)
             .Append(", '").Append(options.Name).Append("', for ").Append(provider).Append(".\n");
         text.Append("-- Scaffolded from the model for review. It writes no row to the migration history: Migrate records the migration when it applies it.\n");
         if (losesData)

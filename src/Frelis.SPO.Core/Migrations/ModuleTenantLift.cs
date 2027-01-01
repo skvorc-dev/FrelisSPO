@@ -12,7 +12,7 @@ namespace Frelis.SPO.Core.Migrations;
 /// <remarks>
 /// <para>
 /// A module's migrations are written without knowing whether the application turns tenant mode on, so they are written in the plain
-/// shape (the module's own scaffold). In a tenant-mode model FrankenSPO renders them in the tenant shape, exactly as the schema builder
+/// shape (the module's own scaffold). In a tenant-mode model Frelis SPO renders them in the tenant shape, exactly as the schema builder
 /// and the application's scaffold write it after a switch: a created table gets the hidden tenant column first (the model's Guid format,
 /// not null) and its primary key, unique keys and foreign keys lead with it; a foreign key added with a column becomes composite; an index
 /// leads with the tenant column, and an index named by the convention gets the convention's tenant name, so replay equals create. A drop

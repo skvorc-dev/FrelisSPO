@@ -4,7 +4,7 @@ using Frelis.SPO.Abstractions.Resources;
 namespace Frelis.SPO.Abstractions.Query;
 
 /// <summary>
-/// The criteria model of FrankenSPO (card P1.F10.6a, D-88, D-91): an immutable condition over one entity's stored fields, references and
+/// The criteria model of Frelis SPO (card P1.F10.6a, D-88, D-91): an immutable condition over one entity's stored fields, references and
 /// reference keys, with named values of the execution context (<see cref="SpoFilterContext"/>).
 /// </summary>
 /// <remarks>

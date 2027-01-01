@@ -5,7 +5,7 @@ namespace Frelis.SPO.Abstractions.ObjectSpace;
 /// <summary>The arguments of <c>ISpoObjectSpace.ObjectChanged</c>: one real change of a persistent property of a tracked object.</summary>
 /// <remarks>
 /// Raised after the object's own <c>OnChanged</c> and <c>PropertyChanged</c>; never while the object loads and never for a value
-/// FrankenSPO writes itself (stamps, version, generated key). Experimental (D-64, D-79).
+/// Frelis SPO writes itself (stamps, version, generated key). Experimental (D-64, D-79).
 /// </remarks>
 public sealed class SpoObjectChangedEventArgs : EventArgs
 {

@@ -115,6 +115,10 @@ internal sealed partial class SpoObjectSpace
             var rows = await PieceRowsAsync(async, info, fileId, seq, info.FindColumnByNumber(FilesModule.ContentDataNumber), ct);
             return rows.Count == 0 ? null : rows[0][0] as byte[];
         }
+        catch (Exception failure) when (LockError(failure) is { } typed)
+        {
+            throw typed;
+        }
         finally
         {
             Leave(nested);
@@ -164,6 +168,10 @@ internal sealed partial class SpoObjectSpace
             var places = (await PieceRowsAsync(async, info, fileId, null, column, ct)).Select(static row => Convert.ToInt32(row[0], System.Globalization.CultureInfo.InvariantCulture)).ToList();
             places.Sort();
             return places;
+        }
+        catch (Exception failure) when (LockError(failure) is { } typed)
+        {
+            throw typed;
         }
         finally
         {

@@ -10,7 +10,7 @@ namespace Frelis.SPO.Core.Diagnostics;
 /// <param name="Purged">Objects purged.</param>
 /// <param name="Elapsed">The time from the start of the call to its end.</param>
 /// <param name="FailedPhase">The phase a failed commit reached; null for a commit that was written.</param>
-/// <param name="ErrorCode">FrankenSPO's stable code of the failure (for example <c>SPO1014</c>); null when the exception has none, and for success.</param>
+/// <param name="ErrorCode">Frelis SPO's stable code of the failure (for example <c>SPO1014</c>); null when the exception has none, and for success.</param>
 /// <param name="ExceptionType">The type of the exception, never the exception itself: its text, or a driver's inside it, may quote a value.</param>
 /// <remarks>Experimental (D-64).</remarks>
 public readonly record struct SpoTraceCommit(

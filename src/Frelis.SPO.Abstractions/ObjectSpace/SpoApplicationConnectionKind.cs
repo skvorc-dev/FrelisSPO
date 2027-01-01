@@ -7,6 +7,6 @@ public enum SpoApplicationConnectionKind
     Closed,
     /// <summary>The transaction belongs to another connection, or is no longer active (SPO1063).</summary>
     TransactionMismatch,
-    /// <summary>The connection is not set up as FrankenSPO needs and cannot be fixed inside the open transaction (SPO1064).</summary>
+    /// <summary>The connection is not set up as Frelis SPO needs and cannot be fixed inside the open transaction (SPO1064).</summary>
     SettingsNotApplied,
 }

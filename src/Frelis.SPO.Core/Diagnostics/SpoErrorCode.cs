@@ -6,10 +6,10 @@ using Frelis.SPO.Core.ObjectSpace;
 
 namespace Frelis.SPO.Core.Diagnostics;
 
-/// <summary>FrankenSPO's stable code of an exception, for the trace: the code and nothing else of the exception.</summary>
+/// <summary>Frelis SPO's stable code of an exception, for the trace: the code and nothing else of the exception.</summary>
 internal static class SpoErrorCode
 {
-    /// <summary>The code, or null for an exception that is not FrankenSPO's own or carries none (a driver exception is never looked into).</summary>
+    /// <summary>The code, or null for an exception that is not Frelis SPO's own or carries none (a driver exception is never looked into).</summary>
     public static string? Of(Exception exception) => exception switch
     {
         SpoObjectSpaceException e => e.Code,

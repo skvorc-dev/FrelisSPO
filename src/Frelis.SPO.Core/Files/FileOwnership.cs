@@ -39,7 +39,7 @@ internal static class FileOwnership
     private const int HeightNumber = 11;
 
     /// <summary>
-    /// Whether a field of a class under <paramref name="root"/> is one FrankenSPO fills in a file row: the size, the hash, the store and the owner,
+    /// Whether a field of a class under <paramref name="root"/> is one Frelis SPO fills in a file row: the size, the hash, the store and the owner,
     /// and the pixels of an image.
     /// </summary>
     public static bool IsSetByServer(Guid root, int field) =>

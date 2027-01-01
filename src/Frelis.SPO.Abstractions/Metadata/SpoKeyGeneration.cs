@@ -4,7 +4,7 @@ namespace Frelis.SPO.Abstractions.Metadata;
 /// <remarks>Experimental (D-64).</remarks>
 public enum SpoKeyGeneration
 {
-    /// <summary>The application assigns the key; an empty <c>Guid</c> key is filled by FrankenSPO.</summary>
+    /// <summary>The application assigns the key; an empty <c>Guid</c> key is filled by Frelis SPO.</summary>
     Application,
 
     /// <summary>The database generates the key at insert (<see cref="SpoDatabaseKeyAttribute"/>).</summary>
