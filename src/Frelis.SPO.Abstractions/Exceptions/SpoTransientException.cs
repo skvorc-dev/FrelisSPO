@@ -16,7 +16,7 @@ public sealed class SpoTransientException : Exception
     /// <summary>The stable error code.</summary>
     public const string ErrorCode = "SPO1260";
 
-    /// <summary>Maps a provider error to a localized FrankenSPO exception.</summary>
+    /// <summary>Maps a provider error to a localized Frelis SPO exception.</summary>
     /// <param name="innerException">The original provider exception, retained for local diagnostics.</param>
     /// <param name="phase">Whether the failure happened before sending the operation, if known.</param>
     public SpoTransientException(Exception? innerException = null, SpoTransientPhase phase = SpoTransientPhase.AfterSend)

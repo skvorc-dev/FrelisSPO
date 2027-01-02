@@ -4,7 +4,7 @@ namespace Frelis.SPO.Abstractions.Files;
 /// <remarks>
 /// <para>
 /// Experimental (D-64). A store is registered with <c>UseFileStorage</c>. It receives opaque content ids, which may differ from
-/// the file's logical id after a key rotation. It receives no file names. FrankenSPO checks the bytes the store reads, reads
+/// the file's logical id after a key rotation. It receives no file names. Frelis SPO checks the bytes the store reads, reads
 /// the content back after a write and refuses a copy that differs.
 /// </para>
 /// <para>

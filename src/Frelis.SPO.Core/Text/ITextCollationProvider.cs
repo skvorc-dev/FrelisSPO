@@ -1,6 +1,6 @@
 namespace Frelis.SPO.Core.Text;
 
-/// <summary>A provider that keeps FrankenSPO collations (D-154): SQLite registers them on its connections, PostgreSQL and SQL Server map
+/// <summary>A provider that keeps Frelis SPO collations (D-154): SQLite registers them on its connections, PostgreSQL and SQL Server map
 /// them to native collations in their schema (card P1.F18.20).</summary>
 internal interface ITextCollationProvider
 {

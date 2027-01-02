@@ -35,6 +35,10 @@ internal sealed partial class SpoObjectSpace
             RefreshFromRow(tracked, row);
             return true;
         }
+        catch (Exception failure) when (LockError(failure) is { } typed)
+        {
+            throw typed;
+        }
         finally
         {
             if (!nested)

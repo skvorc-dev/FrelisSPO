@@ -4,7 +4,7 @@ using Frelis.SPO.Provider.SqlServer.Resources;
 namespace Frelis.SPO.Provider.SqlServer;
 
 /// <summary>
-/// Creates a missing database the way FrankenSPO needs it: the binary collation, <c>READ_COMMITTED_SNAPSHOT</c> and snapshot isolation
+/// Creates a missing database the way Frelis SPO needs it: the binary collation, <c>READ_COMMITTED_SNAPSHOT</c> and snapshot isolation
 /// on, before first use (card P1.F12.1). An existing database is never altered.
 /// </summary>
 /// <remarks>

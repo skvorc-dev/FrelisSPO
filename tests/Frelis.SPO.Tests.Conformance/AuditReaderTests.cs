@@ -92,6 +92,99 @@ public abstract class AuditReaderTests(ProviderFixture fixture) : ConformanceTes
         Assert.False(await AuditReader.HasPermissionAsync(false, model, context, false, SpoAuditPermission.Impersonate, default));
     }
 
+    [ConformanceTheory]
+    [InlineData("root", false)]
+    [InlineData("nested", false)]
+    [InlineData("linked", false)]
+    [InlineData("root", true)]
+    [InlineData("nested", true)]
+    [InlineData("linked", true)]
+    public async Task AuditAccessRequiresAnIdentifiedUser(string kind, bool explicitBlankUser)
+    {
+        var access = new IdentifiedAuditAccess();
+        var trace = new RecordingTrace();
+        using var factory = ContextAuditFactory(access, trace);
+        await factory.ActivateAsync();
+        using var root = explicitBlankUser
+            ? factory.CreateObjectSpace(new SpoObjectSpaceOptions { Context = SpoExecutionContext.Create(b => b.UserId = " ") })
+            : factory.CreateObjectSpace();
+        using var branch = AuditBranch(root, kind);
+        var space = branch ?? root;
+        trace.Clear();
+
+        Assert.Equal(SpoObjectSpaceException.AuditAccessDenied,
+            Assert.Throws<SpoObjectSpaceException>(() => space.Audit.Query().Count()).Code);
+        Assert.Equal(SpoObjectSpaceException.AuditAccessDenied,
+            (await Assert.ThrowsAsync<SpoObjectSpaceException>(() => space.Audit.Query().ToListAsync())).Code);
+        Assert.Equal(SpoObjectSpaceException.AuditAccessDenied,
+            Assert.Throws<SpoObjectSpaceException>(() => space.Audit.Decrypt([])).Code);
+        Assert.Equal(SpoObjectSpaceException.AuditAccessDenied,
+            (await Assert.ThrowsAsync<SpoObjectSpaceException>(() => space.Audit.DecryptAsync([]))).Code);
+        Assert.Equal(0, access.Calls);
+        Assert.DoesNotContain(trace.Entries,
+            entry => entry.Command?.Sql.Contains("spo_audit", StringComparison.OrdinalIgnoreCase) == true);
+    }
+
+    [ConformanceTheory]
+    [InlineData("root")]
+    [InlineData("nested")]
+    [InlineData("linked")]
+    public async Task AuditAccessUsesTheIdentifiedReaderAndRetainsSystemAccess(string kind)
+    {
+        var access = new IdentifiedAuditAccess();
+        using var factory = ContextAuditFactory(access, new RecordingTrace());
+        using var system = factory.CreateSystemObjectSpace("seed audit entry");
+        system.CreateObject<CrNote>().Name = "entry";
+        await system.CommitChangesAsync();
+        Assert.Equal(1, await system.Audit.Query().ByEntity<CrNote>().ByKind(SpoAuditKind.Create).CountAsync());
+        Assert.Equal(0, access.Calls);
+
+        using var root = factory.CreateObjectSpace(new SpoObjectSpaceOptions
+        {
+            Context = SpoExecutionContext.Create(b => b.UserId = "audit-reader"),
+        });
+        using var branch = AuditBranch(root, kind);
+        var space = branch ?? root;
+        Assert.Equal(1, space.Audit.Query().ByEntity<CrNote>().ByKind(SpoAuditKind.Create).Count());
+        Assert.Single(await space.Audit.Query().ByEntity<CrNote>().ByKind(SpoAuditKind.Create).ToListAsync());
+        Assert.Equal(2, access.Calls);
+    }
+
+    private ISpoObjectSpaceFactory ContextAuditFactory(IdentifiedAuditAccess access, RecordingTrace trace)
+    {
+        var definition = new SpoModelBuilder().AddModule<CommitRetryModule>().UseTrace(trace)
+            .UseAudit(SpoAuditLevel.Changes, options => options.NoSeals()).Define();
+        var provider = NewProvider();
+        return SpoDataLayers.Create(layers => layers.Default(definition, provider,
+            provider.HasConnectionSource ? null : Db.ConnectionString, options =>
+            {
+                options.AllowSystemObjectSpace = true;
+                options.UseAuditAccess(access);
+            }));
+    }
+
+    private static ISpoObjectSpace? AuditBranch(ISpoObjectSpace root, string kind) => kind switch
+    {
+        "root" => null,
+        "nested" => root.CreateNestedObjectSpace(),
+        "linked" => root.CreateNonPersistentObjectSpace(),
+        _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+    };
+
+    private sealed class IdentifiedAuditAccess : ISpoAuditAccess, ISpoSynchronousAuditAccess
+    {
+        public int Calls { get; private set; }
+
+        public bool IsAllowed(ISpoExecutionContext context, SpoAuditPermission permission, CancellationToken cancellationToken)
+        {
+            Calls++;
+            return context.UserId == "audit-reader" && permission == SpoAuditPermission.Read;
+        }
+
+        public Task<bool> IsAllowedAsync(ISpoExecutionContext context, SpoAuditPermission permission, CancellationToken cancellationToken = default) =>
+            Task.FromResult(IsAllowed(context, permission, cancellationToken));
+    }
+
     private sealed class DenyRestrictedFieldAccess : ISpoFieldAccess
     {
         public SpoFieldGrant Grant(EntityMetadata type, PropertyMetadata field, SpoOperation operation, ISpoExecutionContext context) =>

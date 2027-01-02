@@ -1,7 +1,7 @@
 # MCP server
 
 <!-- spo-feature: mcp_documentation_tool, mcp_model_tools, mcp_development_sql_tools -->
-Available since `0.1.0-alpha.7`. Current pre-release: `0.1.0-alpha.10`.
+Available since `0.1.0-alpha.7`. Current pre-release: `0.1.0-alpha.11`.
 
 `Frelis.SPO.Mcp` is a small local tool for development. It gives any program that speaks the
 [Model Context Protocol](https://modelcontextprotocol.io/) (an MCP client, for example an editor or a chat program with tools) correct information about
@@ -16,7 +16,7 @@ The package `Frelis.SPO.Mcp` is attached to each [release](https://github.com/sk
 with the version of the Frelis SPO packages your project uses:
 
 ```bash
-dotnet tool install Frelis.SPO.Mcp --version 0.1.0-alpha.10 --tool-path ./tools --add-source ./packages
+dotnet tool install Frelis.SPO.Mcp --version 0.1.0-alpha.11 --tool-path ./tools --add-source ./packages
 ```
 
 Then tell your client to start it. Most clients take a file like this one; give an absolute path when the tool is not found on PATH

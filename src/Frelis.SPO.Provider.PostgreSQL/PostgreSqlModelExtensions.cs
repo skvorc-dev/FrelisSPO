@@ -39,7 +39,7 @@ public static class PostgreSqlModelExtensions
         ArgumentNullException.ThrowIfNull(connection);
         var provider = model.Provider as PostgreSqlProvider ?? throw new ArgumentException("The model was not built with the PostgreSQL provider.", nameof(model));
         if (schemaMode == SpoSchemaMode.Migrate)
-            throw new ArgumentException("Migrations are not applied on the application's connection; use ApplyMigrations on a source FrankenSPO opens.", nameof(schemaMode));
+            throw new ArgumentException("Migrations are not applied on the application's connection; use ApplyMigrations on a source Frelis SPO opens.", nameof(schemaMode));
         if (connection.State != ConnectionState.Open)
             throw new SpoApplicationConnectionException(SpoApplicationConnectionKind.Closed, provider.Name);
         if (transaction is not null && (!ReferenceEquals(transaction.Connection, connection)))

@@ -218,7 +218,7 @@ internal sealed partial class SpoObjectSpace
             return await RunNestedBlockAsync(async, outer, body, ct);
         }
 
-        // In the application's own transaction the block is a savepoint; FrankenSPO did not start that transaction (D-59), so it
+        // In the application's own transaction the block is a savepoint; Frelis SPO did not start that transaction (D-59), so it
         // can neither choose its level nor run it again.
         // Not opened yet means a connection of a data layer, which is never the application's (it opens at the block's first statement).
         var inApplicationTransaction = opened is IApplicationTransactionConnection { InApplicationTransaction: true };
@@ -369,6 +369,9 @@ internal sealed partial class SpoObjectSpace
                 catch when (failed)
                 {
                 }
+            // Before the deferred audit events and before another run of the block: both need a connection that works.
+            if (!disposed)
+                await RootSpace.ReleaseLostConnectionAsync(async);
             RaiseRestoredReadBackEvents(restoredReads); // card P1.CR.2: the block is over, so a handler finds a free ObjectSpace
             // D-92, card P1.F15.5: write deferred security audit events on the same connection now that the block's transaction has ended.
             if (running?.SecurityAudits is { Count: > 0 } deferredAudits && connection is not null && !disposed)

@@ -1,6 +1,6 @@
 namespace Frelis.SPO.Abstractions.Audit;
 
-/// <summary>What FrankenSPO does when a read audit row cannot be written at <see cref="SpoAuditLevel.Reads"/> (D-92, card P1.F15.1).</summary>
+/// <summary>What Frelis SPO does when a read audit row cannot be written at <see cref="SpoAuditLevel.Reads"/> (D-92, card P1.F15.1).</summary>
 /// <remarks>Experimental (D-64). <see cref="Block"/> is the default so a read never succeeds unrecorded.</remarks>
 public enum SpoAuditFailure
 {

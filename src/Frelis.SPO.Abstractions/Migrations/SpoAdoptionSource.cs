@@ -10,7 +10,7 @@ public sealed class SpoAdoptionSource
     /// <summary>Creates the source.</summary>
     /// <param name="name">A short name recorded in the history as <c>name:version</c>.</param>
     /// <param name="foreignTable">The foreign version table's name, as the database has it (no application prefix); it must exist.</param>
-    /// <param name="readVersion">Reads the foreign version as text, in FrankenSPO's transaction.</param>
+    /// <param name="readVersion">Reads the foreign version as text, in Frelis SPO's transaction.</param>
     /// <param name="baselineVersions">The foreign versions that equal the baseline.</param>
     public SpoAdoptionSource(string name, string foreignTable, Func<ISpoAdoptionReader, string?> readVersion, IEnumerable<string> baselineVersions)
     {

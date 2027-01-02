@@ -170,19 +170,19 @@
     <comment>Error codes: SPO1033</comment>
   </data>
   <data name="MigrationStateNotUnderMigrations" xml:space="preserve">
-    <value>Table '{0}' is missing: the database has tables but no migration history, so it is not under migrations. Nothing was changed.</value>
+    <value>Table '{0}' is missing: the database has tables but no migration history, so it is not under migrations. Nothing was changed. Check the existing schema, then adopt a reviewed baseline if you intend to use migrations on this database.</value>
     <comment>Error codes: SPO1041</comment>
   </data>
   <data name="MigrationStatePendingEmpty" xml:space="preserve">
-    <value>The database is empty and has no migration history, so it is not installed yet. Nothing was changed.</value>
+    <value>The database is empty and has no migration history, so it is not installed yet. Nothing was changed. Run the application’s migration step to initialize the database.</value>
     <comment>Error codes: SPO1042</comment>
   </data>
   <data name="MigrationStatePending" xml:space="preserve">
-    <value>Stream '{0}' of the database is older than the model: a migration is pending, or the model changed since the database was stamped. Nothing was changed.</value>
+    <value>Stream '{0}' of the database is older than the model: a migration is pending, or the model changed since the database was stamped. Nothing was changed. Check migration status and apply the reviewed pending migrations. If a model change still has no migration, add one first.</value>
     <comment>Error codes: SPO1042</comment>
   </data>
   <data name="MigrationStateNewer" xml:space="preserve">
-    <value>The database is newer than the application: stream '{0}' has version {1}, which this application does not know. Nothing was changed.</value>
+    <value>The database is newer than the application: stream '{0}' has version {1}, which this application does not know. Nothing was changed. Use an application version that recognizes the installed migration history.</value>
     <comment>Error codes: SPO1043</comment>
   </data>
   <data name="MigrationOperationEngineTooOld" xml:space="preserve">
@@ -202,7 +202,7 @@
     <comment>Error codes: SPO1053</comment>
   </data>
   <data name="MigrationOperationNeedsTableRebuild" xml:space="preserve">
-    <value>{0} cannot run the operation {1} on column '{3}' of table '{2}' without rebuilding the table, which FrankenSPO does not support yet. Nothing was changed; on this provider, add a nullable column, copy and drop instead.</value>
+    <value>{0} cannot run the operation {1} on column '{3}' of table '{2}' without rebuilding the table, which Frelis SPO does not support yet. Nothing was changed; on this provider, add a nullable column, copy and drop instead.</value>
     <comment>Error codes: SPO1141</comment>
   </data>
   <data name="MigrationOperationKeyTooLong" xml:space="preserve">
@@ -214,7 +214,7 @@
     <comment>Error codes: SPO1151</comment>
   </data>
   <data name="MigrationOperationTableNotConvertible" xml:space="preserve">
-    <value>{0} cannot rebuild table '{2}' for the tenant switch: '{3}' is a part FrankenSPO does not rebuild (an index on an expression, a check or generated column, or a foreign key to a table outside the switch). Nothing was changed.</value>
+    <value>{0} cannot rebuild table '{2}' for the tenant switch: '{3}' is a part Frelis SPO does not rebuild (an index on an expression, a CHECK constraint, a generated column, or a foreign key to a table outside the switch). Nothing was changed.</value>
     <comment>Error codes: SPO1152</comment>
   </data>
   <data name="MigrationOperationDuplicateRows" xml:space="preserve">
@@ -266,7 +266,7 @@
     <comment>Error codes: SPO1060</comment>
   </data>
   <data name="ApplicationConnectionClosed" xml:space="preserve">
-    <value>{0}: the connection is not open. Open it before you open an ObjectSpace on it; FrankenSPO never opens or closes a connection it did not create.</value>
+    <value>{0}: the connection is not open. Open it before you open an ObjectSpace on it; Frelis SPO never opens or closes a connection it did not create.</value>
     <comment>Error codes: SPO1062</comment>
   </data>
   <data name="ApplicationConnectionTransactionMismatch" xml:space="preserve">
@@ -274,7 +274,7 @@
     <comment>Error codes: SPO1063</comment>
   </data>
   <data name="ApplicationConnectionSettingsNotApplied" xml:space="preserve">
-    <value>{0}: the connection is not set up as FrankenSPO needs (foreign key enforcement is off) and cannot be changed inside an open transaction. Enable it before the transaction starts.</value>
+    <value>{0}: the connection is not set up as Frelis SPO needs (foreign key enforcement is off) and cannot be changed inside an open transaction. Enable it before the transaction starts.</value>
     <comment>Error codes: SPO1064</comment>
   </data>
   <data name="MigrationStateBelowOldest" xml:space="preserve">
@@ -502,7 +502,7 @@
     <comment>Error codes: SPO1362</comment>
   </data>
   <data name="UpdateErrorScopeSourceMissing" xml:space="preserve">
-    <value>Module '{0}' has update scripts or seeders and the model is in tenant or company mode, but the data layer has no update scope source (UseUpdateScopes): FrankenSPO cannot know which tenants or companies exist.</value>
+    <value>Module '{0}' has update scripts or seeders and the model is in tenant or company mode, but the data layer has no update scope source (UseUpdateScopes): Frelis SPO cannot know which tenants or companies exist.</value>
     <comment>Error codes: SPO1363</comment>
   </data>
   <data name="UpdateErrorPending" xml:space="preserve">
@@ -533,7 +533,7 @@
     <comment>Error codes: SPO1600</comment>
   </data>
   <data name="FileWithoutObjectSpace" xml:space="preserve">
-    <value>This needs a file that belongs to a FrankenSPO ObjectSpace.</value>
+    <value>This needs a file that belongs to a Frelis SPO ObjectSpace.</value>
   </data>
   <data name="KeyTextInvalid" xml:space="preserve">
     <value>The input cannot be converted to or from single-column key text (SPO1505).</value>

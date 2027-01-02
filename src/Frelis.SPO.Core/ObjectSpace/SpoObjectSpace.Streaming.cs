@@ -100,6 +100,43 @@ internal sealed partial class SpoObjectSpace
         return true;
     }
 
+    // An iterator cannot catch around its yield, so each step of the reader is typed on its own (D-86).
+    private T Typed<T>(Func<T> step)
+    {
+        try
+        {
+            return step();
+        }
+        catch (Exception failure) when (LockError(failure) is { } typed)
+        {
+            throw typed;
+        }
+    }
+
+    private async ValueTask<T> TypedAsync<T>(ValueTask<T> step)
+    {
+        try
+        {
+            return await step.ConfigureAwait(false);
+        }
+        catch (Exception failure) when (LockError(failure) is { } typed)
+        {
+            throw typed;
+        }
+    }
+
+    private async ValueTask TypedAsync(ValueTask step)
+    {
+        try
+        {
+            await step.ConfigureAwait(false);
+        }
+        catch (Exception failure) when (LockError(failure) is { } typed)
+        {
+            throw typed;
+        }
+    }
+
     private void RefuseNestedStream(bool nested)
     {
         // A stream inside a hook would hold the ObjectSpace for the rest of the hook's caller, also as a call on another one of the tree.
@@ -184,12 +221,13 @@ internal sealed partial class SpoObjectSpace
                 RecordStreamStartAsync(false, plan, ct).GetAwaiter().GetResult();
                 auditStarted = true;
             }
-            using (var rows = connection.Stream(plan.Query).GetEnumerator())
+            using (var rows = Typed(() => connection.Stream(plan.Query).GetEnumerator()))
             {
+                Func<bool> next = rows.MoveNext;
                 while (true)
                 {
                     Checkpoint(ct);
-                    if (!rows.MoveNext())
+                    if (!Typed(next))
                         break;
                     var raw = rows.Current;
                     if (TryMakeStreamed<T>(plan, raw, out var item))
@@ -253,26 +291,34 @@ internal sealed partial class SpoObjectSpace
                 await RecordStreamStartAsync(true, plan, ct).ConfigureAwait(false);
                 auditStarted = true;
             }
-            await foreach (var read in connection.StreamAsync(plan.Query, ct).ConfigureAwait(false))
+            var rows = connection.StreamAsync(plan.Query, ct).GetAsyncEnumerator(ct);
+            await using (rows.ConfigureAwait(false))
             {
-                Checkpoint(ct);
-                if (TryMakeStreamed<T>(plan, read, out var item))
+                while (true)
                 {
-                    count++;
-                    if (auditReads && plan.Projection is null && plan.Project is null && item is not null)
+                    var step = rows.MoveNextAsync();
+                    if (!(step.IsCompletedSuccessfully ? step.Result : await TypedAsync(step).ConfigureAwait(false)))
+                        break;
+                    var read = rows.Current;
+                    Checkpoint(ct);
+                    if (TryMakeStreamed<T>(plan, read, out var item))
                     {
-                        var k = Audit.AuditEntryBuilder.KeyTextOf(plan.Info, item);
-                        if (plan.HasRowCompany)
+                        count++;
+                        if (auditReads && plan.Projection is null && plan.Project is null && item is not null)
                         {
-                            var comp = read[^1] as Guid?;
-                            if (comp is { } g)
-                                CompaniesW.AddOrUpdate(item, g);
-                            (companyRows ??= new ReadAuditGroups(model.AuditOptions.ReadKeyProbeLimit)).Add(k, comp);
+                            var k = Audit.AuditEntryBuilder.KeyTextOf(plan.Info, item);
+                            if (plan.HasRowCompany)
+                            {
+                                var comp = read[^1] as Guid?;
+                                if (comp is { } g)
+                                    CompaniesW.AddOrUpdate(item, g);
+                                (companyRows ??= new ReadAuditGroups(model.AuditOptions.ReadKeyProbeLimit)).Add(k, comp);
+                            }
+                            else if ((keys?.Count ?? 0) <= cap && k is not null)
+                                (keys ??= []).Add(k);
                         }
-                        else if ((keys?.Count ?? 0) <= cap && k is not null)
-                            (keys ??= []).Add(k);
+                        yield return item;
                     }
-                    yield return item;
                 }
             }
             Checkpoint(ct);

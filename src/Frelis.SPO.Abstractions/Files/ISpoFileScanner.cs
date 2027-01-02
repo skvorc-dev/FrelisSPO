@@ -10,7 +10,7 @@ namespace Frelis.SPO.Abstractions.Files;
 public interface ISpoFileScanner
 {
     /// <summary>Checks content.</summary>
-    /// <param name="content">The content from its start, read-only; it belongs to FrankenSPO and is not disposed by the scanner.</param>
+    /// <param name="content">The content from its start, read-only; it belongs to Frelis SPO and is not disposed by the scanner.</param>
     /// <param name="file">What is known about the content.</param>
     /// <param name="cancellationToken">Cancels the check.</param>
     /// <returns>Whether the content may be taken in.</returns>

@@ -861,7 +861,7 @@ internal sealed class FilterEvaluator
         };
     }
 
-    /// <summary>The FrankenSPO collation of a text column (D-154), or null; activation resolved every declared one.</summary>
+    /// <summary>The Frelis SPO collation of a text column (D-154), or null; activation resolved every declared one.</summary>
     private static TextCollation? CollationOf(SchemaColumn column) =>
         column is { StorageType: SpoStorageType.String, Collation: { } name } ? TextCollation.TryResolve(name, column.CollationIgnoresCase, invariantGlobalization: false) : null;
 

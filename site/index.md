@@ -11,6 +11,7 @@ title: Frelis SPO — Modern ORM for .NET
 <section class="spo-hero">
 <div class="spo-hero-copy">
 <span class="spo-pill">Open Source · Early Development</span>
+<a href="https://github.com/skvorc-dev/FrelisSPO/pulls?q=is%3Apr+is%3Amerged" target="_blank" rel="noopener noreferrer" class="spo-pill">Reviewed by CodeRabbit ↗</a>
 
 # Frelis SPO
 
@@ -28,8 +29,8 @@ title: Frelis SPO — Modern ORM for .NET
   ./Frelis.SPO.Templates.*.nupkg
 dotnet new spo-app -n Notes
 dotnet restore Notes \
-  --source /path/to/local/feed \
-  --source https://api.nuget.org/v3/index.json
+  --source https://api.nuget.org/v3/index.json \
+  --source /path/to/local/feed
 dotnet run --project Notes --no-restore</code></pre>
 </div>
 </section>

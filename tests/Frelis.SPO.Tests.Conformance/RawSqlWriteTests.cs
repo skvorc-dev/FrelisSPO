@@ -827,7 +827,7 @@ public abstract class RawSqlWriteTests(ProviderFixture fixture) : ConformanceTes
             writer.ExecuteSql($"UPDATE {SpoSql.Table<BaValued>()} SET {SpoSql.Identifier("Amount")} = {9}",
                 new SpoSqlWriteOptions { Tables = [typeof(BaChanged), typeof(BaValued)], AcceptUnaudited = true, AcceptUnfiltered = true, Reason = "repair" });
 
-        using var reader = factory.CreateObjectSpace(new SpoObjectSpaceOptions { Context = SpoExecutionContext.Create(_ => { }) });
+        using var reader = factory.CreateObjectSpace(new SpoObjectSpaceOptions { Context = SpoExecutionContext.Create(static b => b.UserId = "reader") });
         var obj = reader.GetObjectByKey<BaValued>(1)!;
         Assert.Single(RawWrites(factory));
         var state = await reader.Audit.GetStateAtAsync(obj, before);
@@ -862,7 +862,7 @@ public abstract class RawSqlWriteTests(ProviderFixture fixture) : ConformanceTes
         using var system = factory.CreateSystemObjectSpace("raw-write-count-system");
         Assert.Equal(1, system.Audit.Query().ByKind(SpoAuditKind.RawWrite).Count());
 
-        using var reader = factory.CreateObjectSpace(new SpoObjectSpaceOptions { Context = SpoExecutionContext.Create(_ => { }) });
+        using var reader = factory.CreateObjectSpace(new SpoObjectSpaceOptions { Context = SpoExecutionContext.Create(static b => b.UserId = "reader") });
         Assert.Empty(reader.Audit.Query().ByKind(SpoAuditKind.RawWrite).ToList());
         Assert.Equal(0, reader.Audit.Query().ByKind(SpoAuditKind.RawWrite).Count());
         Assert.Equal(0, await reader.Audit.Query().ByKind(SpoAuditKind.RawWrite).CountAsync());
@@ -926,7 +926,7 @@ public abstract class RawSqlWriteTests(ProviderFixture fixture) : ConformanceTes
         Assert.Equal(8, everything.Count(e => e.Kind == SpoAuditKind.RawWrite && e.EntityId != denied && !expected.Contains(e.Id)));
         Assert.Equal(6, everything.Count(e => e.Kind == SpoAuditKind.RawWrite && expected.Contains(e.Id)));
 
-        using var reader = factory.CreateObjectSpace(new SpoObjectSpaceOptions { Context = SpoExecutionContext.Create(_ => { }) });
+        using var reader = factory.CreateObjectSpace(new SpoObjectSpaceOptions { Context = SpoExecutionContext.Create(static b => b.UserId = "reader") });
         for (var take = 1; take <= 4; take++)
         {
             var seen = new List<Guid>();

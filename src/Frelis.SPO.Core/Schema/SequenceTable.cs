@@ -7,7 +7,7 @@ namespace Frelis.SPO.Core.Schema;
 /// <summary>The counter table of the sequential numbers (D-87, card P1.F8.2b): one row per series with its next number.</summary>
 /// <remarks>
 /// <para>A system table: it belongs to no entity, has the application's table prefix like the migration history table, and is
-/// part of the schema only when the model has a sequential property. The stream <see cref="Stream"/>, which FrankenSPO owns,
+/// part of the schema only when the model has a sequential property. The stream <see cref="Stream"/>, which Frelis SPO owns,
 /// creates it; the application writes no migration for it.</para>
 /// <para>Columns: the entity's id (so a renamed class keeps its counters), the field number of the sequential property, the
 /// series key (<see cref="SeriesKey"/>) and the next number. The first three are the primary key; in tenant mode the tenant column,
@@ -18,8 +18,8 @@ internal static class SequenceTable
     /// <summary>The table name after the application prefix.</summary>
     public const string Name = SpoMigrationBuilder.SequenceTableName;
 
-    /// <summary>The migration stream FrankenSPO owns for its system tables. Its migrations are built in, never registered by an application.</summary>
-    public const string Stream = "frankenspo";
+    /// <summary>The migration stream Frelis SPO owns for its system tables. Its migrations are built in, never registered by an application.</summary>
+    public const string Stream = "frelis-spo";
 
     public const string EntityId = SpoMigrationBuilder.SequenceEntityIdColumn;
     public const string FieldNumber = SpoMigrationBuilder.SequenceFieldNumberColumn;

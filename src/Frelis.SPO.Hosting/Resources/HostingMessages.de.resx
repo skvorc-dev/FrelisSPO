@@ -59,7 +59,7 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="UnknownKey" xml:space="preserve">
-    <value>Der Konfigurationsschlüssel '{0}' ist unbekannt (SPO1136). Prüfen Sie die Schreibweise: FrankenSPO ignoriert nie einen Schlüssel, den es nicht kennt.</value>
+    <value>Der Konfigurationsschlüssel '{0}' ist unbekannt (SPO1136). Prüfen Sie die Schreibweise: Frelis SPO ignoriert nie einen Schlüssel, den es nicht kennt.</value>
     <comment>Error codes: SPO1136</comment>
   </data>
   <data name="RemoteNotAvailable" xml:space="preserve">
@@ -75,7 +75,7 @@
     <comment>Error codes: SPO1139</comment>
   </data>
   <data name="ConnectionStringNameMissing" xml:space="preserve">
-    <value>Die Verbindungszeichenfolge, die '{0}' nennt, steht nicht in ConnectionStrings (SPO1140). Der Name wird hier nicht wiederholt.</value>
+    <value>Die Verbindungszeichenfolge, die '{0}' nennt, steht nicht in ConnectionStrings (SPO1140). Der Name wird hier nicht wiederholt. Fügen Sie den passenden Eintrag unter ConnectionStrings hinzu oder korrigieren Sie die genannte Einstellung.</value>
     <comment>Error codes: SPO1140</comment>
   </data>
   <data name="DatabaseMissing" xml:space="preserve">

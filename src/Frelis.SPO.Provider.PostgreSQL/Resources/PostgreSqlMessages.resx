@@ -78,7 +78,7 @@
     <comment>Error codes: SPO1250</comment>
   </data>
   <data name="ApplicationDatabaseNotCreated" xml:space="preserve">
-    <value>The PostgreSQL database does not exist, and FrankenSPO cannot create it because the provider uses an application-owned data source (SPO1251): the application owns its database. Create the database first, or pass a connection string to UsePostgreSql.</value>
+    <value>The PostgreSQL database does not exist, and Frelis SPO cannot create it because the provider uses an application-owned data source (SPO1251): the application owns its database. Create the database first, or pass a connection string to UsePostgreSql.</value>
     <comment>Error codes: SPO1251</comment>
   </data>
 </root>

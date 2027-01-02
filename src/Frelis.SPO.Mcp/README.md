@@ -65,7 +65,7 @@ When the project uses an ID registry, append `"--id-registry", "/absolute/path/t
 The tool reads that registry on each allocation. Restart it after rebuilding the configured model.
 
 - `list_model` lists generated entities, views and fields.
-- `validate_model` runs FrankenSPO's provider-free validation and includes the diagnostic code when validation fails.
+- `validate_model` runs Frelis SPO's provider-free validation and includes the diagnostic code when validation fails.
 - `next_field_number` takes an `entity` name from `list_model`. It accounts for the compiled hierarchy and the configured
   registry, including retired numbers. A configured registry must be readable and valid before suggesting a number.
   If several loaded entities have the same CLR name, the tool reports ambiguity.

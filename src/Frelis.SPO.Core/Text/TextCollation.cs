@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 FrankenSPO contributors. See LICENSE in the repository root.
+// Copyright (c) 2026 Frelis SPO contributors. See LICENSE in the repository root.
 // Contributed by the copyright holder under MIT, 2026-11-16, from a consumer project of the same owner.
 
 using System.Collections.Concurrent;
@@ -7,7 +7,7 @@ using System.Globalization;
 
 namespace Frelis.SPO.Core.Text;
 
-/// <summary>One FrankenSPO collation (D-154): the general Unicode order or a culture's alphabet, optionally ignoring case.</summary>
+/// <summary>One Frelis SPO collation (D-154): the general Unicode order or a culture's alphabet, optionally ignoring case.</summary>
 /// <remarks>
 /// <para>The same comparison runs in the database (a provider registers <see cref="Compare"/> under <see cref="SqlName"/>) and in memory (the
 /// filter evaluator of write gates), so both give one answer. Texts the culture's order cannot tell apart are ordered by code point
@@ -17,7 +17,7 @@ namespace Frelis.SPO.Core.Text;
 /// </remarks>
 internal sealed class TextCollation
 {
-    /// <summary>The prefix of every SQL collation name FrankenSPO registers.</summary>
+    /// <summary>The prefix of every SQL collation name Frelis SPO registers.</summary>
     internal const string SqlPrefix = "spo_";
 
     /// <summary>The longest culture name taken; real names are far shorter.</summary>
@@ -159,7 +159,7 @@ internal sealed class TextCollation
             : string.CompareOrdinal(left, right);
     }
 
-    /// <summary>Lower-cases a text the same way on every machine: the SQL case function FrankenSPO registers.</summary>
+    /// <summary>Lower-cases a text the same way on every machine: the SQL case function Frelis SPO registers.</summary>
     /// <param name="text">The text, or null.</param>
     /// <returns>The text in invariant lower case, or null.</returns>
     public static string? ToLower(string? text) => text?.ToLowerInvariant();

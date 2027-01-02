@@ -30,7 +30,7 @@ internal static class LargeModelSetup
                     File.Delete(file);
     }
 
-    public static string NewSqlitePath() => Path.Combine(Path.GetTempPath(), $"frankenspo_large_{Guid.NewGuid():N}.db");
+    public static string NewSqlitePath() => Path.Combine(Path.GetTempPath(), $"frelis_spo_large_{Guid.NewGuid():N}.db");
 
     public static string PostgreSqlConnectionString() =>
         Environment.GetEnvironmentVariable("FRANKENSPO_PG") is { Length: > 0 } cs

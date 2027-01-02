@@ -13,7 +13,7 @@ public sealed class SpoUniqueViolationException : SpoConstraintViolationExceptio
     /// <summary>The stable error code.</summary>
     public new const string ErrorCode = "SPO1028";
 
-    /// <summary>Maps a provider constraint error to a localized FrankenSPO exception.</summary>
+    /// <summary>Maps a provider constraint error to a localized Frelis SPO exception.</summary>
     /// <param name="innerException">The original provider exception, retained for local diagnostics.</param>
     /// <param name="table">The validated table name, or null when unknown.</param>
     /// <param name="constraint">The validated constraint name, or null when unknown.</param>

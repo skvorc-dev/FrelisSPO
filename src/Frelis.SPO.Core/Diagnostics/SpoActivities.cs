@@ -6,15 +6,15 @@ using Frelis.SPO.Core.ObjectSpace;
 namespace Frelis.SPO.Core.Diagnostics;
 
 /// <summary>
-/// The spans FrankenSPO emits (card P1.F23.2, D-120): one <see cref="ActivitySource"/> named <see cref="SourceName"/>, an operation span for each call that
+/// The spans Frelis SPO emits (card P1.F23.2, D-120): one <see cref="ActivitySource"/> named <see cref="SourceName"/>, an operation span for each call that
 /// touches the database (<c>spo.commit</c>, <c>spo.query</c>, <c>spo.load</c>, <c>spo.get</c>, <c>spo.migrate</c>, <c>spo.bulk</c>, <c>spo.raw</c>) and, where the
 /// data layer asks for them, a <c>spo.statement</c> span for each statement. Add the source to a tracer with <c>AddSource(SpoActivities.SourceName)</c>.
 /// </summary>
 /// <remarks>
 /// Tags follow the OpenTelemetry database conventions where one exists (<c>db.system.name</c>, <c>db.namespace</c> for a server database and never for a SQLite
-/// file, <c>db.operation.name</c>, <c>db.collection.name</c>, <c>db.query.text</c>) and add FrankenSPO's own (<c>spo.entity</c>, <c>spo.rows</c>,
+/// file, <c>db.operation.name</c>, <c>db.collection.name</c>, <c>db.query.text</c>) and add Frelis SPO's own (<c>spo.entity</c>, <c>spo.rows</c>,
 /// <c>spo.objects.inserted</c>, <c>spo.objects.updated</c>, <c>spo.objects.deleted</c>, <c>spo.datalayer</c>). A failed span has the error status and
-/// <c>error.type</c> set to FrankenSPO's error code (or the exception's type name when it has none); an exception is recorded by its type and code only, never
+/// <c>error.type</c> set to Frelis SPO's error code (or the exception's type name when it has none); an exception is recorded by its type and code only, never
 /// its message, which could hold a value. No connection string or file path is ever a tag, and a parameter value only on a statement span of a layer that switched parameter values on (<c>db.query.parameter.&lt;name&gt;</c>, redacted by the rule of D-190). Nothing is created while no listener samples the source.
 /// Experimental (D-64).
 /// </remarks>

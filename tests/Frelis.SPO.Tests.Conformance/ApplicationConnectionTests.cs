@@ -11,7 +11,7 @@ public abstract class ApplicationConnectionTests(ProviderFixture fixture) : Conf
 {
     private SpoModel Model() => new SpoModelBuilder().AddModule<SaveHookModule>().Build(NewProvider());
 
-    // The tables, created the ordinary way (FrankenSPO opens and closes its own connection).
+    // The tables, created the ordinary way (Frelis SPO opens and closes its own connection).
     private SpoModel Prepared()
     {
         var model = Model();

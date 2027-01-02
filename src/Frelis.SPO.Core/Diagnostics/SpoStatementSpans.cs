@@ -1,6 +1,6 @@
 namespace Frelis.SPO.Core.Diagnostics;
 
-/// <summary>Whether each statement FrankenSPO runs gets its own span, a child of the operation's span (card P1.F23.2).</summary>
+/// <summary>Whether each statement Frelis SPO runs gets its own span, a child of the operation's span (card P1.F23.2).</summary>
 /// <remarks>Experimental (D-64).</remarks>
 public enum SpoStatementSpans
 {

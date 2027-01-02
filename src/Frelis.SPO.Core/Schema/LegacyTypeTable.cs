@@ -13,7 +13,7 @@ internal sealed record LegacyTypeHierarchy(SpoLegacyTypeColumn Names, SpoLegacyT
 
 /// <summary>Reads the application's own type table when a database is activated, and adds the rows of new classes (D-118 (1), card P1.F20.7).</summary>
 /// <remarks>
-/// The table is not part of the model's schema: FrankenSPO never creates or alters it and never changes or deletes a row. A missing class is a
+/// The table is not part of the model's schema: Frelis SPO never creates or alters it and never changes or deletes a row. A missing class is a
 /// difference unless the mode creates or migrates and the provider reads a generated key back; the id is then the table's own generator's.
 /// </remarks>
 internal static class LegacyTypeTable

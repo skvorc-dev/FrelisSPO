@@ -1,4 +1,4 @@
--- FrankenSPO migration script: stream 'app', version 1, 'M1', for PostgreSQL.
+-- Frelis SPO migration script: stream 'app', version 1, 'M1', for PostgreSQL.
 -- Scaffolded from the model for review. It writes no row to the migration history: Migrate records the migration when it applies it.
 BEGIN;
 SET LOCAL lock_timeout = '5000ms';

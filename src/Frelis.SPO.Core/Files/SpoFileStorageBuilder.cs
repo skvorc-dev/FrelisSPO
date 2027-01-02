@@ -55,7 +55,7 @@ public sealed class SpoFileStorageBuilder
     /// <returns>This builder, for chaining.</returns>
     /// <remarks>
     /// The content is written and removed in the transaction of the file's row, in pieces, to the tables <c>spo_file_content</c> and
-    /// <c>spo_image_content</c> of the module <c>frankenspo.files</c>: registering the first database store is a migration. Space that
+    /// <c>spo_image_content</c> of the module <c>frelis-spo.files</c>: registering the first database store is a migration. Space that
     /// removed content leaves in a database file is given back by the database's own means, as SQLite's <c>VACUUM</c>.
     /// </remarks>
     /// <exception cref="ArgumentException"><paramref name="value"/> is not of the store enum.</exception>

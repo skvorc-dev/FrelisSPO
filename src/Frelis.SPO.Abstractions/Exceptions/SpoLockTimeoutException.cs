@@ -9,7 +9,7 @@ public sealed class SpoLockTimeoutException : SpoTransientLockException
     /// <summary>The stable error code.</summary>
     public const string ErrorCode = "SPO1113";
 
-    /// <summary>Maps a provider error to a localized FrankenSPO exception.</summary>
+    /// <summary>Maps a provider error to a localized Frelis SPO exception.</summary>
     /// <param name="innerException">The original provider exception, retained for local diagnostics.</param>
     public SpoLockTimeoutException(Exception? innerException = null)
         : this(AbstractionsMessages.LockTimeout, innerException)

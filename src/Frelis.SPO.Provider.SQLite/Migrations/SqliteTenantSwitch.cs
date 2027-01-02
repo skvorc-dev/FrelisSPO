@@ -17,7 +17,7 @@ namespace Frelis.SPO.Provider.SQLite.Migrations;
 /// The shape of every table comes from the catalog of the same database: columns with their declared types and defaults, the primary
 /// key, foreign keys by shape and indexes with their conditions. Every name read from it is validated as an identifier and quoted by the
 /// dialect; a declared type must be plain words; a default and an index condition are reused only as this database's own text for the
-/// same table, never taken from the snapshot or from input. A part FrankenSPO does not rebuild (an expression index, a check, a
+/// same table, never taken from the snapshot or from input. A part Frelis SPO does not rebuild (an expression index, a check, a
 /// generated column, an <c>ON DELETE</c> action, a foreign key to a table outside the switch, a trigger on a rebuilt table, a partial index whose condition cannot be read exactly, a view the new shape leaves unreadable) fails closed (SPO1152).
 /// </para>
 /// <para>
@@ -40,7 +40,7 @@ internal static partial class SqliteTenantSwitch
         var tenant = operation.Name!;
         var prefix = tablePrefix ?? string.Empty;
         var names = new List<string>(operation.Tables.Select(t => prefix + t));
-        // FrankenSPO's counter table goes with the switch when it exists in the shape before it. A model in tenant mode creates it in the
+        // Frelis SPO's counter table goes with the switch when it exists in the shape before it. A model in tenant mode creates it in the
         // tenant shape (SqliteMigrationExecutor.TenantShaped), so on a replay it can be switched already, and is left as it is.
         var sequence = prefix + SequenceTable.Name;
         if (!names.Contains(sequence, StringComparer.OrdinalIgnoreCase) && Exists(connection, transaction, sequence)
@@ -90,7 +90,7 @@ internal static partial class SqliteTenantSwitch
     /// Replaces the tables with their targets: each is created under a temporary name and filled, the old tables are dropped, the new
     /// ones renamed and their indexes created. A unique index that the rows that are there break fails as SPO1152, named by table and index.
     /// </summary>
-    /// <param name="temporary">The start of the temporary names: a name no application table has, in the prefix-free system namespace of FrankenSPO.</param>
+    /// <param name="temporary">The start of the temporary names: a name no application table has, in the prefix-free system namespace of Frelis SPO.</param>
     internal static void Rebuild(SqliteConnection connection, SqliteTransaction transaction, IReadOnlyList<string> tables, IReadOnlyList<Target> targets,
         string temporary, string kind, Action<string>? write = null)
     {
@@ -265,7 +265,7 @@ internal static partial class SqliteTenantSwitch
             text.Append(" NOT NULL");
         if (column.Default is not null)
             text.Append(" DEFAULT ").Append(column.Default);
-        // D-154: a FrankenSPO collation stays with its column, so its order and its indexes are what they were.
+        // D-154: a Frelis SPO collation stays with its column, so its order and its indexes are what they were.
         if (column.Collation is not null)
             text.Append(" COLLATE ").Append(Q(column.Collation));
         return text.ToString();
@@ -284,7 +284,7 @@ internal static partial class SqliteTenantSwitch
         bool allowGeneratedKey = false)
     {
         var sql = Scalar(connection, transaction, "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = $t", table) as string ?? string.Empty;
-        // FrankenSPO writes none of these; a table that has one would lose it in the rebuild, so the switch refuses it. Its own
+        // Frelis SPO writes none of these; a table that has one would lose it in the rebuild, so the switch refuses it. Its own
         // collations (D-154) are read per column below and written again, so only another collation is refused.
         var tableDefinition = Unquoted(OwnCollation().Replace(sql, " "));
         var autoIncrement = allowGeneratedKey && AutoIncrement().IsMatch(tableDefinition)
@@ -421,7 +421,7 @@ internal static partial class SqliteTenantSwitch
             [.. key.OrderBy(static k => k.Position).Select(static k => k.Name)], foreignKeys.ConvertAll(static f => f.Key), uniques, indexes) { GeneratedKey = generatedKey, Sequence = sequence };
     }
 
-    // A column's FrankenSPO collation (D-154) as SQLite keeps it, or null for the default; the name is validated before it reaches SQL.
+    // A column's Frelis SPO collation (D-154) as SQLite keeps it, or null for the default; the name is validated before it reaches SQL.
     private static string? OwnCollationOf(SqliteConnection connection, string table, string column, string kind, List<Core.Text.TextCollation> collations)
     {
         var name = Text.SqliteCollationVersions.ColumnCollation(connection, table, column);
@@ -503,7 +503,7 @@ internal static partial class SqliteTenantSwitch
     [GeneratedRegex(@"^[^)]*\)\s*WHERE\s+", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex IndexCondition();
 
-    // A declared type FrankenSPO can write again as it is: words, and a size such as NUMERIC(18, 2).
+    // A declared type Frelis SPO can write again as it is: words, and a size such as NUMERIC(18, 2).
     [GeneratedRegex(@"^[A-Za-z][A-Za-z0-9_ ]*(\([0-9]+(\s*,\s*[0-9]+)?\))?$|^$", RegexOptions.CultureInvariant)]
     private static partial Regex PlainType();
 
@@ -513,7 +513,7 @@ internal static partial class SqliteTenantSwitch
     [GeneratedRegex(@"\b(CHECK|COLLATE|AUTOINCREMENT|GENERATED|WITHOUT|STRICT|ON\s+DELETE|ON\s+UPDATE|ON\s+CONFLICT|DEFERRABLE)\b", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex Unsupported();
 
-    // A FrankenSPO collation as RenderCreateTable writes it (D-154); TextCollation.SqlNameOf gives lower-case letters, digits and "_".
+    // A Frelis SPO collation as RenderCreateTable writes it (D-154); TextCollation.SqlNameOf gives lower-case letters, digits and "_".
     [GeneratedRegex("\\bCOLLATE\\s+\"spo_[a-z0-9_]+\"", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex OwnCollation();
 
@@ -525,7 +525,7 @@ internal static partial class SqliteTenantSwitch
 
     internal sealed record CatalogColumn(string Name, string Type, bool NotNull, string? Default)
     {
-        /// <summary>The column's FrankenSPO collation by SQL name (D-154), or null for SQLite's default.</summary>
+        /// <summary>The column's Frelis SPO collation by SQL name (D-154), or null for SQLite's default.</summary>
         public string? Collation { get; init; }
     }
 

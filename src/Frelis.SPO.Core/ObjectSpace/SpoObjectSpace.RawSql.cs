@@ -399,6 +399,10 @@ internal sealed partial class SpoObjectSpace
                 await RecordRawReadAuditAsync(async, options, parts, result.Count, ct);
             return result;
         }
+        catch (Exception failure) when (LockError(failure) is { } typed)
+        {
+            throw typed;
+        }
         finally
         {
             Leave(nested);

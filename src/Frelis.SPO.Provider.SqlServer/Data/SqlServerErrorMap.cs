@@ -12,7 +12,7 @@ using Frelis.SPO.Provider.SqlServer.Sql;
 namespace Frelis.SPO.Provider.SqlServer.Data;
 
 /// <summary>
-/// Maps SQL Server and Azure SQL error numbers to FrankenSPO's typed exceptions (D-62, D-86, D-120, card P1.F12.10).
+/// Maps SQL Server and Azure SQL error numbers to Frelis SPO's typed exceptions (D-62, D-86, D-120, card P1.F12.10).
 /// Driver text is never copied into exception messages because it may quote values or identifiers outside the model.
 /// </summary>
 internal static class SqlServerErrorMap
@@ -33,9 +33,10 @@ internal static class SqlServerErrorMap
     {
         // Published SQL Server and Azure SQL Database / Managed Instance transient error numbers combined with
         // Microsoft.Data.SqlClient's own baseline transient list, excluding lock errors that have their own typed exceptions.
+        // 596: the server ended the session while its statement ran.
         HashSet<int> numbers =
         [
-            -2, -1, 20, 64, 233, 997, 1204, 4060, 4221,
+            -2, -1, 20, 64, 233, 596, 997, 1204, 4060, 4221,
             10053, 10054, 10060, 10061, 10928, 10929, 10936, 11001,
             40143, 40197, 40501, 40540, 40544, 40549, 40550, 40551, 40552, 40553,
             40613, 40615, 40627, 42108, 42109, 49918, 49919, 49920,
@@ -115,7 +116,7 @@ internal static class SqlServerErrorMap
             case ConstraintConflict:
             {
                 var constraint = OwnConstraintName(message);
-                // FrankenSPO names its foreign keys fk_; a conflict with any other constraint of this number is a check constraint.
+                // Frelis SPO names its foreign keys fk_; a conflict with any other constraint of this number is a check constraint.
                 var isCheck = constraint is null && message.Contains("CHECK", StringComparison.Ordinal);
                 return isCheck
                     ? new SpoCheckViolationException(innerException: inner, table: table, constraint: null, columns: null, entity: entity)
@@ -185,10 +186,10 @@ internal static class SqlServerErrorMap
         foreach (SqlError error in sql.Errors)
             if (MapLockError(error.Number, exception) is not null)
                 return null;
-        // Managed SqlClient can report a dropped established socket as SQL error zero with a TCP provider code.
+        // Managed SqlClient can report a dropped established socket as SQL error zero with a TCP provider code: 2, or 0 when the server ended the session.
         // The server may already have processed the command, so the error is always AfterSend.
         if (sql.Errors.Cast<SqlError>().Any(static error => error.Number == 0 && error.Class == 20
-            && TcpProviderCodeIs(error.Message, " 2 - ")))
+            && (TcpProviderCodeIs(error.Message, " 2 - ") || TcpProviderCodeIs(error.Message, " 0 - "))))
             return new SpoTransientException(exception, SpoTransientPhase.AfterSend);
         return MapTransientError(sql.Errors.Cast<SqlError>().Select(static error => error.Number), exception);
     }

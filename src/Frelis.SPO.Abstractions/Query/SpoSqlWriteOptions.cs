@@ -26,7 +26,7 @@ public sealed class SpoSqlWriteOptions
     public string? Reason { get; init; }
 
     /// <summary>
-    /// The model classes the statement changes, <c>[typeof(Stock)]</c>. FrankenSPO does not parse the SQL: this is the caller's statement. A
+    /// The model classes the statement changes, <c>[typeof(Stock)]</c>. Frelis SPO does not parse the SQL: this is the caller's statement. A
     /// class that is marked security-relevant tells the security-change sinks after a write that changed rows.
     /// The options take a read-only snapshot of this list when assigned.
     /// </summary>

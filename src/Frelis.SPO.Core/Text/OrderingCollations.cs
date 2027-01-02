@@ -11,13 +11,13 @@ internal sealed class OrderingCollations
 
     private OrderingCollations(HashSet<string>? declared) => this.declared = declared;
 
-    /// <summary>For a provider without FrankenSPO collations: no query may order by one.</summary>
+    /// <summary>For a provider without Frelis SPO collations: no query may order by one.</summary>
     public static OrderingCollations None { get; } = new(null);
 
-    /// <summary>Whether the provider has FrankenSPO collations at all.</summary>
+    /// <summary>Whether the provider has Frelis SPO collations at all.</summary>
     public bool Supported => declared is not null;
 
-    /// <summary>For a provider with FrankenSPO collations: the SQL names of <paramref name="collations"/>.</summary>
+    /// <summary>For a provider with Frelis SPO collations: the SQL names of <paramref name="collations"/>.</summary>
     public static OrderingCollations Of(IEnumerable<TextCollation> collations) =>
         new(new HashSet<string>(collations.Select(static c => c.SqlName), StringComparer.Ordinal));
 

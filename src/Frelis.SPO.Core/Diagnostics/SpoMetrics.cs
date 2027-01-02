@@ -5,7 +5,7 @@ using System.Reflection;
 namespace Frelis.SPO.Core.Diagnostics;
 
 /// <summary>
-/// The instruments of FrankenSPO (card P1.F23.3, D-120): one <see cref="Meter"/> named <see cref="MeterName"/>. Add it to a metrics pipeline with
+/// The instruments of Frelis SPO (card P1.F23.3, D-120): one <see cref="Meter"/> named <see cref="MeterName"/>. Add it to a metrics pipeline with
 /// <c>AddMeter(SpoMetrics.MeterName)</c>.
 /// </summary>
 /// <remarks>

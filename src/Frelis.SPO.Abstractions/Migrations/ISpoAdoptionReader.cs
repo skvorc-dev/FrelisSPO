@@ -1,9 +1,9 @@
 namespace Frelis.SPO.Abstractions.Migrations;
 
-/// <summary>Reads the foreign version of a database that an interim migrator created, inside FrankenSPO's transaction (D-68, MG-12).</summary>
+/// <summary>Reads the foreign version of a database that an interim migrator created, inside Frelis SPO's transaction (D-68, MG-12).</summary>
 /// <remarks>
 /// A documented trust boundary like raw SQL (security.md): the text must be a constant of application code, never built from input. It can
-/// only read; FrankenSPO never changes the foreign table.
+/// only read; Frelis SPO never changes the foreign table.
 /// </remarks>
 public interface ISpoAdoptionReader
 {

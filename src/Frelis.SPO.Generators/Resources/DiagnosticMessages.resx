@@ -248,7 +248,7 @@
     <value>Changes of a persistent property are not tracked</value>
   </data>
   <data name="SPO0042_Message" xml:space="preserve">
-    <value>Changes of '{0}.{1}' are not tracked and never saved: write a setter that calls SetPropertyValue for '{1}'</value>
+    <value>Changes of '{0}.{1}' are not tracked and never saved: write a setter that calls SetPropertyValue for '{1}'. Use nameof(Property) with the actual property name.</value>
   </data>
   <data name="SPO0054_Title" xml:space="preserve">
     <value>Lock on a hook that is not a server saving hook</value>
@@ -524,10 +524,10 @@
     <value>'{0}' has [SpoBaseClass] and derives from the persistent class '{1}'; a base class derives from a framework base class or another [SpoBaseClass] class, never from an entity. Change the base to a framework base class or a [SpoBaseClass] class.</value>
   </data>
   <data name="SPO0085_Title" xml:space="preserve">
-    <value>Field number below 1000 under a FrankenSPO class</value>
+    <value>Field number below 1000 under a Frelis SPO class</value>
   </data>
   <data name="SPO0085_Message" xml:space="preserve">
-    <value>The field '{0}' uses the number {1}, but '{2}' is a FrankenSPO class that applications may extend, and it reserves 1 to 999; start the application's own fields at 1000. {3}</value>
+    <value>The field '{0}' uses the number {1}, but '{2}' is a Frelis SPO class that applications may extend, and it reserves 1 to 999; start the application's own fields at 1000. {3}</value>
   </data>
   <data name="SPO0086_Title" xml:space="preserve">
     <value>SeriesBy names a field stored in another table of the hierarchy</value>

@@ -1,7 +1,7 @@
 # Entity and migration tooling
 
 <!-- spo-feature: id_tooling, id_registry_checks, id_registry_ide_fixes, dotnet_templates, migration_scripts, catalog_reader, entity_scaffolder -->
-Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.10`.
+Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.11`.
 
 The registry checks and IDE code actions have been available since `0.1.0-alpha.5`. The templates, migration export and database scaffolding are available since `0.1.0-alpha.7`.
 
@@ -23,20 +23,22 @@ dotnet restore Notes --source "$feed" --source https://api.nuget.org/v3/index.js
 dotnet run --project Notes --no-restore
 ```
 
-The example saves and reloads a note in `notes.db` in the working directory. Use the template package
-and runtime packages built from the same commit.
+The example saves and reloads a note in `Notes.db` in the working directory. The module class and the database file take the project's
+name: `-n My.Notes` gives `My_NotesModule` and `My_Notes.db`. The example entity and its table are named `TextNote`.
+Do not name the project `TextNote` or `TextNote.` followed by more: that hides the entity in `Program.cs` (`CS0118`). Use the template package and runtime packages built from the same commit.
 
 | Template | Command | Result |
 | --- | --- | --- |
 | SQLite console application | `dotnet new spo-app -n Notes` | A console app, an entity, a module and a registry in Enforce mode |
-| Entity | `dotnet new spo-entity -n Note --base lite --key long` | A tracked entity class in an existing project |
+| Entity | `dotnet new spo-entity -n Tag --base lite --key long` | A tracked entity class in an existing project |
 | Module | `dotnet new spo-module -n Sales` | A module with an entity list to fill in |
 
 The entity template takes `--base base`, `--base lite` or `--base full`, and `--key guid`,
 `--key string`, `--key int` or `--key long`. The defaults are `base` and `guid`. With a Guid key,
 `base` selects `SPOBaseObject`. With the other keys, `base` uses `SPOObject<TKey>`. The `lite`
 choice uses `SPOLiteObject<TKey>`. The `full` choice uses `SPOObject<TKey>` for every key type.
-Use `-n` for the item or project name and `-o` to choose its output directory.
+Use `-n` for the item or project name and `-o` to choose its output directory. The entity and module templates put the class in the
+global namespace unless you pass one, for example `--namespace Notes`.
 Quote a name that contains spaces. The template host derives C# identifiers from the name, so the
 identifier can differ from the generated filename. Use distinct generated identifiers for items
 in the same namespace.
@@ -63,6 +65,14 @@ Set the `SpoIdRegistry` MSBuild property to choose how builds report discrepanci
 | `Off` | Skips the registry checks |
 | `Warn` | Reports missing, retired or stale records as warnings. This is the default when a registry is present |
 | `Enforce` | Reports those discrepancies as errors |
+
+Without an IDE, add the records by hand. A new class `Tag` in the project `Notes` needs one entity record with the GUID from its
+`[SpoEntity]` and one record for each `[SpoField]` number:
+
+```json
+{"kind":"entity","id":"4634acb3-e808-423d-8532-69dcc51bc9d2","class":"Notes.Tag","assembly":"Notes","status":"active","created":null},
+{"kind":"field","owner":"Notes.Tag","root":"Notes.Tag","rootAssembly":"Notes","number":1,"name":"Text","status":"active","retired":null}
+```
 
 The generator checks the registry during builds. The IDE code actions apply registry edits. Caret completion is a separate trial and is not included in the shipped analyzer. Use a host that supports the Roslyn 5.0 compiler API and C# 14. The repository builds with
 the .NET 10 SDK selected by `global.json`.

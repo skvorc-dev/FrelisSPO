@@ -10,7 +10,7 @@ namespace Frelis.SPO.Core.Model;
 public static class SpoTenantKeyFactoryExtensions
 {
     /// <summary>
-    /// Makes the first root key of a tenant and returns it <b>once</b>, for the application to hand to its customer. FrankenSPO never makes a
+    /// Makes the first root key of a tenant and returns it <b>once</b>, for the application to hand to its customer. Frelis SPO never makes a
     /// root key silently on a first save.
     /// </summary>
     /// <param name="factory">The factory of a direct data layer that has a tenant key provider (<see cref="SpoDataLayerOptions.UseTenantKeys"/>).</param>
@@ -20,7 +20,7 @@ public static class SpoTenantKeyFactoryExtensions
     /// <returns>
     /// The 32 bytes of the root key. With <c>SpoTenantKeys.StoredInDatabase</c> they are stored too (wrapped when the provider has a server key); with any
     /// other provider the application gives them to that provider (a secret store, a customer's key service). Zero the array when you have
-    /// handed the key on: FrankenSPO keeps no copy.
+    /// handed the key on: Frelis SPO keeps no copy.
     /// </returns>
     /// <remarks>
     /// <b>A lost root key means lost data.</b> A tenant that has a root key or stored keys already is refused (<see cref="SpoModelException.TenantKeysExist"/>):

@@ -238,7 +238,7 @@ public sealed class SpoModelException : Exception
     public const string CollationUnavailable = "SPO1232";
 
     /// <summary>
-    /// A property declares a collation (<c>[SpoCollation]</c>, D-154) on a provider without FrankenSPO collations (a provider of the application; SQLite, PostgreSQL and SQL Server have them): the
+    /// A property declares a collation (<c>[SpoCollation]</c>, D-154) on a provider without Frelis SPO collations (a provider of the application; SQLite, PostgreSQL and SQL Server have them): the
     /// declared order and case rule could not be kept, so the model is refused. The message names the table, the column and the provider.
     /// The same code in every language.
     /// </summary>
@@ -451,7 +451,7 @@ public sealed class SpoModelException : Exception
 
     /// <summary>
     /// A class of a hierarchy with a legacy type column (D-118 (1)) has no row in the type table, and the table's id column has no generator, so
-    /// FrankenSPO cannot add one: add the row by hand. The message names the table. Experimental (D-64).
+    /// Frelis SPO cannot add one: add the row by hand. The message names the table. Experimental (D-64).
     /// </summary>
     public const string TypeTableWithoutGenerator = "SPO1508";
 

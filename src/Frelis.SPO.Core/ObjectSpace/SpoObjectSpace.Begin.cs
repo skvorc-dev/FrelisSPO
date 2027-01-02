@@ -1,4 +1,5 @@
 using Frelis.SPO.Abstractions.Providers;
+using Frelis.SPO.Core.Data;
 
 namespace Frelis.SPO.Core.ObjectSpace;
 
@@ -22,6 +23,22 @@ internal sealed partial class SpoObjectSpace
                 throw typed;
             throw;
         }
+    }
+
+    // A read, a bulk or raw write or a transaction block that lost its connection leaves it here (LockError notes it), and a driver closes a
+    // connection whose loss it met in any other call: the next call must not run on it. Inside a block it stays, because the block's
+    // transaction ends on it.
+    private bool HasClosedConnection => opened is IClosableConnection { IsClosed: true }
+        and not IApplicationTransactionConnection { InApplicationTransaction: true };
+
+    private ValueTask ReleaseLostConnectionAsync(bool async)
+    {
+        // The open connection first: the noted one may be from an attempt that was already given back.
+        if (block is not null || (HasClosedConnection ? opened : rare?.LostConnection) is not { } lost)
+            return ValueTask.CompletedTask;
+        if (rare is not null)
+            rare.LostConnection = null;
+        return GiveBackAsync(async, lost, useModelSource: true);
     }
 
     // Closes the connection this ObjectSpace opened itself and forgets it. One it was handed (it could open no other), one it borrowed

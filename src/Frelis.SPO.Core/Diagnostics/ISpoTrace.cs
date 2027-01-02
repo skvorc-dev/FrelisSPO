@@ -1,7 +1,7 @@
 namespace Frelis.SPO.Core.Diagnostics;
 
 /// <summary>
-/// Receives what FrankenSPO does on the database: each statement with its operation, entity, SQL text, parameter names and types,
+/// Receives what Frelis SPO does on the database: each statement with its operation, entity, SQL text, parameter names and types,
 /// rows and time, and a few lines about an ObjectSpace (D-105). Registered with <see cref="Model.SpoModelBuilder.UseTrace"/>.
 /// </summary>
 /// <remarks>

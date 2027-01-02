@@ -2,7 +2,7 @@ namespace Frelis.SPO.Abstractions.Metadata;
 
 /// <summary>The legal basis a field of personal data is processed on (D-94), as the model describes it.</summary>
 /// <remarks>
-/// A description for the record of processing and for exports: FrankenSPO does not judge whether the basis holds and it changes no behavior. Declared by
+/// A description for the record of processing and for exports: Frelis SPO does not judge whether the basis holds and it changes no behavior. Declared by
 /// <see cref="SpoGdprAttribute.LegalBasis"/>. Experimental (D-64).
 /// </remarks>
 public enum SpoLegalBasis

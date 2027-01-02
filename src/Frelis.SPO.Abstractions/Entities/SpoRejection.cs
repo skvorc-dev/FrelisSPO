@@ -3,7 +3,7 @@ namespace Frelis.SPO.Abstractions.Entities;
 /// <summary>One rejection a saving or deleting hook raised through its context: the object and the application's code and message (D-78).</summary>
 /// <remarks>
 /// Only the framework creates it; a rejected commit lists every rejection of the pass that rejected it. The code and the message are the
-/// application's own strings: FrankenSPO neither interprets nor translates them. Experimental (D-64).
+/// application's own strings: Frelis SPO neither interprets nor translates them. Experimental (D-64).
 /// </remarks>
 public sealed class SpoRejection
 {

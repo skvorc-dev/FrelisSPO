@@ -16,7 +16,7 @@ public static class SqliteModelExtensions
     /// <param name="transaction">
     /// The application's open transaction on <paramref name="connection"/>, or null. With a transaction, reads and saves run inside it: a save is a
     /// savepoint (committed to the transaction on success, rolled back to on failure), and nothing is ever committed or rolled back for the
-    /// application. Without one, each save uses its own transaction on the connection, as for a connection FrankenSPO opened.
+    /// application. Without one, each save uses its own transaction on the connection, as for a connection Frelis SPO opened.
     /// </param>
     /// <param name="context">The execution context (CTX-01), or null for the empty context.</param>
     /// <param name="schemaMode">
@@ -39,7 +39,7 @@ public static class SqliteModelExtensions
         ArgumentNullException.ThrowIfNull(connection);
         var provider = model.Provider as SqliteProvider ?? throw new ArgumentException("The model was not built with the SQLite provider.", nameof(model));
         if (schemaMode == SpoSchemaMode.Migrate)
-            throw new ArgumentException("Migrations are not applied on the application's connection; use ApplyMigrations on a source FrankenSPO opens.", nameof(schemaMode));
+            throw new ArgumentException("Migrations are not applied on the application's connection; use ApplyMigrations on a source Frelis SPO opens.", nameof(schemaMode));
         if (connection.State != ConnectionState.Open)
             throw new SpoApplicationConnectionException(SpoApplicationConnectionKind.Closed, provider.Name);
         if (transaction is not null && !ReferenceEquals(transaction.Connection, connection))

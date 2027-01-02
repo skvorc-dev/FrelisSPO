@@ -8,7 +8,7 @@ namespace Frelis.SPO.Abstractions.Files;
 /// <remarks>
 /// <para>Experimental (D-64). The classes join a model only through <c>SpoModelBuilder.UseFileStorage</c>.</para>
 /// <para>
-/// <see cref="FileName"/> and <see cref="MimeType"/> belong to the application. Every other field is set by FrankenSPO: its setter is
+/// <see cref="FileName"/> and <see cref="MimeType"/> belong to the application. Every other field is set by Frelis SPO: its setter is
 /// protected, and a commit refuses a value the application gave it (<c>SPO1083</c>). A reference to a file is owned: one owner per file,
 /// replaced, deleted, restored and purged with it (card P1.F5d.1b). A file is created from a stream with
 /// <see cref="CreateFromStreamAsync{TFile}(Abstractions.ObjectSpace.ISpoObjectSpace, Stream, string, CancellationToken)"/>; the commit stores the content.
@@ -23,22 +23,22 @@ public abstract partial class SpoFileBase : SPOBaseObject
     /// <summary>The media type of the content.</summary>
     [SpoField(2), SpoMaxLength(127)] public string MimeType { get => field; set => SetPropertyValue(nameof(MimeType), ref field, value); } = null!;
 
-    /// <summary>The length of the content in bytes; set by FrankenSPO.</summary>
+    /// <summary>The length of the content in bytes; set by Frelis SPO.</summary>
     [SpoField(3)] public long Size { get => field; protected set => SetPropertyValue(nameof(Size), ref field, value); }
 
-    /// <summary>The SHA-256 of the content, 32 bytes; set by FrankenSPO.</summary>
+    /// <summary>The SHA-256 of the content, 32 bytes; set by Frelis SPO.</summary>
     [SpoField(4)] public byte[] Sha256 { get => field; protected set => SetPropertyValue(nameof(Sha256), ref field, value); } = null!;
 
-    /// <summary>The name of the store that held the content when it was written; set by FrankenSPO.</summary>
+    /// <summary>The name of the store that held the content when it was written; set by Frelis SPO.</summary>
     [SpoField(5), SpoMaxLength(64)] public string Store { get => field; protected set => SetPropertyValue(nameof(Store), ref field, value); } = null!;
 
-    /// <summary>The entity id of the root class of the owner; set by FrankenSPO.</summary>
+    /// <summary>The entity id of the root class of the owner; set by Frelis SPO.</summary>
     [SpoField(6)] public Guid OwnerType { get => field; protected set => SetPropertyValue(nameof(OwnerType), ref field, value); }
 
-    /// <summary>The owner's key as stored text; set by FrankenSPO.</summary>
+    /// <summary>The owner's key as stored text; set by Frelis SPO.</summary>
     [SpoField(7), SpoMaxLength(450)] public string OwnerId { get => field; protected set => SetPropertyValue(nameof(OwnerId), ref field, value); } = null!;
 
-    /// <summary>The field number of the owning property; set by FrankenSPO.</summary>
+    /// <summary>The field number of the owning property; set by Frelis SPO.</summary>
     [SpoField(8)] public int OwnerField { get => field; protected set => SetPropertyValue(nameof(OwnerField), ref field, value); }
 
     /// <summary>The authenticated name stored by the framework. This property is reserved for generated persistence code.</summary>
@@ -49,7 +49,7 @@ public abstract partial class SpoFileBase : SPOBaseObject
     [SpoField(13), SpoColumn("spo_content_id"), SpoAuditExclude, SpoExportExclude, EditorBrowsable(EditorBrowsableState.Never)]
     protected Guid? ContentId { get => field; set => SetPropertyValue(nameof(ContentId), ref field, value); }
 
-    /// <summary>The type the content's bytes were detected as at intake; set by FrankenSPO. This property is reserved for generated persistence code.</summary>
+    /// <summary>The type the content's bytes were detected as at intake; set by Frelis SPO. This property is reserved for generated persistence code.</summary>
     /// <remarks>
     /// <see cref="MimeType"/> may later be edited only within this type's family (card P1.AUD.F10b). A row from before the column has none,
     /// and then <see cref="MimeType"/> may only be set to <c>application/octet-stream</c>.
@@ -64,7 +64,7 @@ public abstract partial class SpoFileBase : SPOBaseObject
     internal string? SuppliedFileProtectionField =>
         ContentId != SpoLocatorStamp ? nameof(ContentId) : ProtectedName is not null ? nameof(ProtectedName) : null;
 
-    // The locator FrankenSPO gave this attempt's copy of the content in a store outside the database (card P1.CR.13); a commit accepts it and no other.
+    // The locator Frelis SPO gave this attempt's copy of the content in a store outside the database (card P1.CR.13); a commit accepts it and no other.
     internal Guid? SpoLocatorStamp { get; private set; }
 
     // The stamp is set first so a notification raised by the setter already sees an accepted value. A failure before the locator is stored (a
@@ -102,7 +102,7 @@ public abstract partial class SpoFileBase : SPOBaseObject
         }
     }
 
-    // What FrankenSPO itself put on a row that is not saved yet: a commit accepts these values and no other (card P1.F5d.1b).
+    // What Frelis SPO itself put on a row that is not saved yet: a commit accepts these values and no other (card P1.F5d.1b).
     internal (Guid Type, string Id, int Field)? SpoOwnerStamp { get; private set; }
 
     internal (long Size, byte[] Sha256, string Store, string? Detected)? SpoContentStamp { get; private set; }

@@ -526,6 +526,7 @@ public abstract class BulkAuditTests(ProviderFixture fixture) : ConformanceTests
         {
             Context = SpoExecutionContext.Create(b =>
             {
+                b.UserId = "reader";
                 b.TenantId = tenant;
                 b.CurrentCompanyId = current;
                 foreach (var company in active)

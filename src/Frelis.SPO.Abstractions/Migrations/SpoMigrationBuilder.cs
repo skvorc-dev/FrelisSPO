@@ -384,7 +384,7 @@ public sealed class SpoMigrationBuilder
     /// </summary>
     /// <param name="existingRows">The tenant that owns every row that is there; never <see cref="Guid.Empty"/>.</param>
     /// <param name="column">The tenant column as the model names it (<c>TenantId</c> after the naming convention).</param>
-    /// <param name="tables">The tables of the stream to switch, without the application prefix: entity tables and link tables. FrankenSPO's
+    /// <param name="tables">The tables of the stream to switch, without the application prefix: entity tables and link tables. Frelis SPO's
     /// counter table (<c>spo_sequence</c>) is switched with them when it exists.</param>
     /// <returns>This builder, for chaining.</returns>
     /// <remarks>
@@ -497,7 +497,7 @@ public sealed class SpoMigrationBuilder
     }
 
     /// <summary>
-    /// Turns company mode on for FrankenSPO's counter table (D-159): <c>spo_sequence</c> gets the company column behind the tenant column
+    /// Turns company mode on for Frelis SPO's counter table (D-159): <c>spo_sequence</c> gets the company column behind the tenant column
     /// and in its key, with no company (<see cref="Guid.Empty"/>, the value of a shared class's counters) for the counters that are there.
     /// </summary>
     /// <param name="column">The company column as the model names it.</param>
@@ -514,7 +514,7 @@ public sealed class SpoMigrationBuilder
     }
 
     /// <summary>
-    /// Turns company mode off for FrankenSPO's counter table (D-159): the company column is dropped from <c>spo_sequence</c>. The migration
+    /// Turns company mode off for Frelis SPO's counter table (D-159): the company column is dropped from <c>spo_sequence</c>. The migration
     /// needs <see cref="SpoMigrationAttribute.AllowDataLoss"/>.
     /// </summary>
     /// <param name="column">The company column as the model names it.</param>

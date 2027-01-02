@@ -5,7 +5,7 @@ using Frelis.SPO.Core.Diagnostics;
 namespace Frelis.SPO.Hosting;
 
 /// <summary>
-/// Writes FrankenSPO's trace (P1.F5.9) to loggers when the container has an <see cref="ILoggerFactory"/> (cards P1.F9.3b, P1.F23.1).
+/// Writes Frelis SPO's trace (P1.F5.9) to loggers when the container has an <see cref="ILoggerFactory"/> (cards P1.F9.3b, P1.F23.1).
 /// The trace event numbers are the logger event ids and, with the names, are frozen by <c>EventIds.golden.txt</c>.
 /// </summary>
 /// <remarks>
@@ -17,7 +17,7 @@ namespace Frelis.SPO.Hosting;
 /// <para>
 /// Levels: a statement's start and first row at <c>Trace</c>, its end at <c>Debug</c> (operation, entity, rows, time, the SQL
 /// text with parameter markers, and the parameters' names and types), a commit at <c>Information</c>, a failed statement or commit at
-/// <c>Error</c> (FrankenSPO's code, the phase and the exception type only: never the exception, which may carry a driver's text with
+/// <c>Error</c> (Frelis SPO's code, the phase and the exception type only: never the exception, which may carry a driver's text with
 /// a value), the discarded changes of an ObjectSpace and a failed trace at <c>Warning</c>. No line carries a connection string, and a
 /// parameter value only for a data layer that switched on <c>LogParameterValues</c>, already redacted (D-190).
 /// </para>
@@ -57,7 +57,7 @@ internal sealed class SpoLoggerTrace : ISpoTrace
         LogLevel.Error, Id(SpoTraceEvent.CommitFailed), "Commit failed in phase {Phase} with {ErrorCode} ({ExceptionType}) after {ElapsedMs} ms; nothing was committed unless the code is SPO1014.");
 
     private static readonly Action<ILogger, string, Exception?> TraceBroke = LoggerMessage.Define<string>(
-        LogLevel.Warning, Id(SpoTraceEvent.TraceFailed), "A trace of FrankenSPO threw {ExceptionType}; the database call was not affected.");
+        LogLevel.Warning, Id(SpoTraceEvent.TraceFailed), "A trace of Frelis SPO threw {ExceptionType}; the database call was not affected.");
 
     private readonly ILogger command;
     private readonly ILogger commit;

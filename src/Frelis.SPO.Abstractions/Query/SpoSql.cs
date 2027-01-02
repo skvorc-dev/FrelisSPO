@@ -51,7 +51,7 @@ public static class SpoSql
     /// <param name="value">The value, or a list of values, of one hole or <c>@name</c> parameter. It is sent as a parameter, as without this call.</param>
     /// <returns>The marked value, for a raw statement only.</returns>
     /// <remarks>
-    /// <b>You take the responsibility:</b> FrankenSPO knows nothing about a raw value, so never mark personal data, a password, a token or a key.
+    /// <b>You take the responsibility:</b> Frelis SPO knows nothing about a raw value, so never mark personal data, a password, a token or a key.
     /// A binary value stays redacted and a long text is still cut. Experimental (D-64).
     /// </remarks>
     public static SpoLoggableValue Loggable(object? value) => new(value);

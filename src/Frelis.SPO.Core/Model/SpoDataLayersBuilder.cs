@@ -23,7 +23,7 @@ public sealed class SpoDataLayersBuilder
     /// <summary>Registers the default data layer, the one without a name.</summary>
     /// <param name="definition">The model definition of the layer, full or a subset.</param>
     /// <param name="provider">The provider; it stays owned by the application and is not disposed with the factory (D-59).</param>
-    /// <param name="connectionString">The connection string, or null for a provider that owns its connection source. It never appears in a FrankenSPO message.</param>
+    /// <param name="connectionString">The connection string, or null for a provider that owns its connection source. It never appears in a Frelis SPO message.</param>
     /// <param name="configure">Sets the layer's options; null keeps the definition's settings.</param>
     /// <returns>This builder, for chaining.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="definition"/> or <paramref name="provider"/> is null.</exception>
@@ -56,7 +56,7 @@ public sealed class SpoDataLayersBuilder
     /// <param name="name">The layer's name; names are compared without regard to case.</param>
     /// <param name="definition">The model definition of the layer, full or a subset.</param>
     /// <param name="provider">The provider; it stays owned by the application and is not disposed with the factory (D-59).</param>
-    /// <param name="connectionString">The connection string, or null for a provider that owns its connection source. It never appears in a FrankenSPO message.</param>
+    /// <param name="connectionString">The connection string, or null for a provider that owns its connection source. It never appears in a Frelis SPO message.</param>
     /// <param name="configure">Sets the layer's options; null keeps the definition's settings.</param>
     /// <returns>This builder, for chaining.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="name"/>, <paramref name="definition"/>, or <paramref name="provider"/> is null.</exception>

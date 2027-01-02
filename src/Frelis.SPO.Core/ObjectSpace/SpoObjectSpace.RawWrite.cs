@@ -9,7 +9,7 @@ using Frelis.SPO.Core.Sql;
 namespace Frelis.SPO.Core.ObjectSpace;
 
 // Raw SQL writes, ExecuteSql (D-120 (4), card P1.F22.4). The text is the application's; every value is a parameter; one statement; no schema
-// statement. Raw SQL is a trust boundary (SECURITY.md): FrankenSPO does not rewrite or parse it beyond the guard.
+// statement. Raw SQL is a trust boundary (SECURITY.md): Frelis SPO does not rewrite or parse it beyond the guard.
 internal sealed partial class SpoObjectSpace
 {
     public int ExecuteSql(ref SpoSqlInterpolatedStringHandler sql, SpoSqlWriteOptions? options = null) =>

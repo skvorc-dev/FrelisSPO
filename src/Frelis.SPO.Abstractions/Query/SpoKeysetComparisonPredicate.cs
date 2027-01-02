@@ -9,5 +9,5 @@ namespace Frelis.SPO.Abstractions.Query;
 /// <param name="Column">The column name (a path column included).</param>
 /// <param name="Operator">Equal, less than or greater than.</param>
 /// <param name="Value">The value of the last row of the previous page, as the column stores it.</param>
-/// <param name="Collation">The FrankenSPO collation the order uses (<see cref="SpoOrdering.Collation"/>), or null.</param>
+/// <param name="Collation">The Frelis SPO collation the order uses (<see cref="SpoOrdering.Collation"/>), or null.</param>
 internal sealed record SpoKeysetComparisonPredicate(string Column, SpoComparisonOperator Operator, object Value, string? Collation) : SpoPredicate;

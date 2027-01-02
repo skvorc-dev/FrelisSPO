@@ -25,7 +25,7 @@ public sealed class SqlServerCollationGoldenTests
     [InlineData("Latin1_General_100_BIN2")]
     [InlineData("spo_ja_jp")]
     [InlineData("spo_xx_nope")]
-    public void TheDialectRendersOnlyAMappedFrankenSpoCollation(string collation) =>
+    public void TheDialectRendersOnlyAMappedFrelisSpoCollation(string collation) =>
         Assert.Throws<ArgumentException>(() => ((ISqlDialect)new SqlServerDialect("dbo")).OrderingKey("[Name]",
             new Frelis.SPO.Abstractions.Schema.SchemaColumn("Name", Frelis.SPO.Abstractions.Schema.SpoStorageType.String, false), false, collation));
 }

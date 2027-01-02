@@ -8,7 +8,7 @@ namespace Frelis.SPO.MiddleTier;
 /// <remarks>
 /// <para>Experimental (D-64). Valid only while the function runs: a later call to <see cref="SetItem"/> or <see cref="SetSharedItem"/> throws, and
 /// <see cref="Services"/> is disposed. Not thread-safe.</para>
-/// <para>Keys are case-sensitive, 1 to 128 characters, and never start with <c>spo.</c> in any case (FrankenSPO's own items); setting a key again
+/// <para>Keys are case-sensitive, 1 to 128 characters, and never start with <c>spo.</c> in any case (Frelis SPO's own items); setting a key again
 /// replaces its item, shared or not.</para>
 /// </remarks>
 public sealed class SpoContextItemsRequest

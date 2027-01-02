@@ -3,7 +3,7 @@ using Xunit;
 namespace Frelis.SPO.Tests.Unit;
 
 /// <summary>
-/// The tests that subscribe a listener to FrankenSPO's spans or meters. Such a listener is process-wide: while it listens, every other
+/// The tests that subscribe a listener to Frelis SPO's spans or meters. Such a listener is process-wide: while it listens, every other
 /// test's statements are measured, and its callbacks allocate on their threads. So these classes run one at a time, beside nothing
 /// (cards P1.F23.2 and P1.F23.3).
 /// </summary>

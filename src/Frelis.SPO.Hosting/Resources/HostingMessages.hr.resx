@@ -59,7 +59,7 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="UnknownKey" xml:space="preserve">
-    <value>Konfiguracijski ključ '{0}' nije poznat (SPO1136). Provjerite kako je napisan: FrankenSPO nikad ne zanemaruje ključ koji ne poznaje.</value>
+    <value>Konfiguracijski ključ '{0}' nije poznat (SPO1136). Provjerite kako je napisan: Frelis SPO nikad ne zanemaruje ključ koji ne poznaje.</value>
     <comment>Error codes: SPO1136</comment>
   </data>
   <data name="RemoteNotAvailable" xml:space="preserve">
@@ -75,7 +75,7 @@
     <comment>Error codes: SPO1139</comment>
   </data>
   <data name="ConnectionStringNameMissing" xml:space="preserve">
-    <value>Niz za povezivanje koji '{0}' imenuje nije u ConnectionStrings (SPO1140). Ime se ovdje ne ponavlja.</value>
+    <value>Niz za povezivanje koji '{0}' imenuje nije u ConnectionStrings (SPO1140). Ime se ovdje ne ponavlja. Dodajte odgovarajući unos u ConnectionStrings ili ispravite navedenu postavku.</value>
     <comment>Error codes: SPO1140</comment>
   </data>
   <data name="DatabaseMissing" xml:space="preserve">

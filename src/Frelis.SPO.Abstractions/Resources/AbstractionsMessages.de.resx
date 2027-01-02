@@ -170,19 +170,19 @@
     <comment>Error codes: SPO1033</comment>
   </data>
   <data name="MigrationStateNotUnderMigrations" xml:space="preserve">
-    <value>Die Tabelle '{0}' fehlt: Die Datenbank hat Tabellen, aber keine Migrationshistorie und ist damit nicht unter Migrationen. Es wurde nichts geändert.</value>
+    <value>Die Tabelle '{0}' fehlt: Die Datenbank hat Tabellen, aber keine Migrationshistorie und ist damit nicht unter Migrationen. Es wurde nichts geändert. Prüfen Sie das vorhandene Schema. Wenn Sie Migrationen für diese Datenbank verwenden möchten, übernehmen Sie anschließend eine geprüfte Baseline.</value>
     <comment>Error codes: SPO1041</comment>
   </data>
   <data name="MigrationStatePendingEmpty" xml:space="preserve">
-    <value>Die Datenbank ist leer und hat keine Migrationshistorie, sie ist also noch nicht installiert. Es wurde nichts geändert.</value>
+    <value>Die Datenbank ist leer und hat keine Migrationshistorie, sie ist also noch nicht installiert. Es wurde nichts geändert. Führen Sie den Migrationsschritt der Anwendung aus, um die Datenbank einzurichten.</value>
     <comment>Error codes: SPO1042</comment>
   </data>
   <data name="MigrationStatePending" xml:space="preserve">
-    <value>Der Stream '{0}' der Datenbank ist älter als das Modell: Eine Migration steht aus, oder das Modell hat sich seit dem Stempeln der Datenbank geändert. Es wurde nichts geändert.</value>
+    <value>Der Stream '{0}' der Datenbank ist älter als das Modell: Eine Migration steht aus, oder das Modell hat sich seit dem Stempeln der Datenbank geändert. Es wurde nichts geändert. Prüfen Sie den Migrationsstatus und wenden Sie die geprüften ausstehenden Migrationen an. Fehlt für eine Modelländerung noch eine Migration, fügen Sie sie zuerst hinzu.</value>
     <comment>Error codes: SPO1042</comment>
   </data>
   <data name="MigrationStateNewer" xml:space="preserve">
-    <value>Die Datenbank ist neuer als die Anwendung: Der Stream '{0}' hat die Version {1}, die diese Anwendung nicht kennt. Es wurde nichts geändert.</value>
+    <value>Die Datenbank ist neuer als die Anwendung: Der Stream '{0}' hat die Version {1}, die diese Anwendung nicht kennt. Es wurde nichts geändert. Verwenden Sie eine Anwendungsversion, die den installierten Migrationsverlauf kennt.</value>
     <comment>Error codes: SPO1043</comment>
   </data>
   <data name="MigrationOperationEngineTooOld" xml:space="preserve">
@@ -202,7 +202,7 @@
     <comment>Error codes: SPO1053</comment>
   </data>
   <data name="MigrationOperationNeedsTableRebuild" xml:space="preserve">
-    <value>{0} kann die Operation {1} an der Spalte '{3}' der Tabelle '{2}' nur durch einen Neuaufbau der Tabelle ausführen, den FrankenSPO noch nicht unterstützt. Nichts wurde geändert; fügen Sie bei diesem Provider stattdessen eine Spalte hinzu, die null zulässt, kopieren und löschen Sie.</value>
+    <value>{0} kann die Operation {1} an der Spalte '{3}' der Tabelle '{2}' nur durch einen Neuaufbau der Tabelle ausführen, den Frelis SPO noch nicht unterstützt. Nichts wurde geändert; fügen Sie bei diesem Provider stattdessen eine Spalte hinzu, die null zulässt, kopieren und löschen Sie.</value>
     <comment>Error codes: SPO1141</comment>
   </data>
   <data name="MigrationOperationKeyTooLong" xml:space="preserve">
@@ -214,7 +214,7 @@
     <comment>Error codes: SPO1151</comment>
   </data>
   <data name="MigrationOperationTableNotConvertible" xml:space="preserve">
-    <value>{0} kann die Tabelle '{2}' für den Mandantenwechsel nicht neu aufbauen: '{3}' ist ein Teil, den FrankenSPO nicht neu aufbaut (ein Index auf einem Ausdruck, eine Prüf- oder berechnete Spalte oder ein Fremdschlüssel auf eine Tabelle außerhalb des Wechsels). Nichts wurde geändert.</value>
+    <value>{0} kann die Tabelle '{2}' für den Mandantenwechsel nicht neu aufbauen: '{3}' ist ein Teil, den Frelis SPO nicht neu aufbaut (ein Index auf einem Ausdruck, ein CHECK-Constraint, eine generierte Spalte oder ein Fremdschlüssel auf eine Tabelle außerhalb des Wechsels). Nichts wurde geändert.</value>
     <comment>Error codes: SPO1152</comment>
   </data>
   <data name="MigrationOperationDuplicateRows" xml:space="preserve">
@@ -266,7 +266,7 @@
     <comment>Error codes: SPO1060</comment>
   </data>
   <data name="ApplicationConnectionClosed" xml:space="preserve">
-    <value>{0}: Die Verbindung ist nicht geöffnet. Öffnen Sie sie, bevor Sie einen ObjectSpace darauf öffnen; FrankenSPO öffnet oder schließt keine Verbindung, die es nicht selbst erstellt hat.</value>
+    <value>{0}: Die Verbindung ist nicht geöffnet. Öffnen Sie sie, bevor Sie einen ObjectSpace darauf öffnen; Frelis SPO öffnet oder schließt keine Verbindung, die es nicht selbst erstellt hat.</value>
     <comment>Error codes: SPO1062</comment>
   </data>
   <data name="ApplicationConnectionTransactionMismatch" xml:space="preserve">
@@ -274,7 +274,7 @@
     <comment>Error codes: SPO1063</comment>
   </data>
   <data name="ApplicationConnectionSettingsNotApplied" xml:space="preserve">
-    <value>{0}: Die Verbindung ist nicht so eingerichtet, wie FrankenSPO es braucht (die Fremdschlüsselprüfung ist aus) und lässt sich in einer offenen Transaktion nicht ändern. Schalten Sie sie vor Beginn der Transaktion ein.</value>
+    <value>{0}: Die Verbindung ist nicht so eingerichtet, wie Frelis SPO es braucht (die Fremdschlüsselprüfung ist aus) und lässt sich in einer offenen Transaktion nicht ändern. Schalten Sie sie vor Beginn der Transaktion ein.</value>
     <comment>Error codes: SPO1064</comment>
   </data>
   <data name="MigrationStateBelowOldest" xml:space="preserve">
@@ -502,7 +502,7 @@
     <comment>Error codes: SPO1362</comment>
   </data>
   <data name="UpdateErrorScopeSourceMissing" xml:space="preserve">
-    <value>Das Modul '{0}' hat Update-Skripte oder Seeder und das Modell ist im Mandanten- oder Firmenmodus, aber die Datenschicht hat keine Quelle für den Update-Bereich (UseUpdateScopes): FrankenSPO kann nicht wissen, welche Mandanten oder Firmen existieren.</value>
+    <value>Das Modul '{0}' hat Update-Skripte oder Seeder und das Modell ist im Mandanten- oder Firmenmodus, aber die Datenschicht hat keine Quelle für den Update-Bereich (UseUpdateScopes): Frelis SPO kann nicht wissen, welche Mandanten oder Firmen existieren.</value>
     <comment>Error codes: SPO1363</comment>
   </data>
   <data name="UpdateErrorPending" xml:space="preserve">
@@ -533,7 +533,7 @@
     <comment>Error codes: SPO1600</comment>
   </data>
   <data name="FileWithoutObjectSpace" xml:space="preserve">
-    <value>Dafür ist eine Datei nötig, die zu einem FrankenSPO-ObjectSpace gehört.</value>
+    <value>Dafür ist eine Datei nötig, die zu einem Frelis-SPO-ObjectSpace gehört.</value>
   </data>
   <data name="KeyTextInvalid" xml:space="preserve">
     <value>Die Eingabe kann nicht in oder aus einem einspaltigen Schlüsseltext konvertiert werden (SPO1505).</value>

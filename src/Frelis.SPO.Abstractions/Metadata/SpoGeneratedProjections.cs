@@ -7,7 +7,7 @@ using Frelis.SPO.Abstractions.Data;
 
 namespace Frelis.SPO.Abstractions.Metadata;
 
-/// <summary>Registers result factories emitted by the FrankenSPO source generator.</summary>
+/// <summary>Registers result factories emitted by the Frelis SPO source generator.</summary>
 [EditorBrowsable(EditorBrowsableState.Never)]
 public static class SpoGeneratedProjections
 {

@@ -28,7 +28,7 @@ internal sealed class MigrationPlan
     /// <param name="streams">The known streams in application order: modules in registration order, then the application's.</param>
     /// <param name="tablePrefix">The application table prefix, which counts toward the provider's length limit.</param>
     /// <param name="maxIdentifierLength">The provider's identifier limit (D-60).</param>
-    /// <param name="guidFormat">The model's stored form of a <see cref="Guid"/>, for the operations on FrankenSPO's own tables (D-87).</param>
+    /// <param name="guidFormat">The model's stored form of a <see cref="Guid"/>, for the operations on Frelis SPO's own tables (D-87).</param>
     /// <param name="liftFor">
     /// In tenant mode, a new lift for a stream whose plain migrations take the tenant shape (a module stream, card P1.F10.15), or null for a
     /// stream that keeps its operations; null for none.

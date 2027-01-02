@@ -1,7 +1,7 @@
 # PostgreSQL
 
 <!-- spo-feature: provider:postgresql -->
-Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.10`.
+Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.11`.
 
 **Status: tested on PostgreSQL.** The behaviour below is covered by `tests/Frelis.SPO.Tests.PostgreSQL`: `PostgreSqlConformance.cs` (all conformance suites), `PostgreSqlCheckOnlyTests.cs`, `PostgreSqlCheckOnlyCollationTests.cs`, `PostgreSqlConnectionHookTests.cs`, and `PostgreSqlSecurityConformance.cs`.
 
@@ -248,10 +248,10 @@ these numbers for your server):
 ### Setting it up
 
 1. A database administrator runs [`docs/sql/postgresql-schema-change-counter.sql`](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/sql/postgresql-schema-change-counter.sql)
-   once in each database, as a superuser. It creates the schema `frankenspo` with a one-row counter table, a trigger function and two
+   once in each database, as a superuser. It creates the schema `frelis_spo` with a one-row counter table, a trigger function and two
    event triggers (`ddl_command_end` and `sql_drop`) that raise the counter on every committed schema change. The script can be run again
    at any time by the same role, and its last section removes everything. Frelis SPO never creates, changes or removes these objects itself.
-   The script builds only on objects of the role that runs it: when the schema `frankenspo`, the table or the function already exists and
+   The script builds only on objects of the role that runs it: when the schema `frelis_spo`, the table or the function already exists and
    belongs to another role, it stops and changes nothing. Look at what is there, drop it or change its owner, and run the script again.
 2. The application switches the option on:
 

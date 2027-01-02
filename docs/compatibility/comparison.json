@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_on": "2026-12-21",
+  "updated_on": "2027-01-01",
   "products": [
     {
-      "id": "frankenspo",
+      "id": "frelis-spo",
       "name": "Frelis SPO",
       "docs_url": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json"
     },
@@ -74,9 +74,9 @@
     {
       "section": "model_and_tracking",
       "feature": "Source-generated / compile-time metadata",
-      "frankenspo_feature_key": "source_generated_metadata",
+      "frelis_spo_feature_key": "source_generated_metadata",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -88,9 +88,10 @@
           "note": "Compiled models generated via 'dotnet ef dbcontext optimize' CLI / MSBuild task"
         },
         "dapper": {
-          "value": "no",
-          "source": "https://github.com/DapperLib/Dapper#features",
-          "checked_on": "2026-11-23"
+          "value": "partly",
+          "source": "https://aot.dapperlib.dev/generatedcode",
+          "checked_on": "2027-01-01",
+          "note": "The optional Dapper.AOT package generates command and row mapping code at build time for opted-in C# call sites."
         },
         "linq2db": {
           "value": "no",
@@ -127,9 +128,9 @@
     {
       "section": "model_and_tracking",
       "feature": "Unit of work / ObjectSpace CRUD",
-      "frankenspo_feature_key": "objectspace_crud",
+      "frelis_spo_feature_key": "objectspace_crud",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -145,9 +146,10 @@
           "checked_on": "2026-11-23"
         },
         "linq2db": {
-          "value": "no",
-          "source": "https://linq2db.github.io/articles/general/managing-data-connection.html",
-          "checked_on": "2026-11-23"
+          "value": "partly",
+          "source": "https://github.com/linq2db/linq2db",
+          "checked_on": "2027-01-01",
+          "note": "DataConnection holds a connection and transaction. The application tracks entity changes."
         },
         "nhibernate": {
           "value": "yes",
@@ -155,9 +157,10 @@
           "checked_on": "2026-11-23"
         },
         "repodb": {
-          "value": "no",
-          "source": "https://repodb.net/features/targeted-operations/#why-it-exists",
-          "checked_on": "2026-11-23"
+          "value": "partly",
+          "source": "https://repodb.net/features/transaction/",
+          "checked_on": "2027-01-01",
+          "note": "Repository calls can share a caller-supplied ADO.NET transaction. The application coordinates commit."
         },
         "freesql": {
           "value": "yes",
@@ -180,9 +183,9 @@
     {
       "section": "model_and_tracking",
       "feature": "Change tracking",
-      "frankenspo_feature_key": "change_tracking",
+      "frelis_spo_feature_key": "change_tracking",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -235,9 +238,9 @@
     {
       "section": "model_and_tracking",
       "feature": "Optimistic concurrency",
-      "frankenspo_feature_key": "optimistic_concurrency",
+      "frelis_spo_feature_key": "optimistic_concurrency",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -248,14 +251,15 @@
           "checked_on": "2026-11-23"
         },
         "dapper": {
-          "value": "no",
-          "source": "https://github.com/DapperLib/Dapper#features",
-          "checked_on": "2026-11-23"
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
         },
         "linq2db": {
-          "value": "no",
-          "source": "https://github.com/linq2db/linq2db#update",
-          "checked_on": "2026-11-23"
+          "value": "yes",
+          "source": "https://github.com/linq2db/linq2db/wiki/Releases-and-Roadmap/#optimistic-lock-extensions",
+          "checked_on": "2027-01-01",
+          "note": "UpdateOptimistic and DeleteOptimistic use configured version fields and report the affected row count."
         },
         "nhibernate": {
           "value": "yes",
@@ -263,9 +267,9 @@
           "checked_on": "2026-11-23"
         },
         "repodb": {
-          "value": "no",
-          "source": "https://repodb.net/operation/update/",
-          "checked_on": "2026-11-23"
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
         },
         "freesql": {
           "value": "yes",
@@ -287,9 +291,9 @@
     {
       "section": "model_and_tracking",
       "feature": "Lifecycle hooks",
-      "frankenspo_feature_key": "lifecycle_hooks",
+      "frelis_spo_feature_key": "lifecycle_hooks",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -307,8 +311,8 @@
         "linq2db": {
           "value": "partly",
           "source": "https://linq2db.github.io/articles/general/interceptors.html#ientityserviceinterceptor",
-          "checked_on": "2026-11-23",
-          "note": "IEntityServiceInterceptor.EntityCreated on query materialization plus ICommandInterceptor/IDataContextInterceptor; no entity pre/post save callbacks"
+          "checked_on": "2027-01-01",
+          "note": "Interceptors cover entity materialization, command execution and data-context events."
         },
         "nhibernate": {
           "value": "yes",
@@ -331,42 +335,43 @@
           "checked_on": "2026-11-23"
         },
         "npoco": {
-          "value": "partly",
-          "source": "https://github.com/schotime/NPoco/wiki/Debugging-and-Profiling",
-          "checked_on": "2026-11-23",
-          "note": "Database virtual hooks (OnExecutingCommand, OnExecutedCommand, OnException, OnConnectionOpened); no per-entity lifecycle callbacks documented in the wiki"
+          "value": "yes",
+          "source": "https://github.com/schotime/NPoco/wiki/Version-3#interceptors",
+          "checked_on": "2027-01-01",
+          "note": "IDataInterceptor provides hooks before inserting, updating and deleting an entity."
         }
       }
     },
     {
       "section": "model_and_tracking",
       "feature": "Nested unit of work",
-      "frankenspo_feature_key": "nested_objectspace",
+      "frelis_spo_feature_key": "nested_objectspace",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
-          "checked_on": "2026-11-28"
+          "checked_on": "2027-01-01",
+          "note": "A child commit merges edits into its parent. The root commit writes to the database. The API is experimental. [Nested ObjectSpace](https://spo.frelis.dev/nested.html)"
         },
         "efcore": {
-          "value": "no",
-          "source": "https://learn.microsoft.com/en-us/ef/core/dbcontext-configuration/#the-dbcontext-lifetime",
-          "checked_on": "2026-11-23"
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
         },
         "dapper": {
-          "value": "no",
-          "source": "https://github.com/DapperLib/Dapper#features",
-          "checked_on": "2026-11-23"
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
         },
         "linq2db": {
-          "value": "no",
-          "source": "https://linq2db.github.io/articles/general/managing-data-connection.html",
-          "checked_on": "2026-11-23"
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
         },
         "nhibernate": {
-          "value": "no",
-          "source": "https://nhibernate.info/doc/nhibernate-reference/transactions.html#transactions-basics",
-          "checked_on": "2026-11-23"
+          "value": "not verified",
+          "source": null,
+          "checked_on": null
         },
         "repodb": {
           "value": "no",
@@ -395,9 +400,9 @@
     {
       "section": "mapping",
       "feature": "Table and column mapping",
-      "frankenspo_feature_key": "column_mapping",
+      "frelis_spo_feature_key": "column_mapping",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -448,9 +453,9 @@
     {
       "section": "mapping",
       "feature": "Associations (1:N, M:N)",
-      "frankenspo_feature_key": "associations",
+      "frelis_spo_feature_key": "associations",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -494,18 +499,18 @@
         },
         "npoco": {
           "value": "partly",
-          "source": "https://github.com/schotime/NPoco/wiki/One-to-Many-Query-Helpers",
-          "checked_on": "2026-11-23",
-          "note": "FetchOneToMany query helper hydrates a single 1:N list from caller-written JOIN SQL; no M:N or declarative relationship metadata"
+          "source": "https://github.com/schotime/NPoco/wiki/Version-3#relationships",
+          "checked_on": "2027-01-01",
+          "note": "Typed Include and IncludeMany cover one-to-one and one-to-many loading."
         }
       }
     },
     {
       "section": "mapping",
       "feature": "Inheritance mapping",
-      "frankenspo_feature_key": "inheritance_mapping",
+      "frelis_spo_feature_key": "inheritance_mapping",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -550,21 +555,23 @@
           "note": "Single-table discriminator mapping via [SugarTable(\"Table\", Discrimator = \"Type:1\")] on derived classes"
         },
         "npoco": {
-          "value": "no",
-          "source": "https://github.com/schotime/NPoco/wiki/Mapping",
-          "checked_on": "2026-11-23"
+          "value": "partly",
+          "source": "https://github.com/schotime/NPoco/wiki/Version-3#interfaces-and-abstract-classes",
+          "checked_on": "2027-01-01",
+          "note": "Registered factories can select a concrete type from the values in a result row."
         }
       }
     },
     {
       "section": "mapping",
       "feature": "Complex value types",
-      "frankenspo_feature_key": "complex_value_types",
+      "frelis_spo_feature_key": "complex_value_types",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
-          "checked_on": "2026-11-22"
+          "checked_on": "2027-01-01",
+          "note": "The members of an annotated value type map to columns in the owning entity table. [Value types](https://spo.frelis.dev/value-types.html)"
         },
         "efcore": {
           "value": "yes",
@@ -615,12 +622,13 @@
     {
       "section": "mapping",
       "feature": "Storage format control",
-      "frankenspo_feature_key": "storage_formats",
+      "frelis_spo_feature_key": "storage_formats",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
-          "checked_on": "2026-11-22"
+          "checked_on": "2027-01-01",
+          "note": "Storage formats and supported query operations vary by provider and data type. [Querying](https://spo.frelis.dev/querying.html)"
         },
         "efcore": {
           "value": "yes",
@@ -669,9 +677,9 @@
     {
       "section": "mapping",
       "feature": "Declared indexes",
-      "frankenspo_feature_key": "declared_indexes",
+      "frelis_spo_feature_key": "declared_indexes",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -721,12 +729,13 @@
     {
       "section": "mapping",
       "feature": "Text comparison and collations",
-      "frankenspo_feature_key": "text_collations",
+      "frelis_spo_feature_key": "text_collations",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
-          "checked_on": "2026-11-22"
+          "checked_on": "2027-01-01",
+          "note": "Binary comparison is the default. Mapped collations and culture-specific sorting depend on the provider. [Text comparison](https://spo.frelis.dev/text-comparison.html)"
         },
         "efcore": {
           "value": "yes",
@@ -777,9 +786,9 @@
     {
       "section": "querying",
       "feature": "LINQ queries, projections and paging",
-      "frankenspo_feature_key": "queries",
+      "frelis_spo_feature_key": "queries",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -807,9 +816,10 @@
           "note": "The LINQ chapter documents queries and projections; paging is documented for HQL and SQL queries (SetFirstResult and SetMaxResults), not on the LINQ page."
         },
         "repodb": {
-          "value": "yes",
-          "source": "https://repodb.net/operation/query",
-          "checked_on": "2026-11-23"
+          "value": "partly",
+          "source": "https://repodb.net/",
+          "checked_on": "2027-01-01",
+          "note": "Documents expression-based filtering and offset paging through SkipQuery."
         },
         "freesql": {
           "value": "yes",
@@ -822,19 +832,19 @@
           "checked_on": "2026-11-23"
         },
         "npoco": {
-          "value": "partly",
-          "source": "https://github.com/schotime/NPoco/wiki/Query-Paging",
-          "checked_on": "2026-11-23",
-          "note": "Paging (Page and SkipTake) and queries are written as SQL text; the wiki home lists Simple LINQ Queries and a Query Provider, but those pages could not be opened, so LINQ is not confirmed."
+          "value": "yes",
+          "source": "https://github.com/schotime/NPoco/wiki/Simple-linq-queries",
+          "checked_on": "2027-01-01",
+          "note": "Query<T> supports typed filters and ordering, ProjectTo projections, and offset paging with Limit."
         }
       }
     },
     {
       "section": "querying",
       "feature": "Lazy loading",
-      "frankenspo_feature_key": "lazy_loading",
+      "frelis_spo_feature_key": "lazy_loading",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -885,9 +895,9 @@
     {
       "section": "querying",
       "feature": "Global query filters",
-      "frankenspo_feature_key": "global_query_filters",
+      "frelis_spo_feature_key": "global_query_filters",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -904,9 +914,10 @@
           "note": "The documented API has no model and no filter hook; every condition is in the SQL text."
         },
         "linq2db": {
-          "value": "not verified",
-          "source": null,
-          "checked_on": null
+          "value": "yes",
+          "source": "https://linq2db.github.io/api/linq2db/linq2db--LinqToDB.Mapping.QueryFilterAttribute.html",
+          "checked_on": "2027-01-01",
+          "note": "HasQueryFilter maps entity query filters. IgnoreFilters can disable them for a query."
         },
         "nhibernate": {
           "value": "yes",
@@ -938,12 +949,13 @@
     {
       "section": "querying",
       "feature": "Raw SQL reads",
-      "frankenspo_feature_key": "raw_sql_read",
+      "frelis_spo_feature_key": "raw_sql_read",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
-          "checked_on": "2026-11-22"
+          "checked_on": "2027-01-01",
+          "note": "Local only. SQLite and PostgreSQL enforce read-only execution in the database. SQL Server requires an explicit opt-in to a raw read without that enforcement. [Raw SQL reads](https://spo.frelis.dev/raw-sql.html#read-only-enforcement-per-provider)"
         },
         "efcore": {
           "value": "yes",
@@ -956,9 +968,10 @@
           "checked_on": "2026-11-23"
         },
         "linq2db": {
-          "value": "not verified",
-          "source": null,
-          "checked_on": null
+          "value": "yes",
+          "source": "https://linq2db.github.io/api/linq2db/linq2db--LinqToDB.DataExtensions.html",
+          "checked_on": "2027-01-01",
+          "note": "FromSql<TEntity> reads parameterized SQL and can compose LINQ operations where the provider supports it."
         },
         "nhibernate": {
           "value": "yes",
@@ -976,9 +989,10 @@
           "checked_on": "2026-11-23"
         },
         "sqlsugar": {
-          "value": "not verified",
-          "source": null,
-          "checked_on": null
+          "value": "yes",
+          "source": "https://www.donet5.com/Doc/1/1198",
+          "checked_on": "2027-01-01",
+          "note": "Ado.SqlQuery<T> and Ado.GetDataTable read caller-supplied SQL."
         },
         "npoco": {
           "value": "yes",
@@ -990,12 +1004,13 @@
     {
       "section": "querying",
       "feature": "Raw SQL writes",
-      "frankenspo_feature_key": "raw_sql_write",
+      "frelis_spo_feature_key": "raw_sql_write",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
-          "checked_on": "2026-11-22"
+          "checked_on": "2027-01-01",
+          "note": "Local only. Runs one DML statement, subject to the model’s security and audit rules. [Raw SQL writes](https://spo.frelis.dev/raw-sql.html)"
         },
         "efcore": {
           "value": "yes",
@@ -1029,9 +1044,10 @@
           "checked_on": "2026-11-23"
         },
         "sqlsugar": {
-          "value": "not verified",
-          "source": null,
-          "checked_on": null
+          "value": "yes",
+          "source": "https://www.donet5.com/Doc/1/1198",
+          "checked_on": "2027-01-01",
+          "note": "Ado.ExecuteCommand runs caller-supplied SQL and returns the affected row count."
         },
         "npoco": {
           "value": "not verified",
@@ -1043,9 +1059,9 @@
     {
       "section": "querying",
       "feature": "Bulk update and delete",
-      "frankenspo_feature_key": "bulk_update_delete",
+      "frelis_spo_feature_key": "bulk_update_delete",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -1072,10 +1088,10 @@
           "checked_on": "2026-11-23"
         },
         "repodb": {
-          "value": "partly",
-          "source": "https://repodb.net/operation/deleteall",
-          "checked_on": "2026-11-23",
-          "note": "Delete and Update take an entity or a key and DeleteAll deletes all rows or a set by primary key; a set-based update or delete by condition is not shown on the pages checked."
+          "value": "yes",
+          "source": "https://github.com/mikependon/RepoDB#bulk-operations-support",
+          "checked_on": "2027-01-01",
+          "note": "BulkUpdate and BulkDelete are available through provider add-ons, including PostgreSQL and SQL Server."
         },
         "freesql": {
           "value": "yes",
@@ -1083,10 +1099,10 @@
           "checked_on": "2026-11-23"
         },
         "sqlsugar": {
-          "value": "partly",
-          "source": "https://github.com/DotNetNext/SqlSugar/wiki",
-          "checked_on": "2026-11-23",
-          "note": "A delete by condition (Deleteable with Where) is shown; an update by condition is not shown on the pages checked, which show updates of entities."
+          "value": "yes",
+          "source": "https://www.donet5.com/Doc/10SqlSugar/1228",
+          "checked_on": "2027-01-01",
+          "note": "Updateable and Deleteable use predicates to update or delete a set of matching rows."
         },
         "npoco": {
           "value": "not verified",
@@ -1098,12 +1114,13 @@
     {
       "section": "querying",
       "feature": "Database views",
-      "frankenspo_feature_key": "views",
+      "frelis_spo_feature_key": "views",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
-          "checked_on": "2026-11-29"
+          "checked_on": "2027-01-01",
+          "note": "Defined views have test coverage. The view API is experimental, including existing-view mapping and composite grouped-view IDs. Remote models exclude views. [Views](https://spo.frelis.dev/views.html)"
         },
         "efcore": {
           "value": "yes",
@@ -1132,9 +1149,10 @@
           "checked_on": null
         },
         "freesql": {
-          "value": "not verified",
-          "source": null,
-          "checked_on": null
+          "value": "partly",
+          "source": "https://freesql.net/en/guide/code-first.html",
+          "checked_on": "2027-01-01",
+          "note": "Maps an entity to an existing database view. DisableSyncStructure excludes that mapping from automatic schema synchronization."
         },
         "sqlsugar": {
           "value": "not verified",
@@ -1151,9 +1169,9 @@
     {
       "section": "querying",
       "feature": "Stored procedures",
-      "frankenspo_feature_key": "stored_procedures",
+      "frelis_spo_feature_key": "stored_procedures",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "no",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22",
@@ -1171,8 +1189,9 @@
         },
         "linq2db": {
           "value": "yes",
-          "source": "https://linq2db.github.io/articles/t4.html#procedures-and-functions-configuration",
-          "checked_on": "2026-11-23"
+          "source": "https://linq2db.github.io/articles/cli.html",
+          "checked_on": "2027-01-01",
+          "note": "The CLI scaffolds methods for mapped database routines."
         },
         "nhibernate": {
           "value": "yes",
@@ -1190,9 +1209,10 @@
           "checked_on": "2026-11-23"
         },
         "sqlsugar": {
-          "value": "not verified",
-          "source": null,
-          "checked_on": null
+          "value": "yes",
+          "source": "https://www.donet5.com/Doc/1/1198",
+          "checked_on": "2027-01-01",
+          "note": "Ado.UseStoredProcedure executes named procedures with supplied parameters."
         },
         "npoco": {
           "value": "not verified",
@@ -1204,9 +1224,9 @@
     {
       "section": "built_in_business_features",
       "feature": "Soft delete and restore",
-      "frankenspo_feature_key": "soft_delete",
+      "frelis_spo_feature_key": "soft_delete",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -1260,9 +1280,9 @@
     {
       "section": "built_in_business_features",
       "feature": "Tenant and company mode",
-      "frankenspo_feature_key": "tenant_company_mode",
+      "frelis_spo_feature_key": "tenant_company_mode",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -1317,9 +1337,9 @@
     {
       "section": "built_in_business_features",
       "feature": "Security seams (filters, write gates, field access)",
-      "frankenspo_feature_key": "security_seams",
+      "frelis_spo_feature_key": "security_seams",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -1375,9 +1395,9 @@
     {
       "section": "built_in_business_features",
       "feature": "Sequential numbers",
-      "frankenspo_feature_key": "sequential_numbers",
+      "frelis_spo_feature_key": "sequential_numbers",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -1429,13 +1449,13 @@
     {
       "section": "built_in_business_features",
       "feature": "Audit trail",
-      "frankenspo_feature_key": "audit_levels",
+      "frelis_spo_feature_key": "audit_levels",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
-          "checked_on": "2026-11-22",
-          "note": "Built-in audit levels since 0.1.0-alpha.5"
+          "checked_on": "2027-01-01",
+          "note": "Built-in audit levels since 0.1.0-alpha.5. The audit API is experimental. [Audit trail](https://spo.frelis.dev/audit.html)"
         },
         "efcore": {
           "value": "partly",
@@ -1487,12 +1507,13 @@
     {
       "section": "built_in_business_features",
       "feature": "Explicit transactions and savepoints",
-      "frankenspo_feature_key": "explicit_transactions",
+      "frelis_spo_feature_key": "explicit_transactions",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
-          "checked_on": "2026-11-22"
+          "checked_on": "2027-01-01",
+          "note": "Nested transaction blocks use savepoints. An external transaction can be passed to providers that support it. [Transactions](https://spo.frelis.dev/transactions.html)"
         },
         "efcore": {
           "value": "yes",
@@ -1547,12 +1568,13 @@
     {
       "section": "built_in_business_features",
       "feature": "Row locks (FOR UPDATE / UPDLOCK)",
-      "frankenspo_feature_key": "row_locks",
+      "frelis_spo_feature_key": "row_locks",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
-          "checked_on": "2026-11-22"
+          "checked_on": "2027-01-01",
+          "note": "PostgreSQL and SQL Server use native row locks. A SQLite transaction block holds a database write lock. [Transactions](https://spo.frelis.dev/transactions.html)"
         },
         "efcore": {
           "value": "not verified",
@@ -1587,9 +1609,10 @@
           "note": "ForUpdate uses provider-specific locks, including PostgreSQL FOR UPDATE and SQL Server UPDLOCK."
         },
         "sqlsugar": {
-          "value": "not verified",
-          "source": null,
-          "checked_on": null
+          "value": "yes",
+          "source": "https://www.donet5.com/Doc/6-/2416",
+          "checked_on": "2027-01-01",
+          "note": "TranLock documents waiting and fail-on-conflict modes on PostgreSQL and SQL Server. Lock granularity depends on the query and provider."
         },
         "npoco": {
           "value": "not verified",
@@ -1601,9 +1624,9 @@
     {
       "section": "schema_and_platform",
       "feature": "Schema migrations",
-      "frankenspo_feature_key": "schema_migrations",
+      "frelis_spo_feature_key": "schema_migrations",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -1657,9 +1680,9 @@
     {
       "section": "schema_and_platform",
       "feature": "Existing-database schema check (CheckOnly)",
-      "frankenspo_feature_key": "schema_check_only",
+      "frelis_spo_feature_key": "schema_check_only",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -1693,9 +1716,10 @@
           "checked_on": null
         },
         "freesql": {
-          "value": "not verified",
-          "source": null,
-          "checked_on": null
+          "value": "partly",
+          "source": "https://freesql.net/en/reference/api.html#icodefirst",
+          "checked_on": "2027-01-01",
+          "note": "GetComparisonDDLStatements compares a model with the database and returns the DDL. SyncStructure applies schema changes separately."
         },
         "sqlsugar": {
           "value": "not verified",
@@ -1712,9 +1736,9 @@
     {
       "section": "schema_and_platform",
       "feature": "Data layer configuration and DI hosting",
-      "frankenspo_feature_key": "data_layer_configuration",
+      "frelis_spo_feature_key": "data_layer_configuration",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-11-22"
@@ -1771,12 +1795,13 @@
     {
       "section": "schema_and_platform",
       "feature": "Sync and async API with cancellation",
-      "frankenspo_feature_key": "sync_async_cancellation",
+      "frelis_spo_feature_key": "sync_async_cancellation",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "yes",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
-          "checked_on": "2026-11-22"
+          "checked_on": "2027-01-01",
+          "note": "Cancellation can stop a save before the database COMMIT starts. After COMMIT starts, the database determines the outcome. [ObjectSpace](https://spo.frelis.dev/objectspace.html)"
         },
         "efcore": {
           "value": "yes",
@@ -1802,9 +1827,10 @@
           "checked_on": null
         },
         "repodb": {
-          "value": "not verified",
-          "source": null,
-          "checked_on": null
+          "value": "yes",
+          "source": "https://blogs.repodb.net/posts/2026/08/migrating-from-dapper-to-repodb",
+          "checked_on": "2027-01-01",
+          "note": "Synchronous and asynchronous APIs are documented, including cancellation tokens for asynchronous calls."
         },
         "freesql": {
           "value": "not verified",
@@ -1828,9 +1854,9 @@
     {
       "section": "schema_and_platform",
       "feature": "SQLite provider",
-      "frankenspo_feature_key": "provider:sqlite",
+      "frelis_spo_feature_key": "provider:sqlite",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "partly",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
           "checked_on": "2026-12-21",
@@ -1845,8 +1871,8 @@
         "dapper": {
           "value": "yes",
           "source": "https://github.com/DapperLib/Dapper#will-dapper-work-with-my-db-provider",
-          "checked_on": "2026-12-15",
-          "note": "Uses the application's ADO.NET provider. [Dapper.AOT](https://aot.dapperlib.dev/gettingstarted) documents build-time code generation for opted-in C# call sites."
+          "checked_on": "2027-01-01",
+          "note": "Uses the application's ADO.NET provider."
         },
         "linq2db": {
           "value": "yes",
@@ -1886,13 +1912,13 @@
     {
       "section": "schema_and_platform",
       "feature": "PostgreSQL provider",
-      "frankenspo_feature_key": "provider:postgresql",
+      "frelis_spo_feature_key": "provider:postgresql",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "partly",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
-          "checked_on": "2026-12-21",
-          "note": "Implemented provider since alpha.1; shared conformance tests run on PostgreSQL in the provider gate. Manifest status: implemented."
+          "checked_on": "2027-01-01",
+          "note": "Implemented provider for PostgreSQL 17 and later. Shared conformance tests run on PostgreSQL in the provider gate. [PostgreSQL](https://spo.frelis.dev/postgresql.html)"
         },
         "efcore": {
           "value": "yes",
@@ -1944,13 +1970,13 @@
     {
       "section": "schema_and_platform",
       "feature": "SQL Server provider",
-      "frankenspo_feature_key": "provider:sqlserver",
+      "frelis_spo_feature_key": "provider:sqlserver",
       "cells": {
-        "frankenspo": {
+        "frelis-spo": {
           "value": "partly",
           "source": "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json",
-          "checked_on": "2026-12-21",
-          "note": "Experimental provider since alpha.6; shared conformance tests run on SQL Server 2022 in the gate. See the SQL Server guide for limits."
+          "checked_on": "2027-01-01",
+          "note": "The provider is experimental. See the supported versions and limitations in the [SQL Server guide](https://spo.frelis.dev/sql-server.html)."
         },
         "efcore": {
           "value": "yes",

@@ -41,7 +41,7 @@ internal sealed partial class SpoObjectSpace
     /// <summary>
     /// Marks what the pending owners own (card P1.F5c.5): deleted with a deleted owner, purged or hard-deleted with an owner whose
     /// row goes, restored with a restored owner; then the same for what those objects own. Reads what is not in memory: one keyed
-    /// query per aggregated association over all owners of a kind. These are loads FrankenSPO runs itself, so they also run in a
+    /// query per aggregated association over all owners of a kind. These are loads Frelis SPO runs itself, so they also run in a
     /// model that loads explicitly only.
     /// </summary>
     private async ValueTask CascadeAsync(bool async, CancellationToken ct)

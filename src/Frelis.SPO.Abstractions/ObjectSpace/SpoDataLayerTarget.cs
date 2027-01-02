@@ -75,7 +75,7 @@ public sealed class SpoDataLayerTarget
 
     /// <summary>A target on a provider the application created, for example one over its own connection source.</summary>
     /// <param name="key">The target's key, at most <see cref="MaxKeyLength"/> characters and no control characters.</param>
-    /// <param name="provider">The provider; it stays the application's and is never disposed by FrankenSPO (D-59).</param>
+    /// <param name="provider">The provider; it stays the application's and is never disposed by Frelis SPO (D-59).</param>
     /// <param name="connectionString">The connection string, or null for a provider that owns its connection source; a string that does not fit the provider is <c>SPO1032</c>.</param>
     /// <returns>The target.</returns>
     /// <exception cref="ArgumentException"><paramref name="key"/> is empty, too long or has a control character.</exception>

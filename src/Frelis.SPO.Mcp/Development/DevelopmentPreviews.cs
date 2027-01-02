@@ -31,7 +31,7 @@ internal sealed class DevelopmentPreviews(ModelInputs inputs, ModelCatalog model
             if (method.Invoke(null, [space]) is not IQueryable source
                 || source.Provider is not ISpoQueryRoot root || !ReferenceEquals(root.Space, space)
                 || space is not SpoObjectSpace objectSpace)
-                throw new ModelToolException("Return a FrankenSPO LINQ query from the supplied ObjectSpace.");
+                throw new ModelToolException("Return a Frelis SPO LINQ query from the supplied ObjectSpace.");
 
             var description = objectSpace.SqlTextOf(root.EntityType, source.Expression);
             return new
@@ -50,7 +50,7 @@ internal sealed class DevelopmentPreviews(ModelInputs inputs, ModelCatalog model
         }
         catch (SpoQueryNotSupportedException error)
         {
-            throw new ModelToolException("FrankenSPO refused the configured LINQ query.", error.Code);
+            throw new ModelToolException("Frelis SPO refused the configured LINQ query.", error.Code);
         }
         catch (SpoModelException error)
         {
@@ -58,7 +58,7 @@ internal sealed class DevelopmentPreviews(ModelInputs inputs, ModelCatalog model
         }
         catch (SpoObjectSpaceException error)
         {
-            throw new ModelToolException("FrankenSPO refused the configured SQL preview.", error.Code);
+            throw new ModelToolException("Frelis SPO refused the configured SQL preview.", error.Code);
         }
         finally
         {
@@ -94,7 +94,7 @@ internal sealed class DevelopmentPreviews(ModelInputs inputs, ModelCatalog model
         }
         catch (SpoModelException error)
         {
-            throw new ModelToolException("FrankenSPO refused the migration preview.", error.Code);
+            throw new ModelToolException("Frelis SPO refused the migration preview.", error.Code);
         }
     }
 

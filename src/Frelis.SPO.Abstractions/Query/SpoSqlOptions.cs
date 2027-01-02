@@ -15,7 +15,7 @@ public sealed class SpoSqlOptions
     public string? Reason { get; init; }
 
     /// <summary>
-    /// The model classes the statement reads, <c>[typeof(Invoice), typeof(Customer)]</c>. FrankenSPO does not parse the SQL: this is the caller's
+    /// The model classes the statement reads, <c>[typeof(Invoice), typeof(Customer)]</c>. Frelis SPO does not parse the SQL: this is the caller's
     /// statement, reported with the read and used by later steps (audit of reads). Optional in this step.
     /// The options take a read-only snapshot of this list when assigned.
     /// </summary>

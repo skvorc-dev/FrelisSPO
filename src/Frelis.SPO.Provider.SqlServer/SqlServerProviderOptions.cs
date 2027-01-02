@@ -10,7 +10,7 @@ public sealed class SqlServerProviderOptions
     internal Action<SqlConnection>? ConnectionOpened { get; private set; }
 
     /// <summary>
-    /// Runs application code on every connection the provider opens, after it is open and before any FrankenSPO statement (D-57):
+    /// Runs application code on every connection the provider opens, after it is open and before any Frelis SPO statement (D-57):
     /// the place for an application role or a session setting the schema needs.
     /// </summary>
     /// <param name="hook">The callback. It is application code: a trust boundary like raw SQL.</param>
@@ -28,7 +28,7 @@ public sealed class SqlServerProviderOptions
         return this;
     }
 
-    /// <summary>Sets the database schema FrankenSPO's tables live in; the default is <c>dbo</c>.</summary>
+    /// <summary>Sets the database schema Frelis SPO's tables live in; the default is <c>dbo</c>.</summary>
     /// <value>A plain identifier of at most 128 characters. The schema must already exist.</value>
     /// <exception cref="ArgumentException">The value is not a valid identifier.</exception>
     public string Schema

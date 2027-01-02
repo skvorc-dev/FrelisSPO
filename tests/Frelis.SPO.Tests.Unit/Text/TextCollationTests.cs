@@ -25,7 +25,7 @@ public sealed class TcWordModule : ISpoModule
     public IEnumerable<EntityMetadata> Entities => [TcWord.SpoMetadata];
 }
 
-/// <summary>The FrankenSPO collations (D-154): order, case rule, names that are safe as SQL, and the same answer in memory as in SQL.</summary>
+/// <summary>The Frelis SPO collations (D-154): order, case rule, names that are safe as SQL, and the same answer in memory as in SQL.</summary>
 public sealed class TextCollationTests
 {
     private static TextCollation Resolve(string name, bool ignoreCase = false) => TextCollation.TryResolve(name, ignoreCase, invariantGlobalization: false)!;

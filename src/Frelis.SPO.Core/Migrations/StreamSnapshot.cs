@@ -42,7 +42,7 @@ internal sealed class StreamSnapshot
 
     /// <summary>Whether the model is in company mode (D-88, D-157, card P1.F10.5b).</summary>
     /// <remarks>
-    /// Company mode gives FrankenSPO's counter table a hidden company column even when no class is company-owned, so the scaffolder needs
+    /// Company mode gives Frelis SPO's counter table a hidden company column even when no class is company-owned, so the scaffolder needs
     /// the mode, not only the owned classes, to see a migration that turns it on or off. Written only when on, so the snapshot, and its
     /// hash, of a model without company mode is what it was before.
     /// </remarks>

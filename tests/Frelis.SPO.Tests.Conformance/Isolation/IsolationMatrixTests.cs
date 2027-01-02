@@ -303,7 +303,7 @@ public abstract class IsolationMatrixTests(ProviderFixture fixture) : Conformanc
             space.CommitChanges();
             Assert.Equal(Isolation.IsolationScenario.Tenants[s.Tenant], space.GetTenantOf(doc));
             Assert.Equal(IsolationScenario.Companies[s.Company], space.GetCompanyOf(doc));
-            // Every Guid FrankenSPO creates is a version-7 Guid: CreateObject, and the typed overload.
+            // Every Guid Frelis SPO creates is a version-7 Guid: CreateObject, and the typed overload.
             var note = space.CreateObject<IxNote>();
             var typedNote = (IxNote)space.CreateObject(typeof(IxNote));
             doc.Notes.Add(note);

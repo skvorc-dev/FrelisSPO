@@ -151,7 +151,7 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     /// Inside a transaction block it is cleared when the block commits. Only the ObjectSpace that writes to the database counts: a value set
     /// on a nested ObjectSpace is not carried to its parent; set it on the root. A remote ObjectSpace sends it with the commit; the server
     /// checks it again and uses it as audit text only, and a server hook may set another. Without audit tables it has no effect. Stored
-    /// readable: no personal data. The ObjectSpaces of FrankenSPO keep it; the default implementation of this member does not support it:
+    /// readable: no personal data. The ObjectSpaces of Frelis SPO keep it; the default implementation of this member does not support it:
     /// it reads null and its setter throws <see cref="NotSupportedException"/>. Experimental (D-92, D-64).
     /// </remarks>
     string? AuditReason
@@ -478,7 +478,7 @@ public interface ISpoObjectSpace : IDisposable, IAsyncDisposable
     /// <summary>Raised after every real change a setter makes to a persistent property of a tracked object.</summary>
     /// <remarks>
     /// After the object's own <c>OnChanged</c> and <c>PropertyChanged</c>; not for an equal value, not while the object loads and not
-    /// for a value FrankenSPO writes itself (a stamp of a commit, the version, a generated key). Without a subscriber a setter
+    /// for a value Frelis SPO writes itself (a stamp of a commit, the version, a generated key). Without a subscriber a setter
     /// allocates nothing more and does not box the values. A handler's exception passes to the code that set the property; the
     /// value is already stored. Experimental (D-64, D-79).
     /// </remarks>

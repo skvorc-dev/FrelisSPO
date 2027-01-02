@@ -1,6 +1,6 @@
 namespace Frelis.SPO.Abstractions.Audit;
 
-/// <summary>How much of an entity's activity FrankenSPO records in the audit trail (D-92, card P1.F15.1).</summary>
+/// <summary>How much of an entity's activity Frelis SPO records in the audit trail (D-92, card P1.F15.1).</summary>
 /// <remarks>
 /// Experimental (D-64). Every level includes all levels below it. Without <c>UseAudit</c>, every class resolves to <see cref="Basic"/>
 /// (only the row's own created/modified/deleted columns) and no audit tables exist.

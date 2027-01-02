@@ -12,7 +12,7 @@ namespace Frelis.SPO.Abstractions.ObjectSpace;
 /// </para>
 /// <para>
 /// It runs on the hot path of every ObjectSpace: it must be fast, thread-safe and free of database calls of its own, so an application
-/// caches its catalog of tenants. It must return the same key and the same database for the same tenant. FrankenSPO never builds a
+/// caches its catalog of tenants. It must return the same key and the same database for the same tenant. Frelis SPO never builds a
 /// connection string from a value itself and never names the target's connection in a message, log line or trace: only the key.
 /// </para>
 /// </remarks>

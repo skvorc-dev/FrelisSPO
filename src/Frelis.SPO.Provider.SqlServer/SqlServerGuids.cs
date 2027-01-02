@@ -1,11 +1,11 @@
 namespace Frelis.SPO.Provider.SqlServer;
 
 /// <summary>
-/// Converts a <see cref="Guid"/> between its .NET value and the form FrankenSPO stores in a SQL Server <c>uniqueidentifier</c> column.
+/// Converts a <see cref="Guid"/> between its .NET value and the form Frelis SPO stores in a SQL Server <c>uniqueidentifier</c> column.
 /// For people who query the database by hand, or load data into it with another tool.
 /// </summary>
 /// <remarks>
-/// <para>SQL Server compares a <c>uniqueidentifier</c> by its byte groups from the last to the first. FrankenSPO therefore stores the
+/// <para>SQL Server compares a <c>uniqueidentifier</c> by its byte groups from the last to the first. Frelis SPO therefore stores the
 /// bytes in a fixed, reversible arrangement, so that the server's order is the order of the Guid's text: a version-7 Guid, which
 /// starts with its time, is stored in time order, and <c>ORDER BY</c> gives the same order as on PostgreSQL and SQLite.</para>
 /// <para>The arrangement moves bytes only; no information is lost and every Guid has exactly one stored form. A stored value read

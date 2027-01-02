@@ -316,7 +316,7 @@ internal sealed partial class SqliteSpoConnection(SqliteConnection connection) :
 
     bool IRowLockConnection.WriteTransactionSerializesWriters => true;
 
-    // D-86: SQLite has no row locks. A transaction FrankenSPO opens holds the database write lock from its start, which is stronger
+    // D-86: SQLite has no row locks. A transaction Frelis SPO opens holds the database write lock from its start, which is stronger
     // than a shared or an exclusive row lock, so the read is the plain one and a wait has nothing to wait for.
     public IReadOnlyList<object?>? ReadRowLocked(SchemaTable table, SpoKeyValue key, Frelis.SPO.Abstractions.ObjectSpace.SpoLockMode mode, Frelis.SPO.Abstractions.ObjectSpace.SpoLockWait wait) =>
         ReadRow(table, key);

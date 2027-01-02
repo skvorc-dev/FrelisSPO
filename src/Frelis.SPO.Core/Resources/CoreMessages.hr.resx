@@ -94,7 +94,7 @@
     <comment>Error codes: SPO1088</comment>
   </data>
   <data name="ObjectSpaceConcurrencyConflict" xml:space="preserve">
-    <value>Spremanje '{0}' nije uspjelo: redak je promijenjen ili obrisan otkad je pročitan (SPO1017). Ništa nije spremljeno; ponovno učitajte entitet i pokušajte ponovno.</value>
+    <value>Spremanje '{0}' nije uspjelo: redak je promijenjen ili obrisan otkad je pročitan (SPO1017). Ništa nije spremljeno. Provjerite postoji li redak još uvijek. Ako postoji, ponovno ga učitajte i uskladite promjene prije novog pokušaja.</value>
     <comment>Error codes: SPO1017</comment>
   </data>
   <data name="ObjectSpaceKeyAlreadyTracked" xml:space="preserve">
@@ -142,7 +142,7 @@
     <value>'{0}' nije podržan za '{1}': klasa ne koristi meko brisanje.</value>
   </data>
   <data name="ObjectSpaceNotSaved" xml:space="preserve">
-    <value>Ovaj objekt '{0}' nikad nije spremljen pa nema retka iz kojeg bi se dohvatio. Stvorite objekt u ovom ObjectSpaceu ili ga prvo spremite u njegovom.</value>
+    <value>Ovaj objekt '{0}' nikad nije spremljen pa nema retka iz kojeg bi se dohvatio. Stvorite objekt u ovom ObjectSpaceu ili prvo potvrdite promjene u njegovu ObjectSpaceu.</value>
     <comment>Error codes: SPO1090</comment>
   </data>
   <data name="ObjectSpaceRowMissing" xml:space="preserve">
@@ -154,7 +154,7 @@
     <comment>Error codes: SPO1012</comment>
   </data>
   <data name="QueryNotSupported" xml:space="preserve">
-    <value>Upit koristi '{0}', što nije podržano.</value>
+    <value>Upit koristi '{0}', što nije podržano. Preoblikujte upit u podržani oblik.</value>
   </data>
   <data name="QuerySavedFilterNotSupported" xml:space="preserve">
     <value>'{0}' nije podržano u spremljenom filtru (SpoFilter) (SPO1013). Vlastiti Where upita to možda prihvaća.</value>
@@ -261,7 +261,7 @@
     <comment>Error codes: SPO1035</comment>
   </data>
   <data name="DecimalNotRepresentable" xml:space="preserve">
-    <value>Stupac '{1}' tablice '{0}' dobio je decimal s više decimalnih ili cijelih znamenki nego što dopušta njegov [SpoPrecision]. Nikad se ne zaokružuje; ništa nije zapisano.</value>
+    <value>Stupac '{1}' tablice '{0}' dobio je decimal s više decimalnih ili cijelih znamenki nego što dopušta njegov [SpoPrecision]. Nikad se ne zaokružuje; ništa nije zapisano. Broj decimalnih znamenki ograničite na skalu, a broj znamenki cijelog dijela na preciznost umanjenu za skalu.</value>
     <comment>Error codes: SPO1039</comment>
   </data>
   <data name="ModelDecimalScaledIntegerNeedsPrecision" xml:space="preserve">
@@ -390,7 +390,7 @@
     <comment>Error codes: SPO1131</comment>
   </data>
   <data name="ModelDataLayerOpenFailed" xml:space="preserve">
-    <value>Podatkovni sloj '{0}' nije mogao otvoriti ni aktivirati svoju bazu podataka preko postavke '{1}' (SPO1132); upravljački program prijavio je {2}. Iznimka upravljačkog programa je unutarnja iznimka. Ova poruka nikad ne sadrži niz za povezivanje.</value>
+    <value>Podatkovni sloj '{0}' nije mogao otvoriti ni aktivirati svoju bazu podataka preko postavke '{1}' (SPO1132); upravljački program prijavio je {2}. Iznimka upravljačkog programa je unutarnja iznimka. Ova poruka nikad ne sadrži niz za povezivanje. Provjerite navedenu postavku i može li aplikacija pristupiti bazi podataka ili otvoriti njezinu datoteku.</value>
     <comment>Error codes: SPO1132</comment>
   </data>
   <data name="DefaultDataLayer" xml:space="preserve">
@@ -465,7 +465,7 @@
     <comment>Error codes: SPO1143</comment>
   </data>
   <data name="ModelTenantModeWithMigrations" xml:space="preserve">
-    <value>Način rada sa zakupcima ne može se kombinirati s ovim migracijama (SPO1148). Migracije toka modula pri planiranju dobivaju oblik za zakupce, pa ne smiju sadržavati sirovi SQL ni uključivanje ili isključivanje zakupaca ili tvrtki. Tok modula ne smije imati baseline, a kad je uključen i način rada s tvrtkama, njegove se migracije ne mogu kombinirati s migracijom aplikacije koja uključuje način rada sa zakupcima. Provider koji ne može prebaciti način rada sa zakupcima odbija migracije, baseline, Migrate i RequireCurrent: ondje koristite CreateOrCheck ili CheckOnly.</value>
+    <value>Način rada sa zakupcima ne može se kombinirati s ovim migracijama (SPO1148). Migracije toka modula pri planiranju dobivaju oblik za zakupce, pa ne smiju sadržavati sirovi SQL ni uključivanje ili isključivanje načina rada sa zakupcima ili tvrtkama. Tok modula ne smije imati baseline, a kad je uključen i način rada s tvrtkama, njegove se migracije ne mogu kombinirati s migracijom aplikacije koja uključuje način rada sa zakupcima. Provider koji ne može prebaciti način rada sa zakupcima odbija migracije, baseline, Migrate i RequireCurrent: ondje koristite CreateOrCheck ili CheckOnly.</value>
     <comment>Error codes: SPO1148</comment>
   </data>
   <data name="ModelTenantColumnReserved" xml:space="preserve">
@@ -497,7 +497,7 @@
     <comment>Error codes: SPO1158</comment>
   </data>
   <data name="ModelCompanyModeIncomplete" xml:space="preserve">
-    <value>Način rada s tvrtkama u ovoj verziji nije dovršen (SPO1159, privremeno): način rada s tvrtkama s osnovnom linijom toka nekog modula ili s prebacivanjem tvrtki u migraciji modula odbija se, a davatelji bez podrške za prebacivanje tvrtki odbijaju migracije koje mijenjaju pripadnost tvrtki.</value>
+    <value>Način rada s tvrtkama u ovoj verziji nije dovršen (SPO1159, privremeno): način rada s tvrtkama s osnovnom linijom toka nekog modula ili s promjenom načina rada s tvrtkama ili vlasništva tvrtke nad klasom u migraciji modula odbija se, a davatelji bez podrške za takve promjene odbijaju migracije koje mijenjaju pripadnost tvrtki.</value>
     <comment>Error codes: SPO1159</comment>
   </data>
   <data name="CompanyNotActive" xml:space="preserve">
@@ -635,7 +635,7 @@
     <comment>Error codes: SPO1189</comment>
   </data>
   <data name="ObjectSpaceUnknownStoredType" xml:space="preserve">
-    <value>Redak tablice '{0}' u stupcu tipa navodi klasu koju ovaj model ne poznaje (SPO1188); nikad se ne učitava kao druga klasa. Zapisao ga je model ili podatkovni sloj s tom klasom, ili je stupac promijenjen izvan FrankenSPO-a.</value>
+    <value>Redak tablice '{0}' u stupcu tipa navodi klasu koju ovaj model ne poznaje (SPO1188); nikad se ne učitava kao druga klasa. Zapisao ga je model ili podatkovni sloj s tom klasom, ili je stupac promijenjen izvan Frelis SPO-a.</value>
     <comment>Error codes: SPO1188</comment>
   </data>
   <data name="ObjectSpaceBulkOnHierarchy" xml:space="preserve">
@@ -643,7 +643,7 @@
     <comment>Error codes: SPO1190</comment>
   </data>
   <data name="ObjectSpaceReferenceTypeMismatch" xml:space="preserve">
-    <value>Referenca '{0}.{1}' deklarirana je kao '{2}', ali redak na koji pokazuje njezin ključ objekt je klase '{3}' (SPO1191). Podaci nisu dosljedni: ključ je zapisan izvan FrankenSPO-a ili modelom s drugim klasama. Objekt se nikad ne učitava kao pogrešna klasa, a referenca se nikad ne čita kao prazna.</value>
+    <value>Referenca '{0}.{1}' deklarirana je kao '{2}', ali redak na koji pokazuje njezin ključ objekt je klase '{3}' (SPO1191). Podaci nisu dosljedni: ključ je zapisan izvan Frelis SPO-a ili modelom s drugim klasama. Objekt se nikad ne učitava kao pogrešna klasa, a referenca se nikad ne čita kao prazna.</value>
     <comment>Error codes: SPO1191</comment>
   </data>
   <data name="ModelCollationNoNative" xml:space="preserve">
@@ -651,7 +651,7 @@
     <comment>Error codes: SPO1237</comment>
   </data>
   <data name="QueryCollationNotSupported" xml:space="preserve">
-    <value>Stupac '{0}' sortira se po kulturi '{1}', za što su potrebne FrankenSPO kolacije; ovaj pružatelj nema nijednu (imaju ih SQLite, PostgreSQL i SQL Server) (SPO1235). Redoslijed se nikad ne sortira na klijentu, pa ništa nije pokrenuto.</value>
+    <value>Stupac '{0}' sortira se po kulturi '{1}', za što su potrebne Frelis SPO kolacije; ovaj pružatelj nema nijednu (imaju ih SQLite, PostgreSQL i SQL Server) (SPO1235). Redoslijed se nikad ne sortira na klijentu, pa ništa nije pokrenuto.</value>
     <comment>Error codes: SPO1235</comment>
   </data>
   <data name="QueryCollationNotDeclared" xml:space="preserve">
@@ -930,7 +930,7 @@
     <comment>Error codes: SPO1384</comment>
   </data>
   <data name="AuditAccessDenied" xml:space="preserve">
-    <value>Revizijska operacija '{0}' je odbijena (SPO1385): nijedan ISpoAuditAccess nije odobrio potrebnu ovlast ili je potreban sistemski ObjectSpace.</value>
+    <value>Revizijska operacija '{0}' je odbijena (SPO1385): nijedan ISpoAuditAccess nije odobrio potrebnu ovlast, kontekst nema ID korisnika ili je potreban sistemski ObjectSpace.</value>
     <comment>Error codes: SPO1385</comment>
   </data>
   <data name="AuditNotEnabled" xml:space="preserve">
@@ -1195,7 +1195,7 @@
     <comment>Error codes: SPO1508</comment>
   </data>
   <data name="ModelLegacyTypeColumnNotSupported" xml:space="preserve">
-    <value>'{0}' ne može koristiti postojeći stupac tipa: naziv tipa nije jedinstven u hijerarhiji ili je klasa ispitanik ili ima zaštićeno svojstvo (SPO1509).</value>
+    <value>'{0}' ne može koristiti naslijeđeni stupac tipa: naziv tipa nije jedinstven u hijerarhiji ili je klasa ispitanik ili ima zaštićeno svojstvo (SPO1509).</value>
     <comment>Error codes: SPO1509</comment>
   </data>
   <data name="ModelLockCounterNotSupported" xml:space="preserve">

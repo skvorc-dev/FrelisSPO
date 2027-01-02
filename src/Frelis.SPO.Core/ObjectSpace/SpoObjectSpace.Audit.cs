@@ -842,7 +842,11 @@ internal sealed partial class SpoObjectSpace
                 Leave(nested);
             }
         }
-        DropStaleBorrow(RootSpace); // an audit call without owed reads does not pass Enter
+        // An audit call without owed reads does not pass Enter.
+        var root = RootSpace;
+        if (root.callDepth == 0)
+            await root.ReleaseLostConnectionAsync(async).ConfigureAwait(false);
+        DropStaleBorrow(root);
         if (async)
         {
             await EnsureOpenAsync(true, ct).ConfigureAwait(false);
@@ -859,9 +863,9 @@ internal sealed partial class SpoObjectSpace
             ?? throw new SpoObjectSpaceException(SpoObjectSpaceException.EntityNotInModel, Core.Resources.CoreMessages.ObjectSpaceEntityNotInModel(obj.GetType().Name));
         var keyText = AuditEntryBuilder.KeyTextOf(info, obj) ?? string.Empty;
         var conn = await OpenForAuditAsync(async, ct).ConfigureAwait(false);
-        return await AuditReader.ForObjectAsync(
+        return await TypedAsync(AuditReader.ForObjectAsync(
             async, model, conn, ReadAuditTransaction, context, SystemReason, IsSystem, KeyTenant,
-            info, keyText, includeAggregated, ct, this).ConfigureAwait(false);
+            info, keyText, includeAggregated, ct, this)).ConfigureAwait(false);
     }
 
     internal async ValueTask<IReadOnlyList<SpoAuditEntry>> AuditQueryAsync(
@@ -883,12 +887,12 @@ internal sealed partial class SpoObjectSpace
         await AuditReader.EnsurePermissionAsync(async, model, context, IsSystem, SpoAuditPermission.Read, "Query", ct).ConfigureAwait(false);
         var pred = BuildAuditQueryPredicate(actor, kind, entityType, entityKey, transactionId, fromUtc, toUtc, customCode);
         var conn = await OpenForAuditAsync(async, ct).ConfigureAwait(false);
-        var entries = await AuditReader.ReadEntriesAsync(
+        var entries = await TypedAsync(AuditReader.ReadEntriesAsync(
             async, model, conn, context, IsSystem, KeyTenant, pred,
             [new Frelis.SPO.Abstractions.Query.SpoOrdering(AuditTables.OccurredAt, true), new Frelis.SPO.Abstractions.Query.SpoOrdering(AuditTables.Id, true)],
-            skip, take, includeValues, ct, this).ConfigureAwait(false);
-        await AuditReader.RecordAuditSelfReadAsync(async, model, conn, ReadAuditTransaction, context, SystemReason,
-            "audit-read: Query", entries.Count, ct, this).ConfigureAwait(false);
+            skip, take, includeValues, ct, this)).ConfigureAwait(false);
+        await TypedAsync(AuditReader.RecordAuditSelfReadAsync(async, model, conn, ReadAuditTransaction, context, SystemReason,
+            "audit-read: Query", entries.Count, ct, this)).ConfigureAwait(false);
         return entries;
     }
 
@@ -908,7 +912,7 @@ internal sealed partial class SpoObjectSpace
         await AuditReader.EnsurePermissionAsync(async, model, context, IsSystem, SpoAuditPermission.Read, "Query.Count", ct).ConfigureAwait(false);
         var pred = BuildAuditQueryPredicate(actor, kind, entityType, entityKey, transactionId, fromUtc, toUtc, customCode);
         var conn = await OpenForAuditAsync(async, ct).ConfigureAwait(false);
-        return await AuditReader.VisibleCountAsync(async, model, conn, pred, context, IsSystem, ct, this).ConfigureAwait(false);
+        return await TypedAsync(AuditReader.VisibleCountAsync(async, model, conn, pred, context, IsSystem, ct, this)).ConfigureAwait(false);
     }
 
     private Frelis.SPO.Abstractions.Query.SpoPredicate? BuildAuditQueryPredicate(
@@ -963,16 +967,16 @@ internal sealed partial class SpoObjectSpace
         var raw = key.ValueAt(0);
         var keyText = raw is Guid g ? g.ToString("D") : Convert.ToString(raw, System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
         var conn = await OpenForAuditAsync(async, ct).ConfigureAwait(false);
-        return await AuditReader.ReadsOfAsync(
-            async, model, conn, ReadAuditTransaction, context, SystemReason, IsSystem, KeyTenant, info, keyText, ct, this).ConfigureAwait(false);
+        return await TypedAsync(AuditReader.ReadsOfAsync(
+            async, model, conn, ReadAuditTransaction, context, SystemReason, IsSystem, KeyTenant, info, keyText, ct, this)).ConfigureAwait(false);
     }
 
     internal async ValueTask<IReadOnlyList<SpoAuditEntry>> AuditDecryptAsync(bool async, IEnumerable<SpoAuditEntry> entries, CancellationToken ct)
     {
         RefuseAllTenants();
         var conn = await OpenForAuditAsync(async, ct).ConfigureAwait(false);
-        return await AuditReader.DecryptAsync(
-            async, model, conn, context, SystemReason, IsSystem, KeyTenant, entries, ct, this).ConfigureAwait(false);
+        return await TypedAsync(AuditReader.DecryptAsync(
+            async, model, conn, context, SystemReason, IsSystem, KeyTenant, entries, ct, this)).ConfigureAwait(false);
     }
 
     internal async ValueTask<SpoAuditPurgeResult> AuditPurgeAsync(bool async, DateTime olderThanUtc, CancellationToken ct)
@@ -980,7 +984,7 @@ internal sealed partial class SpoObjectSpace
         AuditReader.EnsureAuditEnabled(model);
         AuditReader.EnsureSystem(IsSystem, "Purge");
         var conn = await OpenForAuditAsync(async, ct).ConfigureAwait(false);
-        return await AuditPurge.PurgeAsync(async, model, conn, context, SystemReason, KeyTenant, olderThanUtc, ct).ConfigureAwait(false);
+        return await TypedAsync(AuditPurge.PurgeAsync(async, model, conn, context, SystemReason, KeyTenant, olderThanUtc, ct)).ConfigureAwait(false);
     }
 
     internal async ValueTask<SpoAuditSealResult> AuditSealAsync(bool async, bool ignoreLag, CancellationToken ct)
@@ -988,7 +992,7 @@ internal sealed partial class SpoObjectSpace
         AuditReader.EnsureAuditEnabled(model);
         AuditReader.EnsureSystem(IsSystem, "Seal");
         var conn = await OpenForAuditAsync(async, ct).ConfigureAwait(false);
-        return await AuditSealer.SealAsync(async, model, conn, KeyTenant, ignoreLag, null, ct).ConfigureAwait(false);
+        return await TypedAsync(AuditSealer.SealAsync(async, model, conn, KeyTenant, ignoreLag, null, ct)).ConfigureAwait(false);
     }
 
     internal async ValueTask<SpoAuditVerifyReport> AuditVerifyAsync(bool async, DateTime? fromUtc, DateTime? toUtc, CancellationToken ct)
@@ -996,7 +1000,7 @@ internal sealed partial class SpoObjectSpace
         AuditReader.EnsureAuditEnabled(model);
         AuditReader.EnsureSystem(IsSystem, "Verify");
         var conn = await OpenForAuditAsync(async, ct).ConfigureAwait(false);
-        return await AuditVerifier.VerifyAsync(async, model, conn, context, SystemReason, KeyTenant, fromUtc, toUtc, ct).ConfigureAwait(false);
+        return await TypedAsync(AuditVerifier.VerifyAsync(async, model, conn, context, SystemReason, KeyTenant, fromUtc, toUtc, ct)).ConfigureAwait(false);
     }
 
     internal async ValueTask<SpoAuditSnapshot<T>?> AuditGetStateAtAsync<T>(bool async, T obj, DateTime atUtc, CancellationToken ct) where T : SPOLiteObject
@@ -1015,8 +1019,8 @@ internal sealed partial class SpoObjectSpace
         var info = tracked.Info;
         var keyText = AuditEntryBuilder.KeyTextOf(info, obj) ?? string.Empty;
         var conn = await OpenForAuditAsync(async, ct).ConfigureAwait(false);
-        return await AuditReconstructor.GetStateAtAsync<T>(
-            async, model, conn, context, SystemReason, IsSystem, KeyTenant, info, tracked.Key, keyText, atUtc, ct, this).ConfigureAwait(false);
+        return await TypedAsync(AuditReconstructor.GetStateAtAsync<T>(
+            async, model, conn, context, SystemReason, IsSystem, KeyTenant, info, tracked.Key, keyText, atUtc, ct, this)).ConfigureAwait(false);
     }
 
     // Read through the ordinary tenant, company and field scope without changing the tracked object or firing load hooks.
@@ -1039,8 +1043,8 @@ internal sealed partial class SpoObjectSpace
             ?? throw new SpoObjectSpaceException(SpoObjectSpaceException.EntityNotInModel, Core.Resources.CoreMessages.ObjectSpaceEntityNotInModel(typeof(T).Name));
         var keyText = AuditEntryBuilder.KeyTextOf(info, obj) ?? string.Empty;
         var conn = await OpenForAuditAsync(async, ct).ConfigureAwait(false);
-        await AuditReconstructor.RevertAsync(
-            async, model, conn, context, SystemReason, IsSystem, KeyTenant, info, obj, keyText, transactionId, force, ct, this).ConfigureAwait(false);
+        await TypedAsync(AuditReconstructor.RevertAsync(
+            async, model, conn, context, SystemReason, IsSystem, KeyTenant, info, obj, keyText, transactionId, force, ct, this)).ConfigureAwait(false);
     }
 
     internal void AuditWritePending(string code, string? message, SPOLiteObject? about)
@@ -1062,9 +1066,9 @@ internal sealed partial class SpoObjectSpace
         var entry = BuildPendingCustom(code, message, about);
         var conn = await OpenForAuditAsync(async, ct).ConfigureAwait(false);
         var reasonText = AuditCustomEntries.FormatReason(entry.Code, entry.Message);
-        await AuditWriter.WriteAdminEntryAsync(
+        await TypedAsync(AuditWriter.WriteAdminEntryAsync(
             async, model, conn, block?.Transaction, context, SystemReason,
-            SpoAuditKind.Custom, entry.EntityId, entry.EntityName, entry.EntityKey, reasonText, ct, subjectCompany: entry.CompanyId).ConfigureAwait(false);
+            SpoAuditKind.Custom, entry.EntityId, entry.EntityName, entry.EntityKey, reasonText, ct, subjectCompany: entry.CompanyId)).ConfigureAwait(false);
     }
 
     internal async ValueTask AuditWriteSecurityEventAsync(SpoAuditKind kind, SPOLiteObject? about, CancellationToken cancellationToken,
@@ -1081,8 +1085,8 @@ internal sealed partial class SpoObjectSpace
             return;
         var subject = AuthenticationSubject(kind, about);
         var conn = await OpenForAuditAsync(true, cancellationToken).ConfigureAwait(false);
-        await AuditWriter.WriteAdminEntryAsync(true, model, conn, block?.Transaction, context, SystemReason, kind,
-            subject.EntityId, subject.EntityName, subject.EntityKey, reason ?? kind.ToString(), cancellationToken, subjectCompany: subject.CompanyId).ConfigureAwait(false);
+        await TypedAsync(AuditWriter.WriteAdminEntryAsync(true, model, conn, block?.Transaction, context, SystemReason, kind,
+            subject.EntityId, subject.EntityName, subject.EntityKey, reason ?? kind.ToString(), cancellationToken, subjectCompany: subject.CompanyId)).ConfigureAwait(false);
     }
 
     internal void AuditStageSecurityEvent(SpoAuditKind kind, SPOLiteObject trigger, SPOLiteObject? about)

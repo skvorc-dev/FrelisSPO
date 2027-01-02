@@ -2,7 +2,7 @@ using BenchmarkDotNet.Attributes;
 
 namespace Frelis.SPO.Benchmarks;
 
-// The read scenarios of the line-of-business suite (card P1.F6.1). Every class has the methods FrankenSPO (the baseline), EFCore and Dapper that
+// The read scenarios of the line-of-business suite (card P1.F6.1). Every class has the methods Frelis SPO (the baseline), EFCore and Dapper that
 // the gate script compares; get-by-key adds HandWritten, the ADO.NET floor of the 2x ratio (D-105 (7)).
 
 /// <summary>Get by key in a new ObjectSpace per call.</summary>
@@ -10,7 +10,7 @@ public class LobGetByKeyBenchmarks : LobBenchmarkBase
 {
     protected override void Verify()
     {
-        Expect(FrankenSPO(), LobEnvironment.TargetValue, "FrankenSPO get by key");
+        Expect(FrelisSPO(), LobEnvironment.TargetValue, "Frelis SPO get by key");
         if (Provider != LobProvider.Sqlite)
             return;
         Expect(EFCore(), LobEnvironment.TargetValue, "EF Core get by key");
@@ -19,7 +19,7 @@ public class LobGetByKeyBenchmarks : LobBenchmarkBase
     }
 
     [Benchmark(Baseline = true)]
-    public int FrankenSPO()
+    public int FrelisSPO()
     {
         using var space = Env.Open();
         return Env.Ops.GetByKey(space, Env.TargetKey);
@@ -40,7 +40,7 @@ public class LobListBenchmarks : LobBenchmarkBase
 {
     protected override void Verify()
     {
-        Expect(FrankenSPO(), 100, "FrankenSPO list");
+        Expect(FrelisSPO(), 100, "Frelis SPO list");
         if (Provider != LobProvider.Sqlite)
             return;
         Expect(EFCore(), 100, "EF Core list");
@@ -48,7 +48,7 @@ public class LobListBenchmarks : LobBenchmarkBase
     }
 
     [Benchmark(Baseline = true)]
-    public int FrankenSPO()
+    public int FrelisSPO()
     {
         using var space = Env.Open();
         return Env.Ops.List(space);
@@ -66,7 +66,7 @@ public class LobReadOnlyListBenchmarks : LobBenchmarkBase
 {
     protected override void Verify()
     {
-        Expect(FrankenSPO(), 100, "FrankenSPO read-only list");
+        Expect(FrelisSPO(), 100, "Frelis SPO read-only list");
         if (Provider != LobProvider.Sqlite)
             return;
         Expect(EFCore(), 100, "EF Core read-only list");
@@ -74,7 +74,7 @@ public class LobReadOnlyListBenchmarks : LobBenchmarkBase
     }
 
     [Benchmark(Baseline = true)]
-    public int FrankenSPO()
+    public int FrelisSPO()
     {
         using var space = Env.Open();
         return Env.Ops.ReadOnlyList(space);
@@ -92,7 +92,7 @@ public class LobPageBenchmarks : LobBenchmarkBase
 {
     protected override void Verify()
     {
-        Expect(FrankenSPO(), (LobEnvironment.PageSize, 500), "FrankenSPO page");
+        Expect(FrelisSPO(), (LobEnvironment.PageSize, 500), "Frelis SPO page");
         if (Provider != LobProvider.Sqlite)
             return;
         Expect(EFCore(), (LobEnvironment.PageSize, 500), "EF Core page");
@@ -100,7 +100,7 @@ public class LobPageBenchmarks : LobBenchmarkBase
     }
 
     [Benchmark(Baseline = true)]
-    public (int Count, int First) FrankenSPO()
+    public (int Count, int First) FrelisSPO()
     {
         using var space = Env.Open();
         return Env.Ops.Page(space);
@@ -121,7 +121,7 @@ public class LobIncludeBenchmarks : LobBenchmarkBase
 
     protected override void Verify()
     {
-        Expect(FrankenSPO(), (Owners, Children), "FrankenSPO include");
+        Expect(FrelisSPO(), (Owners, Children), "Frelis SPO include");
         if (Provider != LobProvider.Sqlite)
             return;
         Expect(EFCore(), (Owners, Children), "EF Core include");
@@ -129,7 +129,7 @@ public class LobIncludeBenchmarks : LobBenchmarkBase
     }
 
     [Benchmark(Baseline = true)]
-    public (int Owners, int Children) FrankenSPO()
+    public (int Owners, int Children) FrelisSPO()
     {
         using var space = Env.Open();
         return Env.Ops.Include(space);

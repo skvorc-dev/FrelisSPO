@@ -9,7 +9,7 @@ public sealed class SpoSerializationException : SpoTransientLockException
     /// <summary>The stable error code.</summary>
     public const string ErrorCode = "SPO1115";
 
-    /// <summary>Maps a provider error to a localized FrankenSPO exception.</summary>
+    /// <summary>Maps a provider error to a localized Frelis SPO exception.</summary>
     /// <param name="innerException">The original provider exception, retained for local diagnostics.</param>
     public SpoSerializationException(Exception? innerException = null)
         : base(ErrorCode, AbstractionsMessages.SerializationFailure, innerException)

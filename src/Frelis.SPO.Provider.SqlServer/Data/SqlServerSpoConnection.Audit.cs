@@ -13,7 +13,7 @@ internal sealed partial class SqlServerSpoConnection : IAuditLockConnection
         cmd.Transaction = ((SqlServerSpoTransaction)transaction).Inner;
         cmd.CommandText = "DECLARE @result int; EXEC @result = sp_getapplock @Resource = @r, @LockMode = 'Exclusive', @LockOwner = 'Transaction', " +
             "@LockTimeout = 30000; SELECT @result";
-        cmd.Parameters.AddWithValue("@r", "frankenspo:audit:seal:" + tenantId.ToString("D"));
+        cmd.Parameters.AddWithValue("@r", "frelis-spo:audit:seal:" + tenantId.ToString("D"));
         var result = Convert.ToInt32(
             async ? await cmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) : cmd.ExecuteScalar(),
             System.Globalization.CultureInfo.InvariantCulture);

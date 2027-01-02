@@ -2,7 +2,7 @@ namespace Frelis.SPO.Abstractions.ObjectSpace;
 
 /// <summary>What a transaction block knows about its own run; passed to the block of <c>ExecuteInTransaction</c> (D-86).</summary>
 /// <remarks>
-/// There is no commit and no rollback call: the block's normal end commits, an exception rolls back. FrankenSPO implements this
+/// There is no commit and no rollback call: the block's normal end commits, an exception rolls back. Frelis SPO implements this
 /// interface; an application only reads it. Experimental (D-64).
 /// </remarks>
 public interface ISpoTransactionScope

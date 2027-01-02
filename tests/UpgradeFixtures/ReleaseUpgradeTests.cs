@@ -135,7 +135,13 @@ public abstract class ReleaseUpgradeTests(ProviderFixture fixture, string databa
             script = string.Join('\n', statements);
         }
         RestoreFixtureSql(script);
+        Db.Execute(RenameStreams);
     }
+
+    // The statement of the upgrading page for a database of alpha.10 or earlier.
+    private const string RenameStreams =
+        "UPDATE \"spo_migrations\" SET \"stream\" = REPLACE(\"stream\", 'frankenspo', 'frelis-spo') "
+        + "WHERE \"stream\" IN ('frankenspo', 'frankenspo-types', 'frankenspo-keys', 'frankenspo-tenant-keys', 'frankenspo-personal-data', 'frankenspo-audit', 'frankenspo-audit-reads', 'frankenspo.files')";
 
     private TimeProvider ReplayClock()
     {

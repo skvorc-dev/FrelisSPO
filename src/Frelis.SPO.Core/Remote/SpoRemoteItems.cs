@@ -22,7 +22,7 @@ internal static class SpoRemoteItems
     /// <summary>The longest key, in characters.</summary>
     public const int MaxKeyLength = 128;
 
-    /// <summary>The prefix of FrankenSPO's own item keys; an application item cannot use it, in any case.</summary>
+    /// <summary>The prefix of Frelis SPO's own item keys; an application item cannot use it, in any case.</summary>
     public const string ReservedPrefix = "spo.";
 
     /// <summary>Whether <paramref name="key"/> may name an application item.</summary>

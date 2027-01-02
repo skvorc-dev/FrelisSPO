@@ -5,7 +5,7 @@ namespace Frelis.SPO.Provider.SqlServer.Schema;
 
 /// <summary>
 /// The declared size of every column on SQL Server and the check that each key and unique index fits (card P1.F12.2). SQL Server
-/// only warns when an index that may get too wide is created and fails later, at the insert; FrankenSPO refuses the model instead.
+/// only warns when an index that may get too wide is created and fails later, at the insert; Frelis SPO refuses the model instead.
 /// </summary>
 /// <remarks>
 /// <para><b>String lengths:</b> a column with a declared length (<c>[SpoMaxLength]</c>, D-130) is <c>nvarchar(n)</c> up to 4 000

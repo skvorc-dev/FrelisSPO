@@ -1,7 +1,7 @@
 # Retries and transient errors
 
 <!-- spo-feature: connection_resilience -->
-Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.10`.
+Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.11`.
 
 **Experimental.** The API may still change before the developer preview.
 
@@ -31,8 +31,10 @@ opened may set it (`SPO1111`). A data layer can also opt in to retries outside a
 - **Remote bulk and raw writes:** the client refuses these calls with `SPO1216` before sending a request.
 - **A cancellation**, and every other error: running it again would fail the same way or do what you asked to stop.
 - **A plain `CommitChanges`, a query or a get**, unless the data layer switched on `RetryOnTransientError` (next section). After a failed
-  commit the changes stay pending, so your code can commit again once the cause is gone. If a standalone save returns
-  `SPO1260` on a connection the data layer owns, the next call opens a fresh connection even when automatic retries are off.
+  commit the changes stay pending, so your code can commit again once the cause is gone. When a save, a read (also a streamed one or an audit call),
+  a bulk or raw write or a transaction block ends with `SPO1260` on a connection Frelis SPO opened itself, the next call opens a fresh connection even when automatic
+  retries are off. Inside a transaction block the connection stays until the outermost block has ended, so let that block end before you try again; the end of a nested block is not enough.
+  A connection your code supplied stays yours to replace.
   Open nested and linked ObjectSpaces borrow the fresh connection on their next database operation and keep their tracked objects.
 
 ## Retry around whole reads and whole commits

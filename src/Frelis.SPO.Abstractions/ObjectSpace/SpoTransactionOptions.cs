@@ -45,7 +45,7 @@ public sealed class SpoTransactionOptions
     /// <para>The block must be safe to run again: whatever it does outside the database (a message it sends, a counter it keeps)
     /// happens once per run. An object that was loaded before the block keeps the values it was loaded with; a block that depends
     /// on its row reads it inside the block (<c>GetForUpdate</c> refreshes an unchanged object). Because unsaved changes are discarded, the ObjectSpace must have none when the block starts (SPO1117).
-    /// Only the outermost block of a transaction FrankenSPO opens may set it (SPO1111 otherwise). A cancellation, a commit whose
+    /// Only the outermost block of a transaction Frelis SPO opens may set it (SPO1111 otherwise). A cancellation, a commit whose
     /// outcome is unknown (SPO1014) and every other error are never retried.</para>
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException">The value is negative.</exception>
@@ -62,7 +62,7 @@ public sealed class SpoTransactionOptions
 
     /// <summary>The isolation level of the block's transaction; null means the database's default (D-61).</summary>
     /// <remarks>
-    /// Only the outermost block of a transaction FrankenSPO opens may set it: on a block inside a block, and on an ObjectSpace that
+    /// Only the outermost block of a transaction Frelis SPO opens may set it: on a block inside a block, and on an ObjectSpace that
     /// runs in the application's own transaction, a level is refused (SPO1111), because that transaction is already running.
     /// A provider that cannot set a level refuses the block (SPO1001). No transaction opens in either case.
     /// </remarks>

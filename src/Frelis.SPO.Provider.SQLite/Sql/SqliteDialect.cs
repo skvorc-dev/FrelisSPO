@@ -202,7 +202,7 @@ internal sealed class SqliteDialect : ISqlDialect
 
     public string OrderingKey(string column, bool descending) => column + (descending ? " DESC NULLS LAST" : " ASC NULLS FIRST");
 
-    // D-154: only a FrankenSPO collation, by the name it makes (spo_…), and only on a text column; any other name is refused, never quoted
+    // D-154: only a Frelis SPO collation, by the name it makes (spo_…), and only on a text column; any other name is refused, never quoted
     // into the statement. The model's provider registers the collation on its connections; the translator refused any it does not declare.
     public string OrderingKey(string column, SchemaColumn schema, bool descending, string collation) =>
         OrderingOperand(column, schema, collation) + (descending ? " DESC NULLS LAST" : " ASC NULLS FIRST");
@@ -216,7 +216,7 @@ internal sealed class SqliteDialect : ISqlDialect
         ArgumentException.ThrowIfNullOrEmpty(collation);
         if (schema.StorageType != SpoStorageType.String || Frelis.SPO.Core.Text.TextCollation.TryResolveSqlName(collation, invariantGlobalization: false) is not { } known
             || !string.Equals(known.SqlName, collation, StringComparison.Ordinal))
-            throw new ArgumentException("The collation is not a FrankenSPO collation of a text column.", nameof(collation));
+            throw new ArgumentException("The collation is not a Frelis SPO collation of a text column.", nameof(collation));
         return column + " COLLATE " + QuoteIdentifier(known.SqlName);
     }
 
@@ -262,7 +262,7 @@ internal sealed class SqliteDialect : ISqlDialect
         _ => throw new ArgumentOutOfRangeException(nameof(column)),
     };
 
-    /// <summary>The SQL name of a column's FrankenSPO collation (D-154), or null for a column without one.</summary>
+    /// <summary>The SQL name of a column's Frelis SPO collation (D-154), or null for a column without one.</summary>
     internal static string? CollationOf(SchemaColumn column) =>
         column is { StorageType: SpoStorageType.String, Collation: { } name } ? Frelis.SPO.Core.Text.TextCollation.SqlNameOf(name, column.CollationIgnoresCase) : null;
 
