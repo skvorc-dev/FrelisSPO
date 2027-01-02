@@ -3,7 +3,7 @@ using Frelis.SPO.Core.Text;
 
 namespace Frelis.SPO.Provider.SqlServer.Sql;
 
-/// <summary>FrankenSPO collations as SQL Server column collations (D-154, card P1.F18.20).</summary>
+/// <summary>Frelis SPO collations as SQL Server column collations (D-154, card P1.F18.20).</summary>
 /// <remarks>
 /// <para>SQL Server cannot create a collation, so a culture maps to one of its version-100 Windows collations from a fixed list, with
 /// <c>_CS_AS_SC</c> (case- and accent-sensitive, supplementary characters as one character) or, ignoring case, <c>_CI_AS_SC</c>:
@@ -78,6 +78,6 @@ internal static class SqlServerCollations
             ? Native(name, column.CollationIgnoresCase) ?? throw new ArgumentException("The collation has no SQL Server collation.", nameof(column))
             : SqlServerActivationChecks.RequiredCollation;
 
-    /// <summary>Whether the column declares a FrankenSPO collation.</summary>
+    /// <summary>Whether the column declares a Frelis SPO collation.</summary>
     public static bool IsCollated(SchemaColumn column) => column is { StorageType: SpoStorageType.String, Collation: not null };
 }

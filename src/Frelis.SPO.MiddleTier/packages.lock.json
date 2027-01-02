@@ -32,13 +32,13 @@
       "frelis.spo.core": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Abstractions": "[0.1.0-alpha.10, )"
+          "Frelis.SPO.Abstractions": "[0.1.0-alpha.11, )"
         }
       },
       "frelis.spo.hosting": {
         "type": "Project",
         "dependencies": {
-          "Frelis.SPO.Core": "[0.1.0-alpha.10, )"
+          "Frelis.SPO.Core": "[0.1.0-alpha.11, )"
         }
       }
     }

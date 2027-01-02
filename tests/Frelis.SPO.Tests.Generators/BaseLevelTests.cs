@@ -13,7 +13,7 @@ public sealed class BaseLevelTests
     private static string Entity(string baseClass, string body = "[SpoField(1)] public string Name { get; set; } = \"\";") =>
         Usings + $"[SpoEntity(\"{Id1}\")] public partial class Item : {baseClass} {{ {body} }}";
 
-    // ---- D-125: what FrankenSPO fills has no public setter ----
+    // ---- D-125: what Frelis SPO fills has no public setter ----
 
     private static string[] SetterErrors(string baseClass, string statement)
     {

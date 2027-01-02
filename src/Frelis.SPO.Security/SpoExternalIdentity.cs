@@ -4,7 +4,7 @@ namespace Frelis.SPO.Security;
 /// <remarks>
 /// <para>Experimental (D-64). The application signed the user in itself (a token, single sign-on) and hands the result to the security
 /// service, which checks it and seals it into a <see cref="SpoSecurityContext"/>. The service trusts the role names and the allowed
-/// companies: they are what the application's sign-in says, and FrankenSPO only decides what those roles may do.</para>
+/// companies: they are what the application's sign-in says, and Frelis SPO only decides what those roles may do.</para>
 /// <para>Nothing here is checked by the setters; <c>CreateContext</c> refuses a blank <see cref="UserId"/> or role name, an empty
 /// <see cref="Guid"/>, a missing tenant in tenant mode and companies without company mode.</para>
 /// </remarks>

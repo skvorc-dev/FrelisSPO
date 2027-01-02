@@ -11,7 +11,7 @@ using Xunit;
 namespace Frelis.SPO.Tests.SQLite;
 
 /// <summary>
-/// The SQLite write lock of a transaction FrankenSPO opens (D-86, card P1.F7.1a): it is taken when the transaction begins, and the
+/// The SQLite write lock of a transaction Frelis SPO opens (D-86, card P1.F7.1a): it is taken when the transaction begins, and the
 /// wait for it is the lock wait in force, not the driver's default.
 /// </summary>
 /// <remarks>Every lock is held by a second real connection; no test guesses at timing beyond "about the configured wait".</remarks>

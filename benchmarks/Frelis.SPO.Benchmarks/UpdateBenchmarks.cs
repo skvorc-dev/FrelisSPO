@@ -29,12 +29,12 @@ public class UpdateBenchmarks : BenchmarkBase
     }
 
     [Benchmark(Baseline = true)]
-    public void FrankenSPO()
+    public void FrelisSPO()
     {
         using var space = SpoModel.OpenObjectSpace(ConnectionString);
         var items = space.Query<BenchmarkItem>().Where(x => x.Value >= 100 && x.Value < 200).ToList();
         foreach (var item in items)
-            item.Description = "Updated by FrankenSPO";
+            item.Description = "Updated by Frelis SPO";
         space.CommitChanges();
     }
 

@@ -12,8 +12,8 @@ internal static class CollationCheck
     /// <param name="tables">The model's tables.</param>
     /// <param name="provider">The model's provider.</param>
     /// <returns>The collations a query of the model may order by: the declared ones and the general Unicode order, or none on a provider
-    /// without FrankenSPO collations.</returns>
-    /// <exception cref="SpoModelException">SPO1233 for a provider without FrankenSPO collations, SPO1232 for a collation this process
+    /// without Frelis SPO collations.</returns>
+    /// <exception cref="SpoModelException">SPO1233 for a provider without Frelis SPO collations, SPO1232 for a collation this process
     /// cannot provide, SPO1237 for a culture the provider has no native collation for.</exception>
     public static OrderingCollations Check(IReadOnlyList<SchemaTable> tables, ISpoProvider provider)
     {

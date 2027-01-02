@@ -1,7 +1,7 @@
 # Personal-data requests
 
 <!-- spo-feature: compliance_helpers -->
-Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.10`.
+Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.11`.
 
 > **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
 
@@ -35,7 +35,7 @@ public partial class Customer : SPOBaseObject
 
 ## Retention policy rows per company
 
-The built-in schema stream `frankenspo-personal-data` creates `spo_retention_policy` and `spo_subject_state` automatically whenever the model has protected fields or `[SpoDataSubject]` classes.
+The built-in schema stream `frelis-spo-personal-data` creates `spo_retention_policy` and `spo_subject_state` automatically whenever the model has protected fields or `[SpoDataSubject]` classes.
 
 `sys.PersonalData.Policies` manages append-only retention policy rows:
 

@@ -386,7 +386,7 @@ internal sealed class SqlServerDialect(string schema) : ISqlDialect
 
     public string DerivedTable(string select) => $"({select}) AS [t]";
 
-    // D-154, card P1.F18.20: an order by a culture uses the Windows collation mapped for it; only a FrankenSPO collation name of a text
+    // D-154, card P1.F18.20: an order by a culture uses the Windows collation mapped for it; only a Frelis SPO collation name of a text
     // column whose culture has one is taken, and the collation name comes from the fixed map, never from the query.
     public string OrderingKey(string column, SchemaColumn schema, bool descending, string collation) =>
         OrderingOperand(column, schema, collation) + (descending ? " DESC" : " ASC");
@@ -400,7 +400,7 @@ internal sealed class SqlServerDialect(string schema) : ISqlDialect
         ArgumentException.ThrowIfNullOrEmpty(collation);
         if (schema.StorageType != SpoStorageType.String || Frelis.SPO.Core.Text.TextCollation.TryResolveSqlName(collation, invariantGlobalization: false) is not { } known
             || !string.Equals(known.SqlName, collation, StringComparison.Ordinal) || SqlServerCollations.Native(known.Name, known.IgnoreCase) is not { } native)
-            throw new ArgumentException("The collation is not a FrankenSPO collation of a text column.", nameof(collation));
+            throw new ArgumentException("The collation is not a Frelis SPO collation of a text column.", nameof(collation));
         return $"{column} COLLATE {native}";
     }
 

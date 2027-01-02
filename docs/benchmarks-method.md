@@ -44,9 +44,9 @@ Every subject in `benchmarks/Comparison.slnx` must obey these rules:
 | Subject ID | Library | Lifecycle | Tracking | Version | Official Docs | Not Available |
 | --- | --- | --- | --- | --- | --- | --- |
 | `adonet` | ADO.NET (`Microsoft.Data.Sqlite`, `Npgsql`, `Microsoft.Data.SqlClient`) | Stateless | Untracked | `10.0.15` / `10.0.3` / `7.1.2` | [Microsoft.Data.Sqlite](https://learn.microsoft.com/en-us/dotnet/standard/data/sqlite/) | None (reference baseline) |
-| `frankenspo-short-tracked` | Frelis SPO | ShortLived | Tracked | `project` | [Frelis SPO Overview](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/architecture/OVERVIEW.md) | None |
-| `frankenspo-short-readonly` | Frelis SPO | ShortLived | Untracked (`ReadOnly()`) | `project` | [Frelis SPO Overview](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/architecture/OVERVIEW.md) | Write scenarios (`Insert*`, `Update*`, `Delete100`) |
-| `frankenspo-long-tracked` | Frelis SPO | LongLived | Tracked | `project` | [Frelis SPO Overview](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/architecture/OVERVIEW.md) | `ColdStart` |
+| `frelis-spo-short-tracked` | Frelis SPO | ShortLived | Tracked | `project` | [Frelis SPO Overview](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/architecture/OVERVIEW.md) | None |
+| `frelis-spo-short-readonly` | Frelis SPO | ShortLived | Untracked (`ReadOnly()`) | `project` | [Frelis SPO Overview](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/architecture/OVERVIEW.md) | Write scenarios (`Insert*`, `Update*`, `Delete100`) |
+| `frelis-spo-long-tracked` | Frelis SPO | LongLived | Tracked | `project` | [Frelis SPO Overview](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/architecture/OVERVIEW.md) | `ColdStart` |
 | `efcore-short-tracked` | EF Core | ShortLived | Tracked | `10.0.15` | [EF Core Efficient Querying](https://learn.microsoft.com/en-us/ef/core/performance/efficient-querying) | None |
 | `efcore-short-notracking` | EF Core | ShortLived | Untracked (`AsNoTracking()`) | `10.0.15` | [EF Core Efficient Querying](https://learn.microsoft.com/en-us/ef/core/performance/efficient-querying) | Write scenarios (`Insert*`, `Update*`, `Delete100`) |
 | `efcore-long-tracked` | EF Core | LongLived | Tracked | `10.0.15` | [EF Core Efficient Querying](https://learn.microsoft.com/en-us/ef/core/performance/efficient-querying) | `ColdStart` |
@@ -93,7 +93,7 @@ Every compared library and database driver was audited for benchmark publication
 The file comparison uses WAL on distinct databases for each durability level. The main table uses
 `synchronous=FULL` for every subject. The second table uses `synchronous=NORMAL` and is labeled
 separately. In WAL mode, NORMAL can lose recently committed transactions on power loss. The
-FrankenSPO provider keeps its default FULL for the main table and uses
+Frelis SPO provider keeps its default FULL for the main table and uses
 `SqliteProviderOptions.SynchronousMode = SqliteSynchronousMode.Normal` only for the secondary run.
 See [SQLite PRAGMA synchronous](https://www.sqlite.org/pragma.html#pragma_synchronous).
 

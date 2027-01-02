@@ -1,7 +1,7 @@
 # Files and images
 
 <!-- spo-feature: files_images -->
-Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.10`.
+Available since `0.1.0-alpha.5`. Current pre-release: `0.1.0-alpha.11`.
 
 > **Experimental.** The API may still change before the first preview ([API stability](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/api-stability.md)).
 
@@ -145,7 +145,7 @@ A synchronous upload, read or commit needs a store, and a scanner, with the sync
 
 ## Soft delete and migrations
 
-The file tables belong to the module stream `frankenspo.files`, whose migrations the application scaffolds. Soft delete is on
+The file tables belong to the module stream `frelis-spo.files`, whose migrations the application scaffolds. Soft delete is on
 by default and set per file type with `SoftDelete<SpoFile>(false)` or `SoftDelete<SpoImage>(false)`. Switching it off while
 soft-deleted rows exist is refused (`SPO1600`): purge them first. Without soft delete on the file type, the files of a
 soft-deleted object stay with it. Registering the first database store adds the content tables, which is a migration too.
@@ -156,6 +156,10 @@ On a system ObjectSpace, `space.Files` removes content no row explains (`Cleanup
 points at (`FindOrphanFileRowsAsync`, a report only) and moves content between stores (`MoveFilesAsync`). Nothing runs on its
 own. No content younger than one hour is removed; transaction blocks must be shorter than the age a cleanup is given. A commit
 that fails after content was written to a folder or a store of your own leaves it for that cleanup, and so does a commit in a transaction of the application that removes or moves a file.
+
+A lost connection during a maintenance scan reports `SPO1260`. The next database call on the same system ObjectSpace opens
+a fresh connection when Frelis SPO owns the connection. For cleanup or a move that processes several items, check which items
+already completed before running it again.
 
 
 ### Purge orphan file rows
@@ -228,7 +232,7 @@ inside that call, over the `upload` route, and the next commit that names the ob
 - The server reads, counts, hashes, types and scans the content as for a local file; nothing a client says is trusted. A refusal is
   the same `SpoFileRejectedException`, from the same call (the scanner's reason code does not travel). Property and store limits are
   checked at the commit, as locally.
-- Until a commit claims it, an upload waits in two system tables of the `frankenspo.files` stream, `spo_file_upload` and
+- Until a commit claims it, an upload waits in two system tables of the `frelis-spo.files` stream, `spo_file_upload` and
   `spo_file_upload_piece`, so any server instance can take the commit. A model that serves remote clients
   (`UseMiddleTierRequestLog`) with file storage has them: scaffold a migration.
 - An upload can be claimed once, for one hour, by the same user in the same tenant and current company, for a file of the same

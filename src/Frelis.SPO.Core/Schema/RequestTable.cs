@@ -8,7 +8,7 @@ namespace Frelis.SPO.Core.Schema;
 /// <remarks>
 /// <para>A system table like the counter table: it belongs to no entity, has the application's table prefix like the migration history table, and
 /// is part of the schema only when the model opts in (the internal <c>SpoModelBuilder.UseRemoteRequestLog</c>, called by the middle-tier package).
-/// The stream <see cref="Stream"/>, which FrankenSPO owns, creates it; the application writes no migration for it.</para>
+/// The stream <see cref="Stream"/>, which Frelis SPO owns, creates it; the application writes no migration for it.</para>
 /// <para>Columns: the tenant (the empty Guid without tenant mode), the user id and the request id, which together are the primary key; the state
 /// (<see cref="Committed"/>, <see cref="Void"/> or <see cref="Action"/>); the SHA-256 of the request body (null for a void marker); the creation time
 /// in UTC; the accepted entries of a commit as JSON: index, entity id, key, operation and whether anything was written (no field value is stored);
@@ -21,7 +21,7 @@ internal static class RequestTable
     /// <summary>The table name after the application prefix.</summary>
     public const string Name = "spo_requests";
 
-    /// <summary>The migration stream FrankenSPO owns for this table.</summary>
+    /// <summary>The migration stream Frelis SPO owns for this table.</summary>
     public const string Stream = "spo.middletier";
 
     public const string TenantId = "tenant_id";

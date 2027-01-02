@@ -8,5 +8,19 @@
   "classifications": ["Frelis SPO", "ORM"],
   "tags": { "language": "C#", "type": "item" },
   "sourceName": "Spo.Module-Item",
-  "defaultName": "New"
+  "defaultName": "New",
+  "symbols": {
+    "namespace": {
+      "type": "parameter",
+      "datatype": "string",
+      "defaultValue": "",
+      "description": "Namespace of the generated class. Without it the class is in the global namespace."
+    },
+    "safeNamespace": {
+      "type": "derived",
+      "valueSource": "namespace",
+      "valueTransform": "safe_namespace",
+      "replaces": "TemplateNamespace"
+    }
+  }
 }

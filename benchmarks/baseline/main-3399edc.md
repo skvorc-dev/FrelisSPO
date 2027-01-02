@@ -4,7 +4,7 @@ Commit `3399edc7` (#875). The run is the nightly of 2026-12-05; its copy of the 
 commit. Runner: Ubuntu 26.04.1 LTS container on an Intel Core i5-7500T (4 cores), .NET SDK 10.0.114, runtime 10.0.14, BenchmarkDotNet
 0.15.8. One run, not an average. **Reference only: not gated.**
 
-Only FrankenSPO and the hand-written data access of the same suites are recorded here. "Ratio" is FrankenSPO over hand-written.
+Only Frelis SPO and the hand-written data access of the same suites are recorded here. "Ratio" is Frelis SPO over hand-written.
 
 ## Standard scenarios, SQLite
 

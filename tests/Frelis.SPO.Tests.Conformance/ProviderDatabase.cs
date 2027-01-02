@@ -64,13 +64,13 @@ public abstract class ProviderDatabase : IDisposable
     public virtual ISpoConnection OpenConnection(ISpoProvider provider) =>
         provider.Open(ConnectionString);
 
-    /// <summary>Runs a statement outside FrankenSPO.</summary>
+    /// <summary>Runs a statement outside Frelis SPO.</summary>
     public abstract void Execute(string sql);
 
-    /// <summary>Runs a query outside FrankenSPO and returns the first column of the first row.</summary>
+    /// <summary>Runs a query outside Frelis SPO and returns the first column of the first row.</summary>
     public abstract object? Scalar(string sql);
 
-    /// <summary>Runs a query outside FrankenSPO and returns every row.</summary>
+    /// <summary>Runs a query outside Frelis SPO and returns every row.</summary>
     public abstract IReadOnlyList<IReadOnlyList<object?>> Rows(string sql);
 
     /// <summary>
@@ -131,7 +131,7 @@ public abstract class ProviderDatabase : IDisposable
     /// <summary>Tables and indexes with their definitions, sorted, for tests that compare two schemas (names are provider-neutral).</summary>
     public virtual string SchemaFingerprint() => throw new NotSupportedException();
 
-    /// <summary>The names of all tables FrankenSPO created, sorted.</summary>
+    /// <summary>The names of all tables Frelis SPO created, sorted.</summary>
     public virtual IReadOnlyList<string> TableNames() => throw new NotSupportedException();
 
     /// <summary>Creates the model's tables and the migration history with its install stamp, in an empty database (MG-03).</summary>
@@ -209,7 +209,7 @@ public abstract class ProviderDatabase : IDisposable
     public virtual string UnrebuiltIndexSql(string name, string table, string column, string otherColumn) => throw new NotSupportedException();
 
     /// <summary>
-    /// Adds a foreign key with <c>ON DELETE CASCADE</c> to an existing table, which FrankenSPO never writes; false where the database
+    /// Adds a foreign key with <c>ON DELETE CASCADE</c> to an existing table, which Frelis SPO never writes; false where the database
     /// cannot add a foreign key to an existing table (SQLite).
     /// </summary>
     public virtual bool TryAddCascadingForeignKey(string table, string name, string column, string referencedTable, string referencedColumn)

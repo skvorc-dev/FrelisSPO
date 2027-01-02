@@ -1,7 +1,7 @@
 # Error handling
 
 <!-- spo-feature: objectspace_crud -->
-Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.10`.
+Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.11`.
 
 Look up the cause and how to resolve a code in the [error-code catalog](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/error-codes.md).
 
@@ -44,13 +44,13 @@ All constraint exceptions derive from `SpoConstraintViolationException` in the n
 
 | Exception type | Error code | Cause |
 |----------------|------------|-------|
-| `SpoUniqueViolationException` | `SPO1028` | A duplicate value violates a unique constraint or unique index. |
+| `SpoUniqueViolationException` | `SPO1028` | A duplicate value violates a unique constraint or unique index. If the error names a constraint, use it to identify the fields involved. Use an existing row or correct the conflicting values before saving again. |
 | `SpoForeignKeyViolationException` | `SPO1029` | A referenced row does not exist, or a referencing row exists on delete. |
 | `SpoNotNullViolationException` | `SPO1030` | A `null` value was written to a required column. |
 | `SpoCheckViolationException` | `SPO1031` | A value violates a database `CHECK` constraint. |
 | `SpoConstraintViolationException` | `SPO1027` | Base exception for constraint violations. |
 
-Constructors of these exceptions are internal (base constructor is `private protected`); applications do not construct them.
+The four concrete constraint exceptions have public constructors for provider adapters. Application code normally catches these exceptions.
 
 ## Exception properties
 
@@ -146,7 +146,7 @@ Constraint violations are detected and mapped behind the dialect seam (`ISqlDial
   - `23514` (`check_violation`) &rarr; `SpoCheckViolationException`
   Structured properties (`Table`, `Constraint`, `Columns`) are extracted from `PostgresException`.
 
-Unrelated provider errors (such as syntax errors, missing columns, or connection loss) are not wrapped and propagate as their original database exceptions.
+Unrelated statement errors such as syntax errors or missing columns propagate as their original database exceptions. PostgreSQL statement timeout (`57014`) and read-only transaction rejection (`25006`) currently surface as Npgsql `PostgresException` during statement execution. A lost connection is `SpoTransientException` (`SPO1260`). When it is lost during the commit and the outcome is unknown, the error is `SpoCommitUncertainException` (`SPO1014`): check the stored rows before you try again. See [Resilience](resilience.md).
 
 ## Lock errors and retry
 
@@ -161,7 +161,7 @@ When a statement loses against another transaction, the database's own error is 
 
 The first three derive from `SpoTransientLockException`: nothing was wrong with the data, and running the work again usually succeeds. Catch the base class to handle all three alike. `SpoLockConflictException` is not one of them: the lock is the caller's own, so waiting does not help.
 
-After any of them the commit or block was rolled back, and the changes are pending as after any failed commit (see below). A failure of the database `COMMIT` itself is always `SPO1014`, whatever the database said, because the outcome is unknown.
+When one of these errors aborts a save before `COMMIT`, the changes are rolled back. If a tracked save fails, you can retry after resolving the cause. Before a configured transaction block retries, it discards the unsaved changes as described below. An error during `COMMIT` is `SPO1014` when the outcome is unknown. A mapped deferred constraint violation has a definite outcome, as does a before-send failure recognized by an opted-in tracked commit.
 
 ### Letting a block run again
 
@@ -181,7 +181,7 @@ await space.ExecuteInTransactionAsync(async scope =>
 - **When a retry is safe.** The block runs once per attempt, so everything it does outside the database (a message it sends, a counter it keeps) happens once per attempt too. Keep such effects out of the block, or make them safe to repeat.
 - **Why an ObjectSpace with unsaved changes refuses `Retries` (`SPO1117`).** A retry discards unsaved changes. Changes made before the block would be lost with it, so the block is refused before it starts. Commit or roll back first, or make the changes inside the block.
 - **Objects loaded before the block** keep the values they were loaded with across runs. A block that depends on a row reads it inside the block; `GetForUpdate` refreshes an unchanged object.
-- **Never retried:** a cancellation, `SPO1014`, `SPO1116`, and any other error.
+- **This lock-retry path** does not retry cancellation, an uncertain commit (`SPO1014`), or a same-connection lock conflict (`SPO1116`). See [Resilience](resilience.md) for transient connection errors.
 - **Where it is refused (`SPO1111`):** on a block inside a block, and on an ObjectSpace that runs in the application's own transaction.
 
 Sources: `LockErrorTests`, `RowLockTests.WithRetriesTheBlockThatLostTheDeadlockRunsAgainAndBothCommit`, `SqliteWriteLockTests.ABlockWithRetriesRunsAgainWhenTheWriteLockIsHeldAndSucceedsOnceItIsFree`.

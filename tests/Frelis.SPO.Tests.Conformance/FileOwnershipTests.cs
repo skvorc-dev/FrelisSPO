@@ -54,7 +54,7 @@ public sealed class FoModule : ISpoModule
 
 /// <summary>
 /// Card P1.F5d.1b (D-90): a file belongs to one object's property. It is replaced, cleared, deleted, restored and purged with that
-/// owner, in both soft-delete modes of the file type. Content comes with later cards, so a test sets what describes it as FrankenSPO will.
+/// owner, in both soft-delete modes of the file type. Content comes with later cards, so a test sets what describes it as Frelis SPO will.
 /// </summary>
 public abstract class FileOwnershipTests(ProviderFixture fixture) : ConformanceTests(fixture)
 {

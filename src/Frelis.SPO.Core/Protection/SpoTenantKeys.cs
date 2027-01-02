@@ -3,7 +3,7 @@ using Frelis.SPO.Abstractions.ObjectSpace;
 
 namespace Frelis.SPO.Core.Protection;
 
-/// <summary>The key providers FrankenSPO ships (D-93, D-102, card P1.F16.3c): root keys from configuration, and root keys kept in the database.</summary>
+/// <summary>The key providers Frelis SPO ships (D-93, D-102, card P1.F16.3c): root keys from configuration, and root keys kept in the database.</summary>
 /// <remarks>
 /// <para>Cloud key services are not here: they come as separate packages with their own HTTP clients. An application may also implement
 /// <see cref="ISpoTenantKeyProvider"/> itself.</para>

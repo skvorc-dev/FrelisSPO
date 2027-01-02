@@ -8,7 +8,7 @@ namespace Frelis.SPO.Provider.SQLite;
 /// lock the process holds on it, so a file with a counted connection must not be opened and closed beside SQLite.
 /// </summary>
 /// <remarks>
-/// It does not know a connection the application opened and never gave to FrankenSPO, a handle the driver keeps pooled after its connection
+/// It does not know a connection the application opened and never gave to Frelis SPO, a handle the driver keeps pooled after its connection
 /// closed (idle, it holds no lock outside WAL mode and exclusive locking mode), or the same file under another path. A connection that is
 /// never closed stays counted, which only leaves the file's header to SQLite.
 /// </remarks>

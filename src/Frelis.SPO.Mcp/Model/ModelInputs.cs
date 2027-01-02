@@ -72,7 +72,7 @@ internal sealed record ModelInputs(string? AssemblyPath, string? Factory, string
         }
         catch (TargetInvocationException error) when (error.InnerException is SpoModelException model)
         {
-            throw new ModelToolException("The configured model failed FrankenSPO validation.", model.Code);
+            throw new ModelToolException("The configured model failed Frelis SPO validation.", model.Code);
         }
         catch (Exception error) when (error is not ModelToolException)
         {

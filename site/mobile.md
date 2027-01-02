@@ -1,7 +1,7 @@
 # SQLite in a .NET MAUI app
 
 <!-- spo-feature: sqlite_file_safety, middle_tier, trimming_aot -->
-Available since `0.1.0-alpha.4.2`. Current pre-release: `0.1.0-alpha.10`.
+Available since `0.1.0-alpha.4.2`. Current pre-release: `0.1.0-alpha.11`.
 
 Use local SQLite when the app needs data on one Android or iOS device and must keep working without a connection.
 The examples use the Frelis SPO Core and SQLite provider packages from [First steps](first-steps.md) and a model

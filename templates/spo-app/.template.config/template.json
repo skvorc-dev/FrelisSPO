@@ -10,5 +10,14 @@
   "sourceName": "Spo.Starter-App",
   "defaultName": "SpoNotes",
   "preferNameDirectory": true,
-  "guids": ["e3a9ba05-2357-4ab8-a970-15b338dbc62a"]
+  "guids": ["e3a9ba05-2357-4ab8-a970-15b338dbc62a"],
+  "symbols": {
+    "projectIdentifier": {
+      "type": "derived",
+      "valueSource": "name",
+      "valueTransform": "safe_name",
+      "replaces": "TemplateProject",
+      "fileRename": "TemplateProject"
+    }
+  }
 }

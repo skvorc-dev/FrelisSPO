@@ -274,7 +274,7 @@
     <value>Izvorni ključ domaćina je predugačak.</value>
   </data>
   <data name="PasskeyChallengesFull" xml:space="preserve">
-    <value>Previše je aktivnih zahtjeva za prijavu pristupnim ključem za ovaj izvor ili ovog klijenta (SPO1424).</value>
+    <value>Previše je aktivnih zahtjeva za prijavu pristupnim ključem za ovaj izvor ili ovog zakupca (SPO1424).</value>
     <comment>Error codes: SPO1424</comment>
   </data>
   <data name="ContextItemInvalid" xml:space="preserve">

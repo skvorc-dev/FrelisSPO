@@ -31,7 +31,7 @@ public enum SpoMigrationOperationFailureKind
 
     /// <summary>
     /// A table cannot be rebuilt for the tenant switch (SPO1152, card P1.F10.3b-1): it has a part Frelis SPO does not rebuild, such as
-    /// an index on an expression, a check or generated column, or a foreign key to a table outside the switch. Nothing was changed.
+    /// an index on an expression, a CHECK constraint, a generated column, or a foreign key to a table outside the switch. Nothing was changed.
     /// </summary>
     TableNotConvertible,
 }

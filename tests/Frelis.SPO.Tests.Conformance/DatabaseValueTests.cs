@@ -31,7 +31,7 @@ public partial class DvItem : SPOLiteObject<Guid>
     [SpoAlias] public bool IsDoubledBig => Doubled > 4;
 }
 
-/// <summary>A class whose database-filled column may stay empty, for a schema FrankenSPO creates.</summary>
+/// <summary>A class whose database-filled column may stay empty, for a schema Frelis SPO creates.</summary>
 [SpoEntity("3f7b2e84-9c1d-4a56-b8e0-6d2a5c9f1e02")]
 public partial class DvNote : SPOBaseObject
 {

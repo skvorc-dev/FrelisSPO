@@ -1,7 +1,7 @@
 namespace Frelis.SPO.Security;
 
 /// <summary>
-/// Well-known named operations of FrankenSPO's security, audit and privacy subsystems (D-89, D-92, D-94, card P1.F14.13).
+/// Well-known named operations of Frelis SPO's security, audit and privacy subsystems (D-89, D-92, D-94, card P1.F14.13).
 /// </summary>
 /// <remarks>
 /// Applications grant these to roles via <see cref="SpoRoleDefinition.AllowOperation"/> or <see cref="SpoOperationGrant"/> and check

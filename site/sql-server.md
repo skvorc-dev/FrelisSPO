@@ -1,7 +1,7 @@
 # SQL Server
 
 <!-- spo-feature: provider:sqlserver -->
-Available since `0.1.0-alpha.6`. Current pre-release: `0.1.0-alpha.10`.
+Available since `0.1.0-alpha.6`. Current pre-release: `0.1.0-alpha.11`.
 
 > **Experimental.** The SQL Server provider is in the package `Frelis.SPO.Provider.SqlServer`, in the tagged builds since `0.1.0-alpha.6`, and [features.json](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/compatibility/features.json) lists it as `experimental`: it is tested against a real server, but it is younger than SQLite and PostgreSQL and its API may change. See the [known limits](#known-limits).
 
@@ -50,7 +50,7 @@ The binary collation makes text compare by code point, as on SQLite and PostgreS
 
 ### Creating the database
 
-With a connection string and the schema mode `CreateOrCheck` or `Migrate`, Frelis SPO creates a missing database with all four settings. In any other case a missing database is `SPO1102`.
+With a connection string and the schema mode `CreateOrCheck` or `Migrate`, Frelis SPO creates a missing database with all four settings. If the provider reports `SPO1102`, check the database name, access and availability. A database may exist and still refuse the connection.
 
 To create it yourself:
 

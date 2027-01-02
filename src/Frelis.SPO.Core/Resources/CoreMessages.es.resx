@@ -94,7 +94,7 @@
     <comment>Error codes: SPO1088</comment>
   </data>
   <data name="ObjectSpaceConcurrencyConflict" xml:space="preserve">
-    <value>El guardado de '{0}' falló: la fila se cambió o eliminó desde que se leyó (SPO1017). No se guardó nada; vuelva a cargar la entidad e inténtelo de nuevo.</value>
+    <value>El guardado de '{0}' falló: la fila se cambió o eliminó desde que se leyó (SPO1017). No se guardó nada. Compruebe si la fila sigue existiendo. Si existe, vuelva a cargarla y concilie los cambios antes de reintentar.</value>
     <comment>Error codes: SPO1017</comment>
   </data>
   <data name="ObjectSpaceKeyAlreadyTracked" xml:space="preserve">
@@ -154,7 +154,7 @@
     <comment>Error codes: SPO1012</comment>
   </data>
   <data name="QueryNotSupported" xml:space="preserve">
-    <value>La consulta usa '{0}', que no se admite.</value>
+    <value>La consulta usa '{0}', que no se admite. Reescriba la consulta en una forma admitida.</value>
   </data>
   <data name="QuerySavedFilterNotSupported" xml:space="preserve">
     <value>'{0}' no se admite en un filtro guardado (SpoFilter) (SPO1013). El Where propio de una consulta puede aceptarlo.</value>
@@ -261,7 +261,7 @@
     <comment>Error codes: SPO1035</comment>
   </data>
   <data name="DecimalNotRepresentable" xml:space="preserve">
-    <value>La columna '{1}' de la tabla '{0}' recibió un decimal con más dígitos fraccionarios o enteros de los que permite su [SpoPrecision]. Nunca se redondea; no se escribió nada.</value>
+    <value>La columna '{1}' de la tabla '{0}' recibió un decimal con más dígitos fraccionarios o enteros de los que permite su [SpoPrecision]. Nunca se redondea; no se escribió nada. Limite los dígitos fraccionarios a la escala y los dígitos enteros a la precisión menos la escala.</value>
     <comment>Error codes: SPO1039</comment>
   </data>
   <data name="ModelDecimalScaledIntegerNeedsPrecision" xml:space="preserve">
@@ -390,7 +390,7 @@
     <comment>Error codes: SPO1131</comment>
   </data>
   <data name="ModelDataLayerOpenFailed" xml:space="preserve">
-    <value>La capa de datos '{0}' no pudo abrir ni activar su base de datos mediante su ajuste '{1}' (SPO1132); el controlador informó {2}. La excepción del controlador es la excepción interna. Este mensaje nunca contiene la cadena de conexión.</value>
+    <value>La capa de datos '{0}' no pudo abrir ni activar su base de datos mediante su ajuste '{1}' (SPO1132); el controlador informó {2}. La excepción del controlador es la excepción interna. Este mensaje nunca contiene la cadena de conexión. Compruebe el ajuste indicado y si la aplicación puede acceder a la base de datos o abrir su archivo.</value>
     <comment>Error codes: SPO1132</comment>
   </data>
   <data name="DefaultDataLayer" xml:space="preserve">
@@ -493,11 +493,11 @@
     <comment>Error codes: SPO1647</comment>
   </data>
   <data name="ModelCompanyOwnedWithoutCompanyMode" xml:space="preserve">
-    <value>La clase '{0}' pertenece a una empresa ([SpoCompanyOwned]), pero el modelo no está en modo de empresa (SPO1158). Llame a UseCompanyMode() en el constructor del modelo o quite el atributo.</value>
+    <value>La clase '{0}' pertenece a una empresa ([SpoCompanyOwned]), pero el modelo no está en modo de empresa (SPO1158). Llame a UseCompanyMode() en SpoModelBuilder o quite el atributo.</value>
     <comment>Error codes: SPO1158</comment>
   </data>
   <data name="ModelCompanyModeIncomplete" xml:space="preserve">
-    <value>El modo de empresa no está completo en esta compilación (SPO1159, temporal): se rechaza el modo de empresa con una línea base del flujo de un módulo o con un cambio de empresa en una migración de un módulo, y los proveedores sin soporte para el cambio de empresa rechazan las migraciones que cambian la propiedad de empresa.</value>
+    <value>El modo de empresa no está completo en esta compilación (SPO1159, temporal): se rechaza el modo de empresa con una línea base del flujo de un módulo o con un cambio del modo de empresas o de la propiedad de una clase por una empresa en una migración de un módulo, y los proveedores sin soporte para estos cambios rechazan las migraciones que cambian la propiedad de empresa.</value>
     <comment>Error codes: SPO1159</comment>
   </data>
   <data name="CompanyNotActive" xml:space="preserve">
@@ -635,7 +635,7 @@
     <comment>Error codes: SPO1189</comment>
   </data>
   <data name="ObjectSpaceUnknownStoredType" xml:space="preserve">
-    <value>Una fila de la tabla '{0}' nombra en su columna de tipo una clase que este modelo no conoce (SPO1188); nunca se carga como otra clase. La escribió un modelo o una capa de datos con esa clase, o la columna se cambió fuera de FrankenSPO.</value>
+    <value>Una fila de la tabla '{0}' nombra en su columna de tipo una clase que este modelo no conoce (SPO1188); nunca se carga como otra clase. La escribió un modelo o una capa de datos con esa clase, o la columna se cambió fuera de Frelis SPO.</value>
     <comment>Error codes: SPO1188</comment>
   </data>
   <data name="ObjectSpaceBulkOnHierarchy" xml:space="preserve">
@@ -643,7 +643,7 @@
     <comment>Error codes: SPO1190</comment>
   </data>
   <data name="ObjectSpaceReferenceTypeMismatch" xml:space="preserve">
-    <value>La referencia '{0}.{1}' está declarada como '{2}', pero la fila a la que apunta su clave es un objeto de la clase '{3}' (SPO1191). Los datos son incoherentes: la clave se escribió fuera de FrankenSPO o con un modelo con otras clases. El objeto nunca se carga como la clase equivocada y la referencia nunca se lee como vacía.</value>
+    <value>La referencia '{0}.{1}' está declarada como '{2}', pero la fila a la que apunta su clave es un objeto de la clase '{3}' (SPO1191). Los datos son incoherentes: la clave se escribió fuera de Frelis SPO o con un modelo con otras clases. El objeto nunca se carga como la clase equivocada y la referencia nunca se lee como vacía.</value>
     <comment>Error codes: SPO1191</comment>
   </data>
   <data name="ModelCollationNoNative" xml:space="preserve">
@@ -651,7 +651,7 @@
     <comment>Error codes: SPO1237</comment>
   </data>
   <data name="QueryCollationNotSupported" xml:space="preserve">
-    <value>La columna '{0}' se ordena según la cultura '{1}', lo que requiere intercalaciones de FrankenSPO; este proveedor no tiene ninguna (SQLite, PostgreSQL y SQL Server las tienen) (SPO1235). El orden nunca se calcula en el cliente, así que no se ejecutó nada.</value>
+    <value>La columna '{0}' se ordena según la cultura '{1}', lo que requiere intercalaciones de Frelis SPO; este proveedor no tiene ninguna (SQLite, PostgreSQL y SQL Server las tienen) (SPO1235). El orden nunca se calcula en el cliente, así que no se ejecutó nada.</value>
     <comment>Error codes: SPO1235</comment>
   </data>
   <data name="QueryCollationNotDeclared" xml:space="preserve">
@@ -772,7 +772,7 @@
     <comment>Error codes: SPO1313</comment>
   </data>
   <data name="TextNotUnicode" xml:space="preserve">
-    <value>El texto para la columna '{1}' de la tabla '{0}' no es Unicode válido: contiene un sustituto sin su pareja, así que no se puede almacenar con exactitud (SPO1317). No se escribió nada.</value>
+    <value>El texto para la columna '{1}' de la tabla '{0}' no es Unicode válido: contiene una unidad de código sustituta sin su pareja, así que no se puede almacenar con exactitud (SPO1317). No se escribió nada.</value>
     <comment>Error codes: SPO1317</comment>
   </data>
   <data name="ModelTenantKeysMissing" xml:space="preserve">
@@ -930,7 +930,7 @@
     <comment>Error codes: SPO1384</comment>
   </data>
   <data name="AuditAccessDenied" xml:space="preserve">
-    <value>Operación de auditoría '{0}' denegada (SPO1385): ningún ISpoAuditAccess concedió el permiso requerido o se requiere un ObjectSpace de sistema.</value>
+    <value>Operación de auditoría '{0}' denegada (SPO1385): ningún ISpoAuditAccess concedió el permiso requerido, el contexto no tiene identificador de usuario o se requiere un ObjectSpace de sistema.</value>
     <comment>Error codes: SPO1385</comment>
   </data>
   <data name="AuditNotEnabled" xml:space="preserve">

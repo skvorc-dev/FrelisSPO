@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Reproducible runner for the FrankenSPO comparison benchmark suite (P1.F13.2, D-139).
+# Reproducible runner for the Frelis SPO comparison benchmark suite (P1.F13.2, D-139).
 #
 # Usage:
 #   benchmarks/run-comparison.sh [--provider sqlite|postgresql|sqlserver|all]
@@ -163,13 +163,13 @@ ensure_provider_env() {
         if [[ -z "${FRANKENSPO_PG_COMPARISON:-}" && -z "${FRANKENSPO_PG:-}" ]]; then
             if [[ "${START_CONTAINERS}" -eq 1 ]]; then
                 detect_container_runtime
-                STARTED_PG_CONTAINER="frankenspo-comp-pg-$$"
+                STARTED_PG_CONTAINER="frelis-spo-comp-pg-$$"
                 local pg_pass
                 pg_pass="$(head -c 18 /dev/urandom | base64 | tr -dc 'a-zA-Z0-9' | head -c 20)"
                 "${CONTAINER_RUNTIME}" run -d --name "${STARTED_PG_CONTAINER}" \
                     -e "POSTGRES_USER=postgres" \
                     -e "POSTGRES_PASSWORD=${pg_pass}" \
-                    -e "POSTGRES_DB=frankenspo_comp" \
+                    -e "POSTGRES_DB=frelis_spo_comp" \
                     -p 127.0.0.1::5432 \
                     postgres:17 >/dev/null
                 local pg_port
@@ -180,7 +180,7 @@ ensure_provider_env() {
                     fi
                     sleep 1
                 done
-                export FRANKENSPO_PG_COMPARISON="Host=127.0.0.1;Port=${pg_port};Database=frankenspo_comp;Username=postgres;Password=${pg_pass};Pooling=true"
+                export FRANKENSPO_PG_COMPARISON="Host=127.0.0.1;Port=${pg_port};Database=frelis_spo_comp;Username=postgres;Password=${pg_pass};Pooling=true"
             else
                 echo "Missing FRANKENSPO_PG_COMPARISON (or FRANKENSPO_PG) environment variable for PostgreSQL comparison run." >&2
                 exit 1
@@ -190,7 +190,7 @@ ensure_provider_env() {
         if [[ -z "${FRANKENSPO_MSSQL_COMPARISON:-}" && -z "${FRANKENSPO_MSSQL:-}" ]]; then
             if [[ "${START_CONTAINERS}" -eq 1 ]]; then
                 detect_container_runtime
-                STARTED_MSSQL_CONTAINER="frankenspo-comp-mssql-$$"
+                STARTED_MSSQL_CONTAINER="frelis-spo-comp-mssql-$$"
                 local mssql_pass
                 mssql_pass="Comp_$(head -c 18 /dev/urandom | base64 | tr -dc 'a-zA-Z0-9' | head -c 16)_9!"
                 "${CONTAINER_RUNTIME}" run -d --name "${STARTED_MSSQL_CONTAINER}" \

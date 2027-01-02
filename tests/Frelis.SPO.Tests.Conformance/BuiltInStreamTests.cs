@@ -63,7 +63,7 @@ public sealed class BsOwnedNumberedModule : ISpoModule
 }
 
 /// <summary>
-/// FrankenSPO's own migration streams when the feature that needs one goes away and comes back: a database that had the stream is not
+/// Frelis SPO's own migration streams when the feature that needs one goes away and comes back: a database that had the stream is not
 /// newer than the application, and a later version of the stream than the application knows still is. The streams of guarded tables
 /// (audit, keys, personal data) are different: a database that has one refuses a model with the feature turned off (SPO1648).
 /// </summary>
@@ -75,7 +75,7 @@ public abstract class BuiltInStreamTests(ProviderFixture fixture) : ConformanceT
         static SpoModelBuilder With() => new SpoModelBuilder().AddModule<BsNumberedModule>();
         static SpoModelBuilder Without() => new SpoModelBuilder().AddModule<BsPlainModule>();
 
-        var model = OffAndOnAgain("frankenspo", With, Without, () => Add(With, 1, 1));
+        var model = OffAndOnAgain("frelis-spo", With, Without, () => Add(With, 1, 1));
 
         // The counter row stayed in the database, so the number that was given is not given again, although the class's table is new.
         using var space = Db.OpenObjectSpace(model);
@@ -167,10 +167,10 @@ public abstract class BuiltInStreamTests(ProviderFixture fixture) : ConformanceT
     }
 
     [ConformanceTheory]
-    [InlineData("audit", "frankenspo-audit")]
-    [InlineData("audit-reads", "frankenspo-audit-reads")]
-    [InlineData("keys", "frankenspo-keys")]
-    [InlineData("personal-data", "frankenspo-personal-data")]
+    [InlineData("audit", "frelis-spo-audit")]
+    [InlineData("audit-reads", "frelis-spo-audit-reads")]
+    [InlineData("keys", "frelis-spo-keys")]
+    [InlineData("personal-data", "frelis-spo-personal-data")]
     public void ADatabaseWithTheTablesOfAGuardedFeatureRefusesAModelWithTheFeatureTurnedOff(string feature, string stream)
     {
         SpoModelBuilder With() => feature switch
@@ -203,7 +203,7 @@ public abstract class BuiltInStreamTests(ProviderFixture fixture) : ConformanceT
         if (feature == "keys")
         {
             Db.Execute($"DELETE FROM \"spo_migrations\" WHERE \"stream\" = '{stream}'");
-            Refused("frankenspo-tenant-keys", "SPO1648");
+            Refused("frelis-spo-tenant-keys", "SPO1648");
         }
 
         SpoMigrationState Status() => Db.GetMigrationStatus(Without().UseSchemaMode(SpoSchemaMode.Migrate).UseMigrations(migrations).Build(NewProvider())).State;

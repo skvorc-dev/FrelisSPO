@@ -7,7 +7,7 @@ namespace Frelis.SPO.Core.Schema;
 /// <summary>The type table <c>spo_types</c> (D-84, card P1.F2b.3): one row per class of a model's hierarchies, so a person reading <c>spo_type</c> sees a name.</summary>
 /// <remarks>
 /// A system table like the counter table: it belongs to no entity, has the application's table prefix like the migration history table, and is
-/// part of the schema only when the model has a hierarchy. The stream <see cref="Stream"/>, which FrankenSPO owns, creates it. Its rows are written
+/// part of the schema only when the model has a hierarchy. The stream <see cref="Stream"/>, which Frelis SPO owns, creates it. Its rows are written
 /// by <see cref="TypeTableSync"/>: upsert only, never deleted.
 /// </remarks>
 internal static class TypeTable
@@ -15,8 +15,8 @@ internal static class TypeTable
     /// <summary>The table name after the application prefix.</summary>
     public const string Name = "spo_types";
 
-    /// <summary>The migration stream FrankenSPO owns for this table.</summary>
-    public const string Stream = "frankenspo-types";
+    /// <summary>The migration stream Frelis SPO owns for this table.</summary>
+    public const string Stream = "frelis-spo-types";
 
     public const string TypeId = "type_id";
     public const string TypeName = "name";

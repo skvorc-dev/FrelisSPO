@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 FrankenSPO contributors. See LICENSE in the repository root.
+// Copyright (c) 2026 Frelis SPO contributors. See LICENSE in the repository root.
 // Contributed by the copyright holder under MIT, 2026-11-16, from a consumer project of the same owner.
 
 using System.Text;
@@ -50,7 +50,7 @@ internal static class SqliteText
         value is null ? null : EncodingOf(a).GetCharCount(value);
 
     /// <summary>The collations every connection gets: the general Unicode order, case-sensitive and ignoring case.</summary>
-    /// <remarks>Null only under invariant globalization, where no FrankenSPO collation is registered and a model that declares one is refused.</remarks>
+    /// <remarks>Null only under invariant globalization, where no Frelis SPO collation is registered and a model that declares one is refused.</remarks>
     internal static IReadOnlyList<TextCollation>? Defaults { get; } = DefaultsOf(TextCollation.InvariantGlobalization);
 
     private static TextCollation[]? DefaultsOf(bool invariantGlobalization) =>

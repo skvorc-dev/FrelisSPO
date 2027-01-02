@@ -94,7 +94,7 @@
     <comment>Error codes: SPO1088</comment>
   </data>
   <data name="ObjectSpaceConcurrencyConflict" xml:space="preserve">
-    <value>Das Speichern von '{0}' ist fehlgeschlagen: Die Zeile wurde seit dem Lesen anderswo geändert oder gelöscht (SPO1017). Es wurde nichts gespeichert; laden Sie die Entität neu und versuchen Sie es erneut.</value>
+    <value>Das Speichern von '{0}' ist fehlgeschlagen: Die Zeile wurde seit dem Lesen anderswo geändert oder gelöscht (SPO1017). Es wurde nichts gespeichert. Prüfen Sie, ob die Zeile noch vorhanden ist. Falls ja, laden Sie sie neu und gleichen Sie die Änderungen vor einem weiteren Versuch ab.</value>
     <comment>Error codes: SPO1017</comment>
   </data>
   <data name="ObjectSpaceKeyAlreadyTracked" xml:space="preserve">
@@ -142,7 +142,7 @@
     <value>'{0}' wird für '{1}' nicht unterstützt: Die Klasse verwendet kein Soft Delete.</value>
   </data>
   <data name="ObjectSpaceNotSaved" xml:space="preserve">
-    <value>Dieses '{0}'-Objekt wurde nie gespeichert, daher gibt es keine Zeile, aus der es gelesen werden könnte. Erzeugen Sie das Objekt in diesem ObjectSpace oder speichern Sie es zuerst in seinem eigenen.</value>
+    <value>Dieses '{0}'-Objekt wurde nie gespeichert, daher gibt es keine Zeile, aus der es gelesen werden könnte. Erzeugen Sie das Objekt in diesem ObjectSpace oder führen Sie zuerst den Commit in seinem eigenen ObjectSpace aus.</value>
     <comment>Error codes: SPO1090</comment>
   </data>
   <data name="ObjectSpaceRowMissing" xml:space="preserve">
@@ -154,7 +154,7 @@
     <comment>Error codes: SPO1012</comment>
   </data>
   <data name="QueryNotSupported" xml:space="preserve">
-    <value>Die Abfrage verwendet '{0}', was nicht unterstützt wird.</value>
+    <value>Die Abfrage verwendet '{0}', was nicht unterstützt wird. Schreiben Sie die Abfrage in einer unterstützten Form.</value>
   </data>
   <data name="QuerySavedFilterNotSupported" xml:space="preserve">
     <value>'{0}' wird in einem gespeicherten Filter (SpoFilter) nicht unterstützt (SPO1013). Das eigene Where einer Abfrage akzeptiert es möglicherweise.</value>
@@ -261,7 +261,7 @@
     <comment>Error codes: SPO1035</comment>
   </data>
   <data name="DecimalNotRepresentable" xml:space="preserve">
-    <value>Die Spalte '{1}' der Tabelle '{0}' hat ein decimal mit mehr Nachkomma- oder Vorkommastellen erhalten, als ihr [SpoPrecision] erlaubt. Es wird nie gerundet; es wurde nichts geschrieben.</value>
+    <value>Die Spalte '{1}' der Tabelle '{0}' hat ein decimal mit mehr Nachkomma- oder Vorkommastellen erhalten, als ihr [SpoPrecision] erlaubt. Es wird nie gerundet; es wurde nichts geschrieben. Verwenden Sie höchstens so viele Nachkommastellen wie die Skala und höchstens so viele Vorkommastellen wie die Genauigkeit abzüglich der Skala.</value>
     <comment>Error codes: SPO1039</comment>
   </data>
   <data name="ModelDecimalScaledIntegerNeedsPrecision" xml:space="preserve">
@@ -390,7 +390,7 @@
     <comment>Error codes: SPO1131</comment>
   </data>
   <data name="ModelDataLayerOpenFailed" xml:space="preserve">
-    <value>Die Datenschicht '{0}' konnte ihre Datenbank über ihre Einstellung '{1}' nicht öffnen oder aktivieren (SPO1132); der Treiber meldete {2}. Die Ausnahme des Treibers ist die innere Ausnahme. Diese Meldung enthält nie die Verbindungszeichenfolge.</value>
+    <value>Die Datenschicht '{0}' konnte ihre Datenbank über ihre Einstellung '{1}' nicht öffnen oder aktivieren (SPO1132); der Treiber meldete {2}. Die Ausnahme des Treibers ist die innere Ausnahme. Diese Meldung enthält nie die Verbindungszeichenfolge. Prüfen Sie die genannte Einstellung und ob die Anwendung die Datenbank erreichen oder ihre Datei öffnen kann.</value>
     <comment>Error codes: SPO1132</comment>
   </data>
   <data name="DefaultDataLayer" xml:space="preserve">
@@ -465,7 +465,7 @@
     <comment>Error codes: SPO1143</comment>
   </data>
   <data name="ModelTenantModeWithMigrations" xml:space="preserve">
-    <value>Der Mandantenmodus lässt sich nicht mit diesen Migrationen kombinieren (SPO1148). Die Migrationen eines Modul-Streams erhalten bei der Planung die Mandantenform und dürfen daher kein rohes SQL und kein Umschalten von Mandanten oder Firmen enthalten. Ein Modul-Stream darf keine Baseline haben, und bei zusätzlich aktivem Firmenmodus lassen sich seine Migrationen nicht mit einer Anwendungsmigration kombinieren, die den Mandantenmodus einschaltet. Ein Provider, der den Mandantenmodus nicht umschalten kann, lehnt Migrationen, eine Baseline, Migrate und RequireCurrent ab: Verwenden Sie dort CreateOrCheck oder CheckOnly.</value>
+    <value>Der Mandantenmodus lässt sich nicht mit diesen Migrationen kombinieren (SPO1148). Die Migrationen eines Modul-Streams erhalten bei der Planung die Mandantenform und dürfen daher kein rohes SQL und kein Umschalten des Mandanten- oder Firmenmodus enthalten. Ein Modul-Stream darf keine Baseline haben, und bei zusätzlich aktivem Firmenmodus lassen sich seine Migrationen nicht mit einer Anwendungsmigration kombinieren, die den Mandantenmodus einschaltet. Ein Provider, der den Mandantenmodus nicht umschalten kann, lehnt Migrationen, eine Baseline, Migrate und RequireCurrent ab: Verwenden Sie dort CreateOrCheck oder CheckOnly.</value>
     <comment>Error codes: SPO1148</comment>
   </data>
   <data name="ModelTenantColumnReserved" xml:space="preserve">
@@ -635,7 +635,7 @@
     <comment>Error codes: SPO1189</comment>
   </data>
   <data name="ObjectSpaceUnknownStoredType" xml:space="preserve">
-    <value>Eine Zeile der Tabelle '{0}' nennt in ihrer Typspalte eine Klasse, die dieses Modell nicht kennt (SPO1188); sie wird nie als eine andere Klasse geladen. Ein Modell oder eine Datenschicht mit dieser Klasse hat sie geschrieben, oder die Spalte wurde außerhalb von FrankenSPO geändert.</value>
+    <value>Eine Zeile der Tabelle '{0}' nennt in ihrer Typspalte eine Klasse, die dieses Modell nicht kennt (SPO1188); sie wird nie als eine andere Klasse geladen. Ein Modell oder eine Datenschicht mit dieser Klasse hat sie geschrieben, oder die Spalte wurde außerhalb von Frelis SPO geändert.</value>
     <comment>Error codes: SPO1188</comment>
   </data>
   <data name="ObjectSpaceBulkOnHierarchy" xml:space="preserve">
@@ -643,7 +643,7 @@
     <comment>Error codes: SPO1190</comment>
   </data>
   <data name="ObjectSpaceReferenceTypeMismatch" xml:space="preserve">
-    <value>Die Referenz '{0}.{1}' ist als '{2}' deklariert, aber die Zeile, auf die ihr Schlüssel zeigt, ist ein Objekt der Klasse '{3}' (SPO1191). Die Daten sind inkonsistent: Der Schlüssel wurde außerhalb von FrankenSPO oder von einem Modell mit anderen Klassen geschrieben. Das Objekt wird nie als falsche Klasse geladen und die Referenz nie als leer gelesen.</value>
+    <value>Die Referenz '{0}.{1}' ist als '{2}' deklariert, aber die Zeile, auf die ihr Schlüssel zeigt, ist ein Objekt der Klasse '{3}' (SPO1191). Die Daten sind inkonsistent: Der Schlüssel wurde außerhalb von Frelis SPO oder von einem Modell mit anderen Klassen geschrieben. Das Objekt wird nie als falsche Klasse geladen und die Referenz nie als leer gelesen.</value>
     <comment>Error codes: SPO1191</comment>
   </data>
   <data name="ModelCollationNoNative" xml:space="preserve">
@@ -651,7 +651,7 @@
     <comment>Error codes: SPO1237</comment>
   </data>
   <data name="QueryCollationNotSupported" xml:space="preserve">
-    <value>Die Spalte '{0}' wird nach der Kultur '{1}' sortiert, wofür FrankenSPO-Kollationen nötig sind; dieser Provider hat keine (SQLite, PostgreSQL und SQL Server haben sie) (SPO1235). Die Reihenfolge wird nie auf dem Client sortiert, daher wurde nichts ausgeführt.</value>
+    <value>Die Spalte '{0}' wird nach der Kultur '{1}' sortiert, wofür Frelis-SPO-Kollationen nötig sind; dieser Provider hat keine (SQLite, PostgreSQL und SQL Server haben sie) (SPO1235). Die Reihenfolge wird nie auf dem Client sortiert, daher wurde nichts ausgeführt.</value>
     <comment>Error codes: SPO1235</comment>
   </data>
   <data name="QueryCollationNotDeclared" xml:space="preserve">
@@ -772,7 +772,7 @@
     <comment>Error codes: SPO1313</comment>
   </data>
   <data name="TextNotUnicode" xml:space="preserve">
-    <value>Der Text für die Spalte '{1}' der Tabelle '{0}' ist kein gültiges Unicode: Er enthält ein Ersatzzeichen ohne sein Gegenstück und kann daher nicht exakt gespeichert werden (SPO1317). Es wurde nichts geschrieben.</value>
+    <value>Der Text für die Spalte '{1}' der Tabelle '{0}' ist kein gültiges Unicode: Er enthält ein ungepaartes Surrogat und kann daher nicht exakt gespeichert werden (SPO1317). Es wurde nichts geschrieben.</value>
     <comment>Error codes: SPO1317</comment>
   </data>
   <data name="ModelTenantKeysMissing" xml:space="preserve">
@@ -857,7 +857,7 @@
     <comment>Error codes: SPO1318</comment>
   </data>
   <data name="NonPersistentNoLink" xml:space="preserve">
-    <value>Dieser nicht persistente ObjectSpace hat keinen verknüpften ObjectSpace und damit keine Datenbank zum Lesen: Er enthält nur die in ihm erzeugten Objekte. Lesen, laden oder aktualisieren Sie hier nichts aus der Datenbank, oder erzeugen Sie ihn mit CreateNonPersistentObjectSpace auf einem ObjectSpace. Es wurde nichts gesendet.</value>
+    <value>Dieser nicht persistente ObjectSpace hat keinen verknüpften ObjectSpace und damit keine Datenbank zum Lesen: Er enthält nur die in ihm erzeugten Objekte. Stellen Sie hier keine Datenbankabfragen und laden Sie keine Objekte aus der Datenbank, auch nicht erneut, oder erzeugen Sie ihn mit CreateNonPersistentObjectSpace auf einem ObjectSpace. Es wurde nichts gesendet.</value>
     <comment>Error codes: SPO1319</comment>
   </data>
   <data name="NonPersistentLinkDisposed" xml:space="preserve">
@@ -930,7 +930,7 @@
     <comment>Error codes: SPO1384</comment>
   </data>
   <data name="AuditAccessDenied" xml:space="preserve">
-    <value>Audit-Vorgang '{0}' wurde verweigert (SPO1385): Kein ISpoAuditAccess hat die erforderliche Berechtigung erteilt, oder ein System-ObjectSpace ist erforderlich.</value>
+    <value>Audit-Vorgang '{0}' wurde verweigert (SPO1385): Kein ISpoAuditAccess hat die erforderliche Berechtigung erteilt, der Kontext hat keine Benutzer-ID, oder ein System-ObjectSpace ist erforderlich.</value>
     <comment>Error codes: SPO1385</comment>
   </data>
   <data name="AuditNotEnabled" xml:space="preserve">
@@ -1195,7 +1195,7 @@
     <comment>Error codes: SPO1508</comment>
   </data>
   <data name="ModelLegacyTypeColumnNotSupported" xml:space="preserve">
-    <value>'{0}' kann keine vorhandene Typspalte verwenden: Der Typname ist in der Hierarchie nicht eindeutig, oder die Klasse ist eine betroffene Person oder hat eine geschützte Eigenschaft (SPO1509).</value>
+    <value>'{0}' kann keine Legacy-Typspalte verwenden: Der Typname ist in der Hierarchie nicht eindeutig, oder die Klasse ist eine betroffene Person oder hat eine geschützte Eigenschaft (SPO1509).</value>
     <comment>Error codes: SPO1509</comment>
   </data>
   <data name="ModelLockCounterNotSupported" xml:space="preserve">

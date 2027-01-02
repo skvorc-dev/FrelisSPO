@@ -45,7 +45,7 @@ public sealed class SqlServerActivationTests(SqlServerFixture fixture) : IClassF
         return command.ExecuteScalar();
     }
 
-    // A database made by hand with one thing different from what FrankenSPO needs; dropped after the test.
+    // A database made by hand with one thing different from what Frelis SPO needs; dropped after the test.
     private string Scratch(string collation, bool snapshot, bool readCommittedSnapshot, int? compatibilityLevel = null)
     {
         var name = SqlServerDatabase.NewDatabaseName("scratch");

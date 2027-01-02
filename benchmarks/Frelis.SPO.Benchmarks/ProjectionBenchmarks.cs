@@ -21,7 +21,7 @@ public class ProjectionBenchmarks : BenchmarkBase
     }
 
     [Benchmark(Baseline = true)]
-    public List<BenchmarkDto> FrankenSPO()
+    public List<BenchmarkDto> FrelisSPO()
     {
         using var space = SpoModel.OpenObjectSpace(ConnectionString);
         return space.Query<BenchmarkItem>()

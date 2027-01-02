@@ -8,12 +8,12 @@ namespace Frelis.SPO.Core.PersonalData;
 /// </summary>
 /// <remarks>
 /// Both tables are tenant-isolated system tables (not company-owned) carrying the application table prefix,
-/// created by the FrankenSPO-owned stream <see cref="Stream"/> whenever the model has protected fields or data subjects.
+/// created by the Frelis SPO-owned stream <see cref="Stream"/> whenever the model has protected fields or data subjects.
 /// </remarks>
 internal static class PersonalDataTables
 {
-    /// <summary>The migration stream FrankenSPO owns for these tables.</summary>
-    public const string Stream = "frankenspo-personal-data";
+    /// <summary>The migration stream Frelis SPO owns for these tables.</summary>
+    public const string Stream = "frelis-spo-personal-data";
 
     /// <summary>Unprefixed name of the append-only retention policy table.</summary>
     public const string PolicyName = "spo_retention_policy";

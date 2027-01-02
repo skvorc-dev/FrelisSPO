@@ -30,7 +30,7 @@ public static class PostgreSqlDataLayerExtensions
 
     /// <summary>Chooses PostgreSQL on the application's data source for this data layer; the application keeps owning it.</summary>
     /// <param name="options">The layer's options.</param>
-    /// <param name="dataSource">The application's data source; FrankenSPO never disposes it.</param>
+    /// <param name="dataSource">The application's data source; Frelis SPO never disposes it.</param>
     /// <param name="configure">Sets the provider's options; or null.</param>
     /// <returns><paramref name="options"/>, for chaining.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="options"/> or <paramref name="dataSource"/> is null.</exception>

@@ -8,7 +8,7 @@ namespace Frelis.SPO.Security;
 /// work on. The message and the code are the same for every reason, so a caller learns nothing about the user. The ObjectSpace stays unopened: nothing was sent
 /// to the database on its behalf. The application signs the user in again and issues a new context. It is also thrown from inside a commit that finds the context
 /// expired after the ObjectSpace's first call; the commit is rolled back and nothing is written.</para>
-/// <para>Only built-in users can expire this way. An external identity has no stamp, active flag or lockout in FrankenSPO: ending its access is the
+/// <para>Only built-in users can expire this way. An external identity has no stamp, active flag or lockout in Frelis SPO: ending its access is the
 /// application's own sign-in's job, and its context lives as long as the application keeps it.</para>
 /// </remarks>
 public sealed class SpoSecurityContextExpiredException : Exception, Frelis.SPO.Core.Model.ISpoWireSecurityFailure

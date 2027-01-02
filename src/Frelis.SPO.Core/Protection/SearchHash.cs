@@ -13,7 +13,7 @@ namespace Frelis.SPO.Core.Protection;
 /// <c>docs/architecture/audit-and-personal-data.md</c>, "Stored formats".</para>
 /// <para><b>Key.</b> The search key of the tenant (<see cref="KeyKind.Search"/>), a purpose key under the tenant root: another tenant's hashes of the same value
 /// differ. Everyone with the database sees which rows hold an equal value (equal hashes); that is the price of an exact search, and the documentation says it.</para>
-/// <para><b>Comparison.</b> The database compares the hashes (an equality or an index lookup); FrankenSPO never compares a secret with a non-constant-time
+/// <para><b>Comparison.</b> The database compares the hashes (an equality or an index lookup); Frelis SPO never compares a secret with a non-constant-time
 /// comparison itself. <see cref="Equal"/> is for code that has both hashes in memory and compares in constant time.</para>
 /// </remarks>
 internal static class SearchHash

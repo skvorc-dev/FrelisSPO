@@ -352,7 +352,8 @@ public abstract class QueryFilterSeamTests(ProviderFixture fixture) : Conformanc
     [ConformanceFact]
     public void ADeepIncludeKeepsRowFiltersAndReusesLoadedObjects()
     {
-        using var alice = Open(Seeded(), Alice);
+        // Explicit loading: a level the include skipped fails here instead of being loaded by the assertions.
+        using var alice = Db.OpenObjectSpace(Seeded(), new SpoObjectSpaceOptions { Context = SpoExecutionContext.Create(b => b.UserId = Alice), ExplicitLoading = true });
 
         var notes = alice.Query<QfNote>().OrderBy(n => n.Id)
             .Include(n => n.Folder).ThenInclude(f => f!.Notes).ThenInclude(n => n.Tags).ToList();

@@ -20,7 +20,7 @@ internal static class SqliteMigrationExecutor
     /// <summary>DROP COLUMN needs 3.35 (RENAME COLUMN 3.25).</summary>
     internal static readonly Version MinimumVersion = new(3, 35, 0);
 
-    /// <param name="tenantColumn">The tenant column of a model in tenant mode, or null. FrankenSPO's own counter table is then created with
+    /// <param name="tenantColumn">The tenant column of a model in tenant mode, or null. Frelis SPO's own counter table is then created with
     /// it (D-88, card P1.F10.3b-1): a model that switched before it numbered anything gets the table in the tenant shape.</param>
     /// <param name="companyColumn">The company column of a model in company mode, or null: the counter table then has it behind the
     /// tenant column (D-157 (4), card P1.F10.5b).</param>

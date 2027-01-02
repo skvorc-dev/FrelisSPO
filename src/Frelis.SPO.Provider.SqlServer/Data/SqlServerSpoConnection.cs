@@ -23,7 +23,7 @@ namespace Frelis.SPO.Provider.SqlServer.Data;
 /// </remarks>
 internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider, SqlConnection? connection) : ISpoConnection, Frelis.SPO.Core.Data.IRawReadConnection, Frelis.SPO.Core.Data.IBulkConnection, Frelis.SPO.Core.Data.IRawWriteConnection, ISpoTracedConnection, Frelis.SPO.Core.Sql.ISqlDialectProvider,
     Frelis.SPO.Core.Data.ISpoSchemaToken, Frelis.SPO.Core.Migrations.IMigrationRepairConnection, Frelis.SPO.Core.Migrations.IMigrationStateConnection,
-    Frelis.SPO.Core.Migrations.IMigrationReplayConnection, Frelis.SPO.Core.Migrations.IUpdateTableConnection, Frelis.SPO.Core.Data.IReferrerProbeConnection, Frelis.SPO.Core.Data.IApplicationTransactionConnection, Frelis.SPO.Core.Data.IRowLockConnection, Frelis.SPO.Core.Data.IExistingColumnConnection
+    Frelis.SPO.Core.Migrations.IMigrationReplayConnection, Frelis.SPO.Core.Migrations.IUpdateTableConnection, Frelis.SPO.Core.Data.IReferrerProbeConnection, Frelis.SPO.Core.Data.IApplicationTransactionConnection, Frelis.SPO.Core.Data.IRowLockConnection, Frelis.SPO.Core.Data.IExistingColumnConnection, Frelis.SPO.Core.Data.IClosableConnection
 {
     public Frelis.SPO.Core.Migrations.MigrationDatabaseState ReadMigrationState(SchemaModel model) =>
         Migrations.SqlServerMigrationRunner.ReadState(Connection, model, provider.Dialect);
@@ -40,6 +40,9 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
 
     private Frelis.SPO.Core.Sql.SqlRenderer Renderer => provider.Renderer;
 
+    /// <summary>The driver closes the connection when a statement finds that the server ended it.</summary>
+    public bool IsClosed => connection is { State: System.Data.ConnectionState.Closed or System.Data.ConnectionState.Broken };
+
     /// <summary>The trace of this connection, set by the model (P1.F5.9); null without one, and then a statement pays one null check.</summary>
     public SpoTraceScope? Trace { get; set; }
 
@@ -49,7 +52,7 @@ internal sealed partial class SqlServerSpoConnection(SqlServerProvider provider,
     /// <summary>The application's open transaction, if it passed one; reads and commits join it and never commit it.</summary>
     internal SqlTransaction? ApplicationTransaction { get; init; }
 
-    /// <summary>The database schema of FrankenSPO's tables.</summary>
+    /// <summary>The database schema of Frelis SPO's tables.</summary>
     internal string Schema => provider.Schema;
 
     /// <summary>True while the database of the connection string is known not to exist.</summary>

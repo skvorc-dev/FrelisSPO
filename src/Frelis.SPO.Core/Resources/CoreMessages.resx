@@ -94,7 +94,7 @@
     <comment>Error codes: SPO1088</comment>
   </data>
   <data name="ObjectSpaceConcurrencyConflict" xml:space="preserve">
-    <value>Saving '{0}' failed: the row was changed or deleted elsewhere since it was read (SPO1017). Nothing was saved; reload the entity and try again.</value>
+    <value>Saving '{0}' failed: the row was changed or deleted elsewhere since it was read (SPO1017). Nothing was saved. Check whether the row still exists. If it does, reload it and reconcile the changes before retrying.</value>
     <comment>Error codes: SPO1017</comment>
   </data>
   <data name="ObjectSpaceKeyAlreadyTracked" xml:space="preserve">
@@ -154,7 +154,7 @@
     <comment>Error codes: SPO1012</comment>
   </data>
   <data name="QueryNotSupported" xml:space="preserve">
-    <value>The query uses '{0}', which is not supported.</value>
+    <value>The query uses '{0}', which is not supported. Rewrite the query in a supported form.</value>
   </data>
   <data name="QuerySavedFilterNotSupported" xml:space="preserve">
     <value>'{0}' is not supported in a saved filter (SpoFilter) (SPO1013). A query's own Where may accept it.</value>
@@ -261,7 +261,7 @@
     <comment>Error codes: SPO1035</comment>
   </data>
   <data name="DecimalNotRepresentable" xml:space="preserve">
-    <value>Column '{1}' of table '{0}' got a decimal with more fraction or integer digits than its [SpoPrecision] allows. It is never rounded; nothing was written.</value>
+    <value>Column '{1}' of table '{0}' got a decimal with more fraction or integer digits than its [SpoPrecision] allows. It is never rounded; nothing was written. Use no more fractional digits than the scale and no more integer digits than the precision minus the scale.</value>
     <comment>Error codes: SPO1039</comment>
   </data>
   <data name="ModelDecimalScaledIntegerNeedsPrecision" xml:space="preserve">
@@ -390,7 +390,7 @@
     <comment>Error codes: SPO1131</comment>
   </data>
   <data name="ModelDataLayerOpenFailed" xml:space="preserve">
-    <value>The data layer '{0}' could not open or activate its database through its setting '{1}' (SPO1132); the driver reported {2}. The driver's exception is the inner exception. This message never contains the connection string.</value>
+    <value>The data layer '{0}' could not open or activate its database through its setting '{1}' (SPO1132); the driver reported {2}. The driver's exception is the inner exception. This message never contains the connection string. Check the named setting and that the application can reach the database or open its file.</value>
     <comment>Error codes: SPO1132</comment>
   </data>
   <data name="DefaultDataLayer" xml:space="preserve">
@@ -635,7 +635,7 @@
     <comment>Error codes: SPO1189</comment>
   </data>
   <data name="ObjectSpaceUnknownStoredType" xml:space="preserve">
-    <value>A row of table '{0}' names a class that this model does not know in its type column (SPO1188); it is never loaded as another class. A model or data layer with that class wrote it, or the column was changed outside FrankenSPO.</value>
+    <value>A row of table '{0}' names a class that this model does not know in its type column (SPO1188); it is never loaded as another class. A model or data layer with that class wrote it, or the column was changed outside Frelis SPO.</value>
     <comment>Error codes: SPO1188</comment>
   </data>
   <data name="ObjectSpaceBulkOnHierarchy" xml:space="preserve">
@@ -643,7 +643,7 @@
     <comment>Error codes: SPO1190</comment>
   </data>
   <data name="ObjectSpaceReferenceTypeMismatch" xml:space="preserve">
-    <value>The reference '{0}.{1}' is declared as '{2}', but the row its key points to is an object of class '{3}' (SPO1191). The data is inconsistent: the key was written outside FrankenSPO or by a model with other classes. The object is never loaded as the wrong class and the reference is never read as empty.</value>
+    <value>The reference '{0}.{1}' is declared as '{2}', but the row its key points to is an object of class '{3}' (SPO1191). The data is inconsistent: the key was written outside Frelis SPO or by a model with other classes. The object is never loaded as the wrong class and the reference is never read as empty.</value>
     <comment>Error codes: SPO1191</comment>
   </data>
   <data name="ModelCollationNoNative" xml:space="preserve">
@@ -651,7 +651,7 @@
     <comment>Error codes: SPO1237</comment>
   </data>
   <data name="QueryCollationNotSupported" xml:space="preserve">
-    <value>Column '{0}' is ordered by the culture '{1}', which needs FrankenSPO collations; this provider has none (SQLite, PostgreSQL and SQL Server have them) (SPO1235). The order is never sorted on the client, so nothing ran.</value>
+    <value>Column '{0}' is ordered by the culture '{1}', which needs Frelis SPO collations; this provider has none (SQLite, PostgreSQL and SQL Server have them) (SPO1235). The order is never sorted on the client, so nothing ran.</value>
     <comment>Error codes: SPO1235</comment>
   </data>
   <data name="QueryCollationNotDeclared" xml:space="preserve">
@@ -930,7 +930,7 @@
     <comment>Error codes: SPO1384</comment>
   </data>
   <data name="AuditAccessDenied" xml:space="preserve">
-    <value>Audit operation '{0}' is denied (SPO1385): no ISpoAuditAccess granted the required permission, or a system ObjectSpace is required.</value>
+    <value>Audit operation '{0}' is denied (SPO1385): no ISpoAuditAccess granted the required permission, the context has no user ID, or a system ObjectSpace is required.</value>
     <comment>Error codes: SPO1385</comment>
   </data>
   <data name="AuditNotEnabled" xml:space="preserve">

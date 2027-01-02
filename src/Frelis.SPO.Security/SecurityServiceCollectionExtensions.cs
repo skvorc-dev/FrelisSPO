@@ -7,7 +7,7 @@ using Frelis.SPO.Core.Model;
 namespace Frelis.SPO.Security;
 
 /// <summary>
-/// Registers FrankenSPO's security service and audit access adapter in a dependency-injection container alongside
+/// Registers Frelis SPO's security service and audit access adapter in a dependency-injection container alongside
 /// <c>Frelis.SPO.Hosting</c> (D-85, D-89, D-92, card P1.F14.13).
 /// </summary>
 /// <remarks>Experimental (D-64).</remarks>

@@ -23,7 +23,7 @@ namespace Frelis.SPO.Provider.PostgreSQL.Data;
 /// SQL text comes from <see cref="SqlRenderer"/> through <see cref="PostgreSqlDialect"/>, from identifiers the dialect validates; every value and the key are parameters.
 /// </remarks>
 internal sealed partial class PostgreSqlSpoConnection : ISpoConnection, Frelis.SPO.Core.Data.IRawReadConnection, Frelis.SPO.Core.Data.IBulkConnection, Frelis.SPO.Core.Data.IRawWriteConnection, ISqlDialectProvider, IMigrationRepairConnection, IMigrationStateConnection, IMigrationReplayConnection, Frelis.SPO.Core.Migrations.IUpdateTableConnection,
-    ISpoSchemaToken, ISpoTracedConnection, IReferrerProbeConnection, IApplicationTransactionConnection, IRowLockConnection, IExistingColumnConnection
+    ISpoSchemaToken, ISpoTracedConnection, IReferrerProbeConnection, IApplicationTransactionConnection, IRowLockConnection, IExistingColumnConnection, Frelis.SPO.Core.Data.IClosableConnection
 {
     private readonly PostgreSqlProvider? provider;
     private readonly Exception? missingDatabaseError;
@@ -49,6 +49,9 @@ internal sealed partial class PostgreSqlSpoConnection : ISpoConnection, Frelis.S
             ExceptionDispatchInfo.Capture(missingDatabaseError).Throw();
         return new InvalidOperationException("No PostgreSQL connection is open.");
     }
+
+    /// <summary>The driver closes the connection when a statement finds that the server ended it.</summary>
+    public bool IsClosed => connection is { State: System.Data.ConnectionState.Closed or System.Data.ConnectionState.Broken };
 
     /// <summary>The trace of this connection, set by the model (P1.F5.9); null without one, and then a statement pays one null check.</summary>
     public SpoTraceScope? Trace { get; set; }

@@ -19,6 +19,7 @@ public sealed class SqlServerTransientDialectTests
     [InlineData(40615, SpoTransientPhase.BeforeSend)] // refused by the firewall
     [InlineData(-2, SpoTransientPhase.AfterSend)] // timeout
     [InlineData(10053, SpoTransientPhase.AfterSend)] // connection aborted
+    [InlineData(596, SpoTransientPhase.AfterSend)] // the server ended the session during the statement
     [InlineData(10054, SpoTransientPhase.AfterSend)] // connection reset
     [InlineData(10060, SpoTransientPhase.AfterSend)] // network timeout, at connect or later
     [InlineData(40197, SpoTransientPhase.AfterSend)] // error while processing the request
@@ -33,10 +34,11 @@ public sealed class SqlServerTransientDialectTests
         Assert.Same(server, mapped.InnerException);
     }
 
-    [Fact]
-    public void AManagedTcpConnectionTerminationHasAnUncertainSendPhase()
+    [Theory]
+    [InlineData("Transport error (provider: TCP Provider, error: 2 - Connection was terminated)")]
+    [InlineData("Transport error (provider: TCP Provider, error: 0 - Success)")] // the server ended the session
+    public void AManagedTcpConnectionTerminationHasAnUncertainSendPhase(string terminated)
     {
-        const string terminated = "Transport error (provider: TCP Provider, error: 2 - Connection was terminated)";
         var server = SqlServerTestErrors.Create(0, 20, terminated);
         Assert.Equal(terminated, server.Errors[0].Message);
 

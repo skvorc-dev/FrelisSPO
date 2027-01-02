@@ -214,7 +214,7 @@ public sealed partial class SpoModel
             throw new SpoUpdateException(SpoUpdateErrorKind.InvalidUnit, module);
     }
 
-    // FrankenSPO keeps no catalog of tenants or companies: in tenant or company mode the application names them (UseUpdateScopes).
+    // Frelis SPO keeps no catalog of tenants or companies: in tenant or company mode the application names them (UseUpdateScopes).
     private List<SpoUpdateUnit> ResolveUnits()
     {
         var module = UpdatePlan.Modules[0].Module;

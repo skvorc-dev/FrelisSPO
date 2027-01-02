@@ -542,7 +542,7 @@ public abstract class TenantMigrationTests(ProviderFixture fixture) : Conformanc
         IReadOnlyList<(string, long, string)> HistoryRows() =>
             [.. Db.Rows("SELECT \"stream\", \"version\", \"kind\" FROM \"spo_migrations\" ORDER BY \"stream\", \"version\"")
                 .Select(static r => ((string)r[0]!, Convert.ToInt64(r[1], CultureInfo.InvariantCulture), (string)r[2]!))];
-        Assert.Equal([("app", 1L, "adopted"), ("app", 2L, "migration"), ("frankenspo", 1L, "adopted")], HistoryRows());
+        Assert.Equal([("app", 1L, "adopted"), ("app", 2L, "migration"), ("frelis-spo", 1L, "adopted")], HistoryRows());
         Assert.Contains("TnLabel", Db.TableNames());
         var before = HistoryRows();
         Db.ApplyMigrations(Release());

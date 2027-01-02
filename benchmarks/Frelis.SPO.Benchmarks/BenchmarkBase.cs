@@ -15,7 +15,7 @@ public abstract class BenchmarkBase
         SqlMapper.AddTypeHandler(new SqliteTicksDateTimeTypeHandler());
     }
 
-    // FrankenSPO stores a DateTime as UTC ticks by default (SpoDateTimeFormat.Ticks). Dapper ignores a handler for a built-in
+    // Frelis SPO stores a DateTime as UTC ticks by default (SpoDateTimeFormat.Ticks). Dapper ignores a handler for a built-in
     // type when it writes a parameter, so the benchmarks pass the ticks themselves; this handler only reads them back.
     private sealed class SqliteTicksDateTimeTypeHandler : SqlMapper.TypeHandler<DateTime>
     {
@@ -55,7 +55,7 @@ public abstract class BenchmarkBase
 
     protected void InitializeEnvironment()
     {
-        DbPath = Path.Combine(Path.GetTempPath(), $"frankenspo_bench_{Guid.NewGuid():N}.db");
+        DbPath = Path.Combine(Path.GetTempPath(), $"frelis_spo_bench_{Guid.NewGuid():N}.db");
         ConnectionString = $"Data Source={DbPath}";
 
         SpoModel = new SpoModelBuilder()
@@ -67,10 +67,10 @@ public abstract class BenchmarkBase
             .UseSqlite(ConnectionString)
             .Options;
 
-        // Create table through FrankenSPO
+        // Create table through Frelis SPO
         using (var space = SpoModel.OpenObjectSpace(ConnectionString)) { }
 
-        // Configure standard SQLite PRAGMAs for non-FrankenSPO connections
+        // Configure standard SQLite PRAGMAs for non-Frelis SPO connections
         using var connection = new SqliteConnection(ConnectionString);
         connection.Open();
         connection.Execute("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;");

@@ -30,7 +30,7 @@ internal static class PostgreSqlMigrationExecutor
     /// <param name="operations">The operations, in order.</param>
     /// <param name="tablePrefix">The application prefix.</param>
     /// <param name="lockTimeout">How long an operation waits for a lock.</param>
-    /// <param name="tenantColumn">The tenant column of a model in tenant mode, or null: FrankenSPO's counter table is then created in
+    /// <param name="tenantColumn">The tenant column of a model in tenant mode, or null: Frelis SPO's counter table is then created in
     /// the tenant shape (D-88, card P1.F10.3b-2).</param>
     /// <param name="companyColumn">The company column of a model in company mode, or null: the counter table then has it behind the
     /// tenant column (D-157 (4), card P1.F10.5b).</param>

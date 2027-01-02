@@ -110,7 +110,7 @@ public sealed class SpoObjectSpaceException : Exception
     /// <summary>The saving hooks kept changing other objects: after the last allowed pass some hooks still had to run again; nothing was saved (D-78).</summary>
     public const string SavingPassLimit = "SPO1080";
 
-    /// <summary>A system field that only FrankenSPO sets was changed through its setter: <c>IsDeleted</c>, <c>DeletedAt</c> or <c>DeletedBy</c> without <c>Delete</c>, or <c>CreatedAt</c> or <c>CreatedBy</c> of a saved object; nothing was saved (D-110).</summary>
+    /// <summary>A system field that only Frelis SPO sets was changed through its setter: <c>IsDeleted</c>, <c>DeletedAt</c> or <c>DeletedBy</c> without <c>Delete</c>, or <c>CreatedAt</c> or <c>CreatedBy</c> of a saved object; nothing was saved (D-110).</summary>
     /// <remarks><see cref="Key"/> is the object's key; the message names the property. Set the value back, or use <c>Delete</c> to soft-delete.</remarks>
     public const string SystemFieldChanged = "SPO1083";
 
@@ -151,7 +151,7 @@ public sealed class SpoObjectSpaceException : Exception
     /// <remarks>Nothing was marked. To purge a live object, call <c>Delete</c> first.</remarks>
     public const string NotDeleted = "SPO1094";
 
-    /// <summary>A transaction block was given an option that only the outermost block of a transaction FrankenSPO opens may set: a block inside a block, or an ObjectSpace in the application's own transaction (D-86).</summary>
+    /// <summary>A transaction block was given an option that only the outermost block of a transaction Frelis SPO opens may set: a block inside a block, or an ObjectSpace in the application's own transaction (D-86).</summary>
     /// <remarks>The block did not run and nothing was opened or written. The message names the option.</remarks>
     public const string TransactionOptionRefused = "SPO1111";
 
@@ -337,7 +337,7 @@ public sealed class SpoObjectSpaceException : Exception
 
     /// <summary>
     /// A query orders a text column with a culture comparer (<c>OrderBy(x =&gt; x.Name, StringComparer.Create(culture, ignoreCase))</c>,
-    /// card P1.F18.12, D-154) on a provider without FrankenSPO collations (a provider of the application; SQLite, PostgreSQL and SQL Server have them since card P1.F18.20): the order would not be the culture's, and
+    /// card P1.F18.12, D-154) on a provider without Frelis SPO collations (a provider of the application; SQLite, PostgreSQL and SQL Server have them since card P1.F18.20): the order would not be the culture's, and
     /// it is never sorted on the client, so the query is refused before any SQL runs. The message names the column and the culture.
     /// </summary>
     public const string OrderingCollationNotSupported = "SPO1235";

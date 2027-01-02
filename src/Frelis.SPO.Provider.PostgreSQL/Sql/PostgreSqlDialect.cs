@@ -246,7 +246,7 @@ internal sealed class PostgreSqlDialect : ISqlDialect
 
     // PostgreSQL sorts NULL as the largest value, the opposite of the contract, so both ends are stated (D-61).
     // Collatable text columns use COLLATE "C" in the ORDER BY expression so ordinal sorting does not depend on database or table DDL collation (D-61).
-    // A column with a FrankenSPO collation orders by it (card P1.F18.20, D-154).
+    // A column with a Frelis SPO collation orders by it (card P1.F18.20, D-154).
     // A key that cannot be NULL gets plain ASC/DESC: the same rows in the same order, and the planner can use an index (indexes are ASC NULLS LAST,
     // and a sort with NULLS FIRST does not match them). The caller marks a column read through a LEFT JOIN or an optional level as nullable.
     public string OrderingKey(string column, SchemaColumn schema, bool descending) =>
@@ -256,7 +256,7 @@ internal sealed class PostgreSqlDialect : ISqlDialect
         schema.IsNullable ? (descending ? " DESC NULLS LAST" : " ASC NULLS FIRST") : (descending ? " DESC" : " ASC");
 
     // D-154, card P1.F18.20: an order by a culture names the ICU collation the schema has for it (the translator refused any the model does
-    // not declare, so it exists). Only a FrankenSPO collation name of a text column is taken; any other is refused, never quoted into SQL.
+    // not declare, so it exists). Only a Frelis SPO collation name of a text column is taken; any other is refused, never quoted into SQL.
     public string OrderingKey(string column, SchemaColumn schema, bool descending, string collation) =>
         OrderingOperand(column, schema, collation) + Direction(schema, descending);
 
@@ -269,7 +269,7 @@ internal sealed class PostgreSqlDialect : ISqlDialect
         ArgumentException.ThrowIfNullOrEmpty(collation);
         if (schema.StorageType != SpoStorageType.String || Frelis.SPO.Core.Text.TextCollation.TryResolveSqlName(collation, invariantGlobalization: false) is not { } known
             || !string.Equals(known.SqlName, collation, StringComparison.Ordinal))
-            throw new ArgumentException("The collation is not a FrankenSPO collation of a text column.", nameof(collation));
+            throw new ArgumentException("The collation is not a Frelis SPO collation of a text column.", nameof(collation));
         return $"{column} COLLATE {QuoteIdentifier(known.SqlName)}";
     }
 
@@ -499,7 +499,7 @@ internal sealed class PostgreSqlDialect : ISqlDialect
         "WHEN bt.typname = 'bpchar' AND a.atttypmod > 4 THEN 'character(' || (a.atttypmod - 4) || ')' " +
         "WHEN bt.typname = 'timestamp' AND a.atttypmod >= 0 THEN format_type(bt.oid, a.atttypmod) " +
         "ELSE format_type(bt.oid, NULL) END " +
-        // D-154 (card P1.F18.20): a FrankenSPO collation is part of the type text, as the model's expected type writes it.
+        // D-154 (card P1.F18.20): a Frelis SPO collation is part of the type text, as the model's expected type writes it.
         "|| COALESCE((SELECT ' COLLATE \"' || co.collname || '\"' FROM pg_collation co WHERE co.oid = a.attcollation AND co.collname LIKE 'spo\\_%'), ''), " +
         "CASE WHEN a.attnotnull THEN 1 ELSE 0 END, " +
         "CASE WHEN a.attidentity = '' AND a.attgenerated = '' AND EXISTS (SELECT 1 FROM pg_attrdef d WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum) " +

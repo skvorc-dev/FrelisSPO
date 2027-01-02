@@ -3418,14 +3418,14 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
         return info.DeletedByIdColumn >= 0 && info.DiffersFromOriginal(entity, info.DeletedByIdColumn) ? nameof(SPOObject<Guid>.DeletedById) : null;
     }
 
-    // D-90, card P1.F5d.1a: what FrankenSPO sets on a file row. The setters are protected, so a subclass could still assign them: a new row
+    // D-90, card P1.F5d.1a: what Frelis SPO sets on a file row. The setters are protected, so a subclass could still assign them: a new row
     // must leave them empty, and a stored row must keep them.
     private static string? ChangedFileField(Tracked tracked, Frelis.SPO.Abstractions.Files.SpoFileBase file)
     {
         var info = tracked.Info;
         if (tracked.IsNew)
         {
-            // What FrankenSPO put there itself passes (card P1.F5d.1b).
+            // What Frelis SPO put there itself passes (card P1.F5d.1b).
             var (size, sha256, store, detected) = file.SpoContentStamp ?? (0L, null!, null!, null);
             var (type, id, field) = file.SpoOwnerStamp ?? (Guid.Empty, null!, 0);
             if (file.Size != size)
@@ -3460,7 +3460,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
         return null;
     }
 
-    // The field numbers of SpoFileBase and SpoImage that FrankenSPO sets; 1 and 2 belong to the application.
+    // The field numbers of SpoFileBase and SpoImage that Frelis SPO sets; 1 and 2 belong to the application.
     private static readonly (int Number, string Name)[] FileSystemFields =
         [(3, "Size"), (4, "Sha256"), (5, "Store"), (6, "OwnerType"), (7, "OwnerId"), (8, "OwnerField"),
             (Files.FilesModule.ProtectedNameNumber, "ProtectedName"), (Files.FilesModule.ContentIdNumber, "ContentId"),
@@ -4023,7 +4023,7 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
         info.HasEmptyStringKey(entity) ? new SpoKeyValue((object)string.Empty) : info.KeyOf(entity);
 
     // The Id is compared with the key the object is tracked with, nothing more: a loaded row may have an empty text key (written outside
-    // FrankenSPO), and that object is tracked with it. A new object is never tracked with an empty key, so an Id emptied later differs.
+    // Frelis SPO), and that object is tracked with it. A new object is never tracked with an empty key, so an Id emptied later differs.
     private static bool HasSameKey(Tracked tracked) =>
         IsKeyPending(tracked) ? IsUnsetKey(IdOf(tracked.Info, tracked.Entity))
         : tracked.Info.HasRowAccess
@@ -4151,6 +4151,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
         var mapped = OpenedDialect?.MapLockError(exception) ?? OpenedDialect?.MapTransientError(exception);
         if (mapped is SpoLockTimeoutException)
             SpoMetrics.NoteLockTimeout(model.Provider.Name, model.DataLayerName); // card P1.F23.3
+        if (mapped is SpoTransientException && opened is { } lost && lost is not IApplicationTransactionConnection { InApplicationTransaction: true })
+            (RootSpace.rare ??= new()).LostConnection = lost;
         return mapped;
     }
 
@@ -4385,6 +4387,8 @@ internal sealed partial class SpoObjectSpace(SpoModel model, ISpoConnection? ini
                 throw new SpoObjectSpaceException(SpoObjectSpaceException.HookCallRefused, CoreMessages.ObjectSpaceHookCallRefused(call, tree.userCodeName ?? string.Empty));
         }
 
+        if (tree.callDepth == 0 && (tree.rare?.LostConnection is not null || tree.HasClosedConnection))
+            RunSynchronously(tree.ReleaseLostConnectionAsync(false));
         DropStaleBorrow(tree);
 
         tree.callDepth++;

@@ -122,7 +122,8 @@ public sealed class RemoteFileTests
         public SpoModelDefinition Definition => definition;
 
         public static async Task<Rig> StartAsync(bool tenants = false, bool filtered = false, Action<SpoMiddleTierOptions>? server = null, bool exposeCard = true,
-            Func<HttpMessageHandler, HttpMessageHandler>? handler = null, string? folder = null, ISpoFileStore? store = null)
+            Func<HttpMessageHandler, HttpMessageHandler>? handler = null, string? folder = null, ISpoFileStore? store = null,
+            bool loopback = false, TimeSpan? fileTimeout = null)
         {
             var definition = RemoteFileTests.Definition(tenants, filtered, folder, store);
             var host = await ClientHost.StartAsync(o =>
@@ -135,10 +136,14 @@ public sealed class RemoteFileTests
                     ? new SpoRemoteIdentity { UserId = sub, Roles = [], AllowedCompanyIds = [], TenantId = tenants ? (sub == "bob" ? TenantB : TenantA) : null }
                     : null);
                 server?.Invoke(o);
-            }, definition: definition);
+            }, definition: definition, loopback: loopback);
             Rig? rig = null;
             var client = ClientHost.Client(handler?.Invoke(host.Server) ?? host.Server, o =>
             {
+                o.BaseAddress = host.Address;
+                o.AllowInsecureHttp = loopback; // The test host is bound to an ephemeral loopback socket.
+                if (fileTimeout is { } timeout)
+                    o.FileTimeout = timeout;
                 o.AccessToken = (_, _) => ValueTask.FromResult<string?>(rig!.User);
                 o.AccessTokenSync = _ => rig!.User;
             }, definition: definition);
@@ -211,6 +216,93 @@ public sealed class RemoteFileTests
         var held = new MemoryStream();
         sync.CopyTo(held);
         Assert.Equal(scan, held.ToArray());
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task AnInterruptedFileBodyDoesNotCompleteAndTheNextDownloadWorks(bool useAsync, bool deadline)
+    {
+        const int prefixLength = 256 * 1024;
+        var bytes = Large(3 * 1024 * 1024 + 17);
+        var store = new HookedStore();
+        await using var rig = await Rig.StartAsync(store: store, loopback: true,
+            fileTimeout: TimeSpan.FromSeconds(deadline ? 5 : 30));
+        await rig.SeedAsync("download", bytes);
+        await using var space = await rig.OpenAsync();
+        var file = (await CardAsync(space, "download")).Scan!;
+        Assert.Equal(bytes, await BytesAsync(file));
+
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        store.OnOpen = content => new PausedPrefix(content, prefixLength, finish.Task);
+        using var watchdog = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        try
+        {
+            await using var download = useAsync ? await file.OpenReadAsync(watchdog.Token) : file.OpenRead();
+            var received = new byte[prefixLength];
+            if (useAsync)
+                await download.ReadExactlyAsync(received, watchdog.Token);
+            else
+                await Task.Run(() => download.ReadExactly(received)).WaitAsync(watchdog.Token);
+            Assert.Equal(bytes[..prefixLength], received);
+
+            // Returning short from the store makes the live file route abort. Otherwise the transport's deadline closes the response.
+            if (!deadline)
+                finish.TrySetResult();
+            var failure = await Assert.ThrowsAsync<SpoMiddleTierClientException>(async () =>
+            {
+                if (useAsync)
+                    await download.ReadExactlyAsync(new byte[1], watchdog.Token);
+                else
+                    await Task.Run(download.ReadByte).WaitAsync(watchdog.Token);
+            });
+            Assert.Equal(SpoMiddleTierClientException.Unreachable, failure.Code);
+        }
+        finally
+        {
+            finish.TrySetResult();
+            store.OnOpen = null;
+        }
+
+        Assert.Equal(bytes, await BytesAsync(file));
+    }
+
+    private sealed class PausedPrefix(byte[] bytes, int length, Task finish) : MemoryStream(bytes, 0, length, writable: false)
+    {
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            var read = await base.ReadAsync(buffer, cancellationToken);
+            if (read == 0)
+                await finish.WaitAsync(cancellationToken);
+            return read;
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ACleanShortFileResponseFailsLengthVerification(bool useAsync)
+    {
+        var bytes = Large(3 * 1024 * 1024 + 17);
+        await using var rig = await Rig.StartAsync(handler: server => new ScriptedHandler(server)
+        {
+            Before = (route, _, _) => ValueTask.FromResult<HttpResponseMessage?>(route == SpoWireProtocol.FileRoute
+                ? new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent(bytes[..(256 * 1024)]) }
+                : null),
+        });
+        await rig.SeedAsync("download", bytes);
+        await using var space = await rig.OpenAsync();
+        var file = (await CardAsync(space, "download")).Scan!;
+        await using var body = useAsync ? await file.OpenReadAsync() : file.OpenRead();
+        using var prefix = new MemoryStream();
+
+        var failure = useAsync
+            ? await Assert.ThrowsAsync<SpoFileStoreException>(() => body.CopyToAsync(prefix))
+            : Assert.Throws<SpoFileStoreException>(() => body.CopyTo(prefix));
+        Assert.Equal(SpoFileStoreException.ContentMismatch, failure.Code);
+        Assert.Equal(bytes[..(256 * 1024)], prefix.ToArray());
     }
 
     [Fact]
@@ -574,6 +666,8 @@ public sealed class RemoteFileTests
 
         public Func<Task>? AfterWrite;
 
+        public Func<byte[], Stream>? OnOpen { get; set; }
+
         public async Task WriteAsync(Guid id, Stream content, long expectedSize, ReadOnlyMemory<byte> expectedSha256, CancellationToken cancellationToken)
         {
             var copy = new MemoryStream();
@@ -586,7 +680,11 @@ public sealed class RemoteFileTests
             }
         }
 
-        public Task<Stream> OpenReadAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult<Stream>(new MemoryStream(Content[id], writable: false));
+        public Task<Stream> OpenReadAsync(Guid id, CancellationToken cancellationToken)
+        {
+            var content = Content[id];
+            return Task.FromResult(OnOpen?.Invoke(content) ?? new MemoryStream(content, writable: false));
+        }
 
         public Task DeleteAsync(Guid id, CancellationToken cancellationToken)
         {
