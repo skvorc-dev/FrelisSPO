@@ -157,6 +157,10 @@ points at (`FindOrphanFileRowsAsync`, a report only) and moves content between s
 own. No content younger than one hour is removed; transaction blocks must be shorter than the age a cleanup is given. A commit
 that fails after content was written to a folder or a store of your own leaves it for that cleanup, and so does a commit in a transaction of the application that removes or moves a file.
 
+A lost connection during a maintenance scan reports `SPO1260`. The next database call on the same system ObjectSpace opens
+a fresh connection when Frelis SPO owns the connection. For cleanup or a move that processes several items, check which items
+already completed before running it again.
+
 
 ### Purge orphan file rows
 

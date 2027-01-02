@@ -50,7 +50,7 @@ The binary collation makes text compare by code point, as on SQLite and PostgreS
 
 ### Creating the database
 
-With a connection string and the schema mode `CreateOrCheck` or `Migrate`, Frelis SPO creates a missing database with all four settings. In any other case a missing database is `SPO1102`.
+With a connection string and the schema mode `CreateOrCheck` or `Migrate`, Frelis SPO creates a missing database with all four settings. If the provider reports `SPO1102`, check the database name, access and availability. A database may exist and still refuse the connection.
 
 To create it yourself:
 

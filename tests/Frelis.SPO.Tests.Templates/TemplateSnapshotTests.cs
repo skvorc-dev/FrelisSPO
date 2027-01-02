@@ -43,6 +43,9 @@ public sealed partial class TemplateSnapshotTests
 
     [Theory]
     [InlineData("Notes", "Notes", "Notes")]
+    [InlineData("Note", "Note", "Note")]
+    [InlineData("Note.Notes", "Note_Notes", "Note.Notes")]
+    [InlineData("TextNote", "TextNote", "TextNote")]
     [InlineData("My.Notes", "My_Notes", "My.Notes")]
     [InlineData("my-notes", "my_notes", "my_notes")]
     [InlineData("My Notes", "My_Notes", "My_Notes")]
@@ -53,15 +56,19 @@ public sealed partial class TemplateSnapshotTests
             var root = Directory.GetFiles(directory, "Program.cs", SearchOption.AllDirectories).Select(Path.GetDirectoryName).Single()!;
             var program = await File.ReadAllTextAsync(Path.Combine(root, "Program.cs"));
             var module = await File.ReadAllTextAsync(Path.Combine(root, identifier + "Module.cs"));
+            var entity = await File.ReadAllTextAsync(Path.Combine(root, "TextNote.cs"));
             var ids = await File.ReadAllTextAsync(Path.Combine(root, "spo-ids.json"));
 
+            Assert.Contains($"using {projectNamespace};", program, StringComparison.Ordinal);
             Assert.Contains($"AddModule<{identifier}Module>()", program, StringComparison.Ordinal);
+            Assert.Contains("CreateObject<TextNote>()", program, StringComparison.Ordinal);
+            Assert.Contains("GetObjectByKey<TextNote>", program, StringComparison.Ordinal);
             Assert.Contains($"Data Source={identifier}.db", program, StringComparison.Ordinal);
             Assert.Contains($"class {identifier}Module : ISpoModule", module, StringComparison.Ordinal);
             Assert.Contains($"namespace {projectNamespace};", module, StringComparison.Ordinal);
-            Assert.Contains($"\"class\":\"{projectNamespace}.Note\",\"assembly\":\"{project}\"", ids, StringComparison.Ordinal);
+            Assert.Contains("partial class TextNote", entity, StringComparison.Ordinal);
+            Assert.Contains($"\"class\":\"{projectNamespace}.TextNote\",\"assembly\":\"{project}\"", ids, StringComparison.Ordinal);
             Assert.True(File.Exists(Path.Combine(root, project + ".csproj")));
-            Assert.True(File.Exists(Path.Combine(root, "Note.cs")));
         });
 
     private static VerifyDirectory Expect(string file, string text) => async (directory, _) =>

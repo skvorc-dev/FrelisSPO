@@ -24,8 +24,8 @@ dotnet run --project Notes --no-restore
 ```
 
 The example saves and reloads a note in `Notes.db` in the working directory. The module class and the database file take the project's
-name: `-n My.Notes` gives `My_NotesModule` and `My_Notes.db`. Do not name the project `Note`, which is the example entity's name. Use the template package
-and runtime packages built from the same commit.
+name: `-n My.Notes` gives `My_NotesModule` and `My_Notes.db`. The example entity and its table are named `TextNote`.
+Do not name the project `TextNote` or `TextNote.` followed by more: that hides the entity in `Program.cs` (`CS0118`). Use the template package and runtime packages built from the same commit.
 
 | Template | Command | Result |
 | --- | --- | --- |

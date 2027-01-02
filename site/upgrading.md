@@ -104,14 +104,21 @@ What to do:
    `SpoTransientLockException` for a lock error. On SQLite also catch
    `SpoLockConflictException`: waiting does not solve that conflict. The driver's exception is the inner exception.
 
-5. Rename the built-in migration streams once in every existing database, before the new version opens it. Put your table prefix in
-   front of `spo_migrations` if you use one:
+5. Rename the built-in migration streams once in every existing database that has the table `spo_migrations`, before the new version
+   opens it. Put your table prefix in front of the name if you use one. A database without that table (created by `CreateOrCheck`, never
+   migrated) needs nothing:
 
    ```sql
-   UPDATE "spo_migrations" SET "stream" = REPLACE("stream", 'frankenspo', 'frelis-spo') WHERE "stream" LIKE 'frankenspo%';
+   UPDATE "spo_migrations" SET "stream" = REPLACE("stream", 'frankenspo', 'frelis-spo')
+   WHERE "stream" IN ('frankenspo', 'frankenspo-types', 'frankenspo-keys', 'frankenspo-tenant-keys',
+       'frankenspo-personal-data', 'frankenspo-audit', 'frankenspo-audit-reads', 'frankenspo.files');
    ```
 
-   If your migrations or scripts name the stream `frankenspo.files`, change it to `frelis-spo.files`.
+   The statement leaves the streams of your own modules alone.
+
+   Change the old names in your code too: the stream of migrations you generated for stored files (`frankenspo.files` becomes
+   `frelis-spo.files`), and every `After` value that names a built-in stream, such as `frankenspo:1` or `frankenspo-types:1`. An old
+   stream name in a file migration stops the model with `SPO1045`; an old `After` value is reported as a missing dependency.
 6. If you installed the PostgreSQL schema change counter, run
    [its script](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/sql/postgresql-schema-change-counter.sql) again. It creates the
    schema `frelis_spo`. Then remove the old one:
@@ -119,8 +126,12 @@ What to do:
    ```sql
    DROP EVENT TRIGGER IF EXISTS frankenspo_schema_change_end;
    DROP EVENT TRIGGER IF EXISTS frankenspo_schema_change_drop;
-   DROP SCHEMA IF EXISTS frankenspo CASCADE;
+   DROP FUNCTION IF EXISTS frankenspo.count_schema_change();
+   DROP TABLE IF EXISTS frankenspo.schema_change_counter;
+   DROP SCHEMA IF EXISTS frankenspo;
    ```
+
+   The last statement fails when the schema still holds objects of your own; decide what to do with them first.
 
 If a call of `OpenObjectSpace` or `CreateObjectSpace` is ambiguous, name the arguments, for example `context:` or `options:`.
 

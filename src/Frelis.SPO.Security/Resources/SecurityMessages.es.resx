@@ -204,7 +204,7 @@
     <value>Leer las reglas de un inquilino necesita la fábrica de ObjectSpace (SPO1299): las lee en un ObjectSpace de sistema. Pase la fábrica a SpoSecurity.Create.</value>
   </data>
   <data name="ContextExpired" xml:space="preserve">
-    <value>El contexto de seguridad ya no es válido: el usuario fue desactivado o sus datos de seguridad cambiaron. Inicie sesión de nuevo y emita un contexto nuevo (SPO1311).</value>
+    <value>El contexto de seguridad ya no es válido: el usuario fue desactivado o sus datos de seguridad cambiaron. Vuelva a iniciar la sesión del usuario y emita un contexto nuevo (SPO1311).</value>
     <comment>Error codes: SPO1311</comment>
   </data>
   <data name="RoleEdgeImmutable" xml:space="preserve">
@@ -259,7 +259,7 @@
     <comment>Error codes: SPO1377</comment>
   </data>
   <data name="MfaConfigurationInvalid" xml:space="preserve">
-    <value>La política de autenticación del inquilino debe cumplir la política de seguridad configurada.</value>
+    <value>La política del autenticador del inquilino debe cumplir la política de seguridad configurada.</value>
     <comment>Error codes: SPO1378</comment>
   </data>
   <data name="MfaKeysRequired" xml:space="preserve">
