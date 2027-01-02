@@ -23,7 +23,7 @@ def format_cell(cell: dict) -> str:
 
     label = f"[{value}]({source})" if source else value
     if note:
-        safe_note = note.replace("|", "\\|").replace("\n", " ")
+        safe_note = note.replace("|", "\\|").replace("\n", " ").replace("<", "&lt;").replace(">", "&gt;")
         return f"{label} — {safe_note}"
     return label
 

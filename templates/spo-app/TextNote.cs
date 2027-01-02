@@ -1,10 +1,10 @@
-﻿using Frelis.SPO.Abstractions.Entities;
+using Frelis.SPO.Abstractions.Entities;
 using Frelis.SPO.Abstractions.Metadata;
 
-namespace Example.Sales_Order;
+namespace Spo.Starter_App;
 
-[SpoEntity("00000000-0000-4000-8000-000000000000")]
-public partial class Note : SPOBaseObject
+[SpoEntity("e3a9ba05-2357-4ab8-a970-15b338dbc62a")]
+public partial class TextNote : SPOBaseObject
 {
     private string text = "";
 

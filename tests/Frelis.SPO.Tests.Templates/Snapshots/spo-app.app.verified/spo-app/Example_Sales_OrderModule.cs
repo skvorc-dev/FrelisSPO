@@ -5,5 +5,5 @@ namespace Example.Sales_Order;
 
 public sealed class Example_Sales_OrderModule : ISpoModule
 {
-    public IEnumerable<EntityMetadata> Entities => [Note.SpoMetadata];
+    public IEnumerable<EntityMetadata> Entities => [TextNote.SpoMetadata];
 }
