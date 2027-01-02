@@ -11,6 +11,18 @@
   "defaultName": "NewEntity",
   "guids": ["979a5d19-8f66-45a6-8a3c-5f3020a322d8"],
   "symbols": {
+    "namespace": {
+      "type": "parameter",
+      "datatype": "string",
+      "defaultValue": "",
+      "description": "Namespace of the generated class. Without it the class is in the global namespace."
+    },
+    "safeNamespace": {
+      "type": "derived",
+      "valueSource": "namespace",
+      "valueTransform": "safe_namespace",
+      "replaces": "TemplateNamespace"
+    },
     "base": {
       "type": "parameter",
       "datatype": "choice",
@@ -28,10 +40,10 @@
       "defaultValue": "guid",
       "description": "Type of the entity's key.",
       "choices": [
-        { "choice": "guid", "description": "System.Guid" },
-        { "choice": "string" },
-        { "choice": "int" },
-        { "choice": "long" }
+        { "choice": "guid", "description": "System.Guid, created as UUIDv7. The default." },
+        { "choice": "string", "description": "A string that your code assigns, for example CreateObject<T>(key)." },
+        { "choice": "int", "description": "A 32-bit number that your code assigns." },
+        { "choice": "long", "description": "A 64-bit number that your code assigns." }
       ]
     },
     "keyType": {

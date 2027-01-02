@@ -144,7 +144,7 @@ internal static class SqlServerMigrationExecutor
     }
 
     // A foreign-key violation has its own code and names the table; any other database or naming failure is an operation failure.
-    // The driver's exception is kept as the inner exception; its text never becomes part of FrankenSPO's message.
+    // The driver's exception is kept as the inner exception; its text never becomes part of Frelis SPO's message.
     private static SpoMigrationOperationException? Map(Exception ex, SpoMigrationOperation? operation, string? table) => ex switch
     {
         SqlException { Number: ConstraintConflict } => new SpoMigrationOperationException(

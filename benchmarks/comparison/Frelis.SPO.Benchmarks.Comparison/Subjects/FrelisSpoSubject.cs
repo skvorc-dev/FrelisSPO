@@ -79,12 +79,12 @@ internal sealed class UnboundedComparisonSpoModule : ISpoModule
 }
 
 /// <summary>
-/// FrankenSPO subject covering short-lived tracked, short-lived read-only (<c>ReadOnly()</c>),
+/// Frelis SPO subject covering short-lived tracked, short-lived read-only (<c>ReadOnly()</c>),
 /// and long-lived tracked <see cref="ISpoObjectSpace"/> lifecycles across SQLite, PostgreSQL, and SQL Server.
-/// Follows FrankenSPO's documented ObjectSpace and query patterns:
+/// Follows Frelis SPO's documented ObjectSpace and query patterns:
 /// https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/architecture/OVERVIEW.md
 /// </summary>
-public sealed class FrankenSpoSubject : IComparisonSubject
+public sealed class FrelisSpoSubject : IComparisonSubject
 {
     public const string OfficialDocsUrl = "https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/architecture/OVERVIEW.md";
 
@@ -114,25 +114,25 @@ public sealed class FrankenSpoSubject : IComparisonSubject
     private SpoModel? model;
     private ISpoObjectSpace? longLivedSpace;
 
-    public FrankenSpoSubject(SubjectLifecycle lifecycle, TrackingMode tracking)
+    public FrelisSpoSubject(SubjectLifecycle lifecycle, TrackingMode tracking)
     {
         if (lifecycle == SubjectLifecycle.Stateless)
         {
-            throw new ArgumentException("FrankenSPO is a unit-of-work ORM; use ShortLived or LongLived.", nameof(lifecycle));
+            throw new ArgumentException("Frelis SPO is a unit-of-work ORM; use ShortLived or LongLived.", nameof(lifecycle));
         }
 
         if (lifecycle == SubjectLifecycle.LongLived && tracking == TrackingMode.Untracked)
         {
-            throw new ArgumentException("LongLived FrankenSPO subject is tracked.", nameof(tracking));
+            throw new ArgumentException("LongLived Frelis SPO subject is tracked.", nameof(tracking));
         }
 
         Lifecycle = lifecycle;
         Tracking = tracking;
         Id = (lifecycle, tracking) switch
         {
-            (SubjectLifecycle.ShortLived, TrackingMode.Tracked) => "frankenspo-short-tracked",
-            (SubjectLifecycle.ShortLived, TrackingMode.Untracked) => "frankenspo-short-readonly",
-            (SubjectLifecycle.LongLived, TrackingMode.Tracked) => "frankenspo-long-tracked",
+            (SubjectLifecycle.ShortLived, TrackingMode.Tracked) => "frelis-spo-short-tracked",
+            (SubjectLifecycle.ShortLived, TrackingMode.Untracked) => "frelis-spo-short-readonly",
+            (SubjectLifecycle.LongLived, TrackingMode.Tracked) => "frelis-spo-long-tracked",
             _ => throw new ArgumentOutOfRangeException(nameof(lifecycle))
         };
         UnsupportedReasons = (lifecycle, tracking) switch
@@ -146,7 +146,7 @@ public sealed class FrankenSpoSubject : IComparisonSubject
 
     public string Id { get; }
 
-    public string Library => "FrankenSPO";
+    public string Library => "Frelis SPO";
 
     public SubjectLifecycle Lifecycle { get; }
 
@@ -386,7 +386,7 @@ public sealed class FrankenSpoSubject : IComparisonSubject
     {
         if (Tracking == TrackingMode.Untracked)
         {
-            throw new NotSupportedException("ReadOnly FrankenSPO subject does not support writes.");
+            throw new NotSupportedException("ReadOnly Frelis SPO subject does not support writes.");
         }
     }
 

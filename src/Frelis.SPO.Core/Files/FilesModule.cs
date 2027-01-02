@@ -9,7 +9,7 @@ namespace Frelis.SPO.Core.Files;
 internal sealed class FilesModule : ISpoModule
 {
     /// <summary>The module's migration stream. The application scaffolds its migrations, as for the security module (owner 2026-12-04, amends D-90 and D-68).</summary>
-    internal const string StreamName = "frankenspo.files";
+    internal const string StreamName = "frelis-spo.files";
 
     private readonly EntityMetadata[] entities;
 

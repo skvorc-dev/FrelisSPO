@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # P1.F26.13: builds the Android client (net10.0-android) of the platform sample. The run on a phone is manual:
 #   1. Start the test server on all interfaces:  dotnet run --project samples/MiddleTier.Platforms/Platforms.Server -c Release -- --urls http://0.0.0.0:5080
-#   2. Install and start:  adb install -r <apk>;  adb shell am start -n dev.frankenspo.platforms/.MainActivity --es server http://<computer-ip>:5080/spo/
+#   2. Install and start:  adb install -r <apk>;  adb shell am start -n dev.frelisspo.platforms/.MainActivity --es server http://<computer-ip>:5080/spo/
 #   3. Read the result:  adb logcat -d -s SpoPlatforms   (expect "ROUNDTRIP OK number=<n>")
 # On a USB phone without network to the computer: `adb reverse tcp:5080 tcp:5080` and server http://127.0.0.1:5080/spo/ (server on 127.0.0.1).
 # Needs: the android workload (`dotnet workload list`), a JDK and the Android SDK (found automatically or via $ANDROID_HOME).

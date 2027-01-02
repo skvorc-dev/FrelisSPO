@@ -4,7 +4,7 @@ namespace Frelis.SPO.Benchmarks;
 
 /// <summary>
 /// The SQL the Dapper and hand-written ADO.NET sides of the line-of-business scenarios run on SQLite (card P1.F6.1): the table names, the
-/// restriction each mode puts on every read and write (the same one FrankenSPO and the EF Core mirror apply), and the parameters.
+/// restriction each mode puts on every read and write (the same one Frelis SPO and the EF Core mirror apply), and the parameters.
 /// Every value is a parameter; the text holds only constants.
 /// </summary>
 internal sealed class LobSql
@@ -12,7 +12,7 @@ internal sealed class LobSql
     // The restriction of a mode, as the tail of a WHERE clause that already has a condition (so it starts with AND).
     private LobSql(string items, string owners, string children, string itemScope, string ownerScope, string childScope, string scopeColumn, string scopeParameter)
     {
-        // The columns FrankenSPO reads of each table, the mode's scope column (CompanyId, TenantId) among them. The withheld SecuredItem.Secret is read by no side.
+        // The columns Frelis SPO reads of each table, the mode's scope column (CompanyId, TenantId) among them. The withheld SecuredItem.Secret is read by no side.
         ItemColumns = "Id, CreatedAt, ModifiedAt, CreatedBy, ModifiedBy, Name, Description, Value" + scopeColumn;
         OwnerColumns = "Id, CreatedAt, ModifiedAt, CreatedBy, ModifiedBy, Name" + scopeColumn;
         ChildColumns = "Id, CreatedAt, ModifiedAt, CreatedBy, ModifiedBy, Name, Value, Owner" + scopeColumn;

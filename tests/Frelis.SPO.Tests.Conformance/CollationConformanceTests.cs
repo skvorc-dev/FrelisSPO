@@ -25,7 +25,7 @@ public sealed class CollationConformanceModule : ISpoModule
     public IEnumerable<EntityMetadata> Entities => [CcWord.SpoMetadata];
 }
 
-/// <summary>A culture SQL Server has no Windows collation for in FrankenSPO's list (SPO1237 there).</summary>
+/// <summary>A culture SQL Server has no Windows collation for in Frelis SPO's list (SPO1237 there).</summary>
 [SpoEntity("d5f2b8e3-6c4a-4d9f-8b7e-8a3c2f1d4ea6")]
 public partial class CcJapanese : SPOLiteObject<int>
 {

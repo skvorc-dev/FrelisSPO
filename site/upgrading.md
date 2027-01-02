@@ -1,7 +1,7 @@
 # Upgrading between versions
 
 <!-- spo-feature: schema_migrations -->
-Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.10`.
+Available since `0.1.0-alpha.1`. Current pre-release: `0.1.0-alpha.11`.
 
 This page says how to move an application from one Frelis SPO build to the next: first the steps that hold for every upgrade, then
 what each version needs. The alpha API is not stable yet, so read every version between yours and the target, oldest first.
@@ -87,18 +87,55 @@ tools, restore it from source control too.
 
 ## Versions
 
-### After 0.1.0-alpha.10
+### 0.1.0-alpha.11
 
-These API updates are in development for the next release.
+[Release notes](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/release-notes/0.1.0-alpha.11.md)
 
-| In 0.1.0-alpha.10 | In the next release |
-| --- | --- |
-| `SpoConcurrencyException.Id` and `SpoChangeSummary.Id` | Use `Key` to read the complete entity key. |
-| `new SpoChangeSummary(entity, id, operation)` and positional deconstruction | The second member is `SpoKeyValue Key`. Pass a `SpoKeyValue` and update any deconstruction variable with an explicit type. A `Guid` argument still converts implicitly. |
-| Runtime-type async key lookup, find and evaluation | The cancellation token is optional, as on the generic async entry points. Existing calls can still pass a token. |
-| Ambiguous positional arguments to `OpenObjectSpace` or `CreateObjectSpace` | Use parameter names such as `context:`, `options:`, `connectionString:` and `dataLayer:` to select the overload. |
+What to do:
 
-The database schema and middle-tier wire format stay the same for these API changes.
+1. Read `Key` instead of `Id` on `SpoConcurrencyException` and `SpoChangeSummary`. The second member of `SpoChangeSummary` is
+   `SpoKeyValue Key`; a `Guid` argument still converts implicitly, a deconstruction variable of type `Guid` needs the new type.
+2. Load the saved object in the same ObjectSpace before calling `Audit.GetStateAt` or `GetStateAtAsync`; another object is refused with
+   `SPO1012`. The snapshot uses the stored values, not your unsaved changes. `Revert` refuses to overwrite unsaved changes
+   (`SPO1389`) unless forced.
+3. Check that every data layer in your configuration names its `Database` or chooses its provider in code.
+   A layer with `UseResolver` needs neither. See [Configuration](configuration.md).
+4. If you catch the driver's exception around a bulk call, raw SQL, a streamed read or an audit call, catch `SpoTransientException` for a lost connection and
+   `SpoTransientLockException` for a lock error. On SQLite also catch
+   `SpoLockConflictException`: waiting does not solve that conflict. The driver's exception is the inner exception.
+
+5. Rename the built-in migration streams once in every existing database that has the table `spo_migrations`, before the new version
+   opens it. Put your table prefix in front of the name if you use one. A database without that table (created by `CreateOrCheck`, never
+   migrated) needs nothing:
+
+   ```sql
+   UPDATE "spo_migrations" SET "stream" = REPLACE("stream", 'frankenspo', 'frelis-spo')
+   WHERE "stream" IN ('frankenspo', 'frankenspo-types', 'frankenspo-keys', 'frankenspo-tenant-keys',
+       'frankenspo-personal-data', 'frankenspo-audit', 'frankenspo-audit-reads', 'frankenspo.files');
+   ```
+
+   The statement leaves the streams of your own modules alone.
+
+   Change the old names in your code too: the stream of migrations you generated for stored files (`frankenspo.files` becomes
+   `frelis-spo.files`), and every `After` value that names a built-in stream, such as `frankenspo:1` or `frankenspo-types:1`. An old
+   stream name in a file migration stops the model with `SPO1045`; an old `After` value is reported as a missing dependency.
+6. If you installed the PostgreSQL schema change counter, run
+   [its script](https://github.com/skvorc-dev/FrelisSPO/blob/main/docs/sql/postgresql-schema-change-counter.sql) again. It creates the
+   schema `frelis_spo`. Then remove the old one:
+
+   ```sql
+   DROP EVENT TRIGGER IF EXISTS frankenspo_schema_change_end;
+   DROP EVENT TRIGGER IF EXISTS frankenspo_schema_change_drop;
+   DROP FUNCTION IF EXISTS frankenspo.count_schema_change();
+   DROP TABLE IF EXISTS frankenspo.schema_change_counter;
+   DROP SCHEMA IF EXISTS frankenspo;
+   ```
+
+   The last statement fails when the schema still holds objects of your own; decide what to do with them first.
+
+If a call of `OpenObjectSpace` or `CreateObjectSpace` is ambiguous, name the arguments, for example `context:` or `options:`.
+
+There is no other schema change.
 
 ### 0.1.0-alpha.10
 
@@ -117,12 +154,6 @@ What to do:
    person and on `spo_subject_state`. See [PostgreSQL](postgresql.md) and [Privacy requests](privacy-requests.md).
 
 There is no schema change.
-
-#### Audit snapshots in the next release
-
-| In 0.1.0-alpha.10 | In the next release |
-| --- | --- |
-| A snapshot could start from an object supplied by another ObjectSpace or from the tracked object's current edits. | Load the saved row in the same ObjectSpace before calling `GetStateAt` or `GetStateAtAsync`. The snapshot uses stored values. `Revert` refuses unsaved edits that overlap the requested change unless forced. |
 
 ### 0.1.0-alpha.9
 

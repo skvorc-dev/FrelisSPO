@@ -21,9 +21,9 @@ public class LobCommitOneBenchmarks : LobBenchmarkBase
 
     protected override void Verify()
     {
-        var text = Next("FrankenSPO");
-        FrankenSPOWith(text);
-        Check(text, "the description after the FrankenSPO commit");
+        var text = Next("FrelisSPO");
+        FrelisSPOWith(text);
+        Check(text, "the description after the Frelis SPO commit");
         if (Provider != LobProvider.Sqlite)
             return;
         text = Next("EFCore");
@@ -34,14 +34,14 @@ public class LobCommitOneBenchmarks : LobBenchmarkBase
         Check(text, "the description after the Dapper commit");
     }
 
-    private void FrankenSPOWith(string description)
+    private void FrelisSPOWith(string description)
     {
         using var space = Env.Open();
         Env.Ops.CommitOne(space, Env.TargetKey, description);
     }
 
     [Benchmark(Baseline = true)]
-    public void FrankenSPO() => FrankenSPOWith(Next("FrankenSPO"));
+    public void FrelisSPO() => FrelisSPOWith(Next("FrelisSPO"));
 
     [Benchmark]
     public void EFCore() => EfSide!.CommitOne(Env.TargetKey, Next("EFCore"));
@@ -67,8 +67,8 @@ public class LobCommitTenBenchmarks : LobBenchmarkBase
     protected override void Verify()
     {
         var before = Count();
-        FrankenSPO();
-        Expect(Count(), before + 10, "the number of items after the FrankenSPO commit");
+        FrelisSPO();
+        Expect(Count(), before + 10, "the number of items after the Frelis SPO commit");
         if (Provider != LobProvider.Sqlite)
             return;
         EFCore();
@@ -78,7 +78,7 @@ public class LobCommitTenBenchmarks : LobBenchmarkBase
     }
 
     [Benchmark(Baseline = true)]
-    public void FrankenSPO()
+    public void FrelisSPO()
     {
         using var space = Env.Open();
         Env.Ops.CommitTen(space, Next());

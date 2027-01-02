@@ -40,7 +40,7 @@ internal static partial class SqliteTenantSwitch
         var tenant = operation.Name!;
         var prefix = tablePrefix ?? string.Empty;
         var names = new List<string>(operation.Tables.Select(t => prefix + t));
-        // FrankenSPO's counter table goes with the switch when it exists in the shape before it. A model in tenant mode creates it in the
+        // Frelis SPO's counter table goes with the switch when it exists in the shape before it. A model in tenant mode creates it in the
         // tenant shape (SqliteMigrationExecutor.TenantShaped), so on a replay it can be switched already, and is left as it is.
         var sequence = prefix + SequenceTable.Name;
         if (!names.Contains(sequence, StringComparer.OrdinalIgnoreCase) && Exists(connection, transaction, sequence)
@@ -265,7 +265,7 @@ internal static partial class SqliteTenantSwitch
             text.Append(" NOT NULL");
         if (column.Default is not null)
             text.Append(" DEFAULT ").Append(column.Default);
-        // D-154: a FrankenSPO collation stays with its column, so its order and its indexes are what they were.
+        // D-154: a Frelis SPO collation stays with its column, so its order and its indexes are what they were.
         if (column.Collation is not null)
             text.Append(" COLLATE ").Append(Q(column.Collation));
         return text.ToString();
@@ -284,7 +284,7 @@ internal static partial class SqliteTenantSwitch
         bool allowGeneratedKey = false)
     {
         var sql = Scalar(connection, transaction, "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = $t", table) as string ?? string.Empty;
-        // FrankenSPO writes none of these; a table that has one would lose it in the rebuild, so the switch refuses it. Its own
+        // Frelis SPO writes none of these; a table that has one would lose it in the rebuild, so the switch refuses it. Its own
         // collations (D-154) are read per column below and written again, so only another collation is refused.
         var tableDefinition = Unquoted(OwnCollation().Replace(sql, " "));
         var autoIncrement = allowGeneratedKey && AutoIncrement().IsMatch(tableDefinition)
@@ -421,7 +421,7 @@ internal static partial class SqliteTenantSwitch
             [.. key.OrderBy(static k => k.Position).Select(static k => k.Name)], foreignKeys.ConvertAll(static f => f.Key), uniques, indexes) { GeneratedKey = generatedKey, Sequence = sequence };
     }
 
-    // A column's FrankenSPO collation (D-154) as SQLite keeps it, or null for the default; the name is validated before it reaches SQL.
+    // A column's Frelis SPO collation (D-154) as SQLite keeps it, or null for the default; the name is validated before it reaches SQL.
     private static string? OwnCollationOf(SqliteConnection connection, string table, string column, string kind, List<Core.Text.TextCollation> collations)
     {
         var name = Text.SqliteCollationVersions.ColumnCollation(connection, table, column);
@@ -503,7 +503,7 @@ internal static partial class SqliteTenantSwitch
     [GeneratedRegex(@"^[^)]*\)\s*WHERE\s+", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex IndexCondition();
 
-    // A declared type FrankenSPO can write again as it is: words, and a size such as NUMERIC(18, 2).
+    // A declared type Frelis SPO can write again as it is: words, and a size such as NUMERIC(18, 2).
     [GeneratedRegex(@"^[A-Za-z][A-Za-z0-9_ ]*(\([0-9]+(\s*,\s*[0-9]+)?\))?$|^$", RegexOptions.CultureInvariant)]
     private static partial Regex PlainType();
 
@@ -513,7 +513,7 @@ internal static partial class SqliteTenantSwitch
     [GeneratedRegex(@"\b(CHECK|COLLATE|AUTOINCREMENT|GENERATED|WITHOUT|STRICT|ON\s+DELETE|ON\s+UPDATE|ON\s+CONFLICT|DEFERRABLE)\b", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex Unsupported();
 
-    // A FrankenSPO collation as RenderCreateTable writes it (D-154); TextCollation.SqlNameOf gives lower-case letters, digits and "_".
+    // A Frelis SPO collation as RenderCreateTable writes it (D-154); TextCollation.SqlNameOf gives lower-case letters, digits and "_".
     [GeneratedRegex("\\bCOLLATE\\s+\"spo_[a-z0-9_]+\"", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex OwnCollation();
 

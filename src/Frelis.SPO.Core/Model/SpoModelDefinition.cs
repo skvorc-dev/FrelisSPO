@@ -502,32 +502,32 @@ public sealed class SpoModelDefinition : IEquatable<SpoModelDefinition>
         var streams = IncludesApplicationStream
             ? moduleStreams.Append(ApplicationStream).Distinct(StringComparer.Ordinal).ToArray()
             : moduleStreams;
-        // D-87: a model with a sequential property has the counter table. FrankenSPO's own stream creates it, in front of every
+        // D-87: a model with a sequential property has the counter table. Frelis SPO's own stream creates it, in front of every
         // other stream, so no application migration has to. A model without one has neither the table nor the stream.
         var hasSequence = Array.Exists(entities, static entity => entity.Properties.Any(static property => property.Sequential is not null));
         IReadOnlyList<SpoMigrationRegistration> registrations = migrations;
         if (hasSequence)
         {
-            // The stream name is FrankenSPO's: a module or a migration of the application that used it would meet the built-in
+            // The stream name is Frelis SPO's: a module or a migration of the application that used it would meet the built-in
             // migration as a duplicate version (SPO1044).
             streams = [SequenceTable.Stream, .. streams.Where(static stream => stream != SequenceTable.Stream)];
             registrations = [SequenceTable.Migration(storageFormats), .. migrations];
         }
         // Card P1.F10.15: in tenant mode the plain migrations of a module stream are planned in the tenant shape. The application's own
-        // stream writes that shape itself after its switch, and FrankenSPO's counter stream knows the mode.
+        // stream writes that shape itself after its switch, and Frelis SPO's counter stream knows the mode.
         Func<string, Frelis.SPO.Core.Migrations.ModuleTenantLift?>? liftFor = options.TenantMode && built.TenantColumn is { } tenantColumn
             ? stream => moduleStreams.Contains(stream, StringComparer.Ordinal) && stream != ApplicationStream && stream != SequenceTable.Stream && stream != TypeTable.Stream
                 ? new Frelis.SPO.Core.Migrations.ModuleTenantLift(tenantColumn, storageFormats.Guid.ToString(), provider.MaxIdentifierLength)
                 : null
             : null;
-        // D-84, card P1.F2b.3: a model with a hierarchy has the type table; FrankenSPO's own stream creates it, in front of every other stream.
+        // D-84, card P1.F2b.3: a model with a hierarchy has the type table; Frelis SPO's own stream creates it, in front of every other stream.
         var typeRows = TypeTable.Rows(entities);
         if (typeRows.Count > 0)
         {
             streams = [TypeTable.Stream, .. streams.Where(static stream => stream != TypeTable.Stream)];
             registrations = [TypeTable.Migration(storageFormats), .. registrations];
         }
-        // D-93, card P1.F16.3a: a model with a protected field (or audit sealing with a key provider) has the key table; FrankenSPO's own stream creates it, in front of every other
+        // D-93, card P1.F16.3a: a model with a protected field (or audit sealing with a key provider) has the key table; Frelis SPO's own stream creates it, in front of every other
         // stream. Two first uses of one key meet at a savepoint, so the provider has to have them.
         var hasSecurityKeys = provider is not Remote.SpoRemoteProvider
             && options.ContextAdmission?.ConfigureSecurityKeys(options.TenantKeyProvider is not null, options.SchemaOnly) == true;
@@ -542,13 +542,13 @@ public sealed class SpoModelDefinition : IEquatable<SpoModelDefinition>
             streams = [TenantKeyTable.Stream, .. streams.Where(static stream => stream != TenantKeyTable.Stream)];
             registrations = [TenantKeyTable.Migration(storageFormats), .. registrations];
         }
-        // Card P1.F26.9: a middle-tier server's request log; FrankenSPO's own stream creates it, in front of every other stream. Only on opt-in.
+        // Card P1.F26.9: a middle-tier server's request log; Frelis SPO's own stream creates it, in front of every other stream. Only on opt-in.
         if (options.RemoteRequestLog)
         {
             streams = [RequestTable.Stream, .. streams.Where(static stream => stream != RequestTable.Stream)];
             registrations = [RequestTable.Migration(storageFormats), .. registrations];
         }
-        // D-92, card P1.F15.2: audit trail tables in FrankenSPO-owned streams; only created when a persistent class resolves to Changes+ (or Reads).
+        // D-92, card P1.F15.2: audit trail tables in Frelis SPO-owned streams; only created when a persistent class resolves to Changes+ (or Reads).
         var hasAudit = HasAuditTables;
         var hasAuditReads = HasReadAuditTables;
         if (hasAudit)
@@ -561,7 +561,7 @@ public sealed class SpoModelDefinition : IEquatable<SpoModelDefinition>
             streams = [Audit.AuditTables.ReadStream, .. streams.Where(static stream => stream != Audit.AuditTables.ReadStream)];
             registrations = [Audit.AuditTables.ReadMigration(storageFormats, provider.MaxIdentifierLength, options.TenantMode, options.CompanyMode), .. registrations];
         }
-        // D-94, card P1.F17.2: personal data policy and subject state tables in a FrankenSPO-owned stream.
+        // D-94, card P1.F17.2: personal data policy and subject state tables in a Frelis SPO-owned stream.
         var hasPersonalData = compiled.HasProtectedProperties || entities.Any(static e => e.IsDataSubject);
         if (hasPersonalData)
         {
@@ -642,7 +642,7 @@ public sealed class SpoModelDefinition : IEquatable<SpoModelDefinition>
         var retentionPolicyTable = hasPersonalData ? PersonalData.PersonalDataTables.PolicyTable(tablePrefix, storageFormats, provider.MaxIdentifierLength) : null;
         var subjectStateTable = hasPersonalData ? PersonalData.PersonalDataTables.SubjectStateTable(tablePrefix, storageFormats) : null;
         var sequenceTable = hasSequence ? SequenceTable.Table(tablePrefix, storageFormats, built.TenantColumn, built.CompanyColumn) : null;
-        // D-175: an adopted database may already hold FrankenSPO's own tables; adoption checks and stamps their streams with the baseline's.
+        // D-175: an adopted database may already hold Frelis SPO's own tables; adoption checks and stamps their streams with the baseline's.
         var builtIns = new List<SchemaHistoryBuiltIn>(10);
         if (sequenceTable is not null)
             builtIns.Add(new SchemaHistoryBuiltIn(SequenceTable.Stream, sequenceTable));

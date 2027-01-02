@@ -50,7 +50,35 @@ dotnet build --no-restore -c Release -m:1 -warnaserror
 output="$(dotnet run --no-build -c Release)"
 printf '%s\n' "$output"
 [[ "$output" == "Saved and reloaded: Your first note" ]]
-test -s notes.db
+test -s Example_Shop_Preview.db
+
+# The sample entity name differs from the root of both of these project namespaces.
+for project in Note Note.Notes; do
+    (
+        cd "$scratch"
+        template_new spo-app -n "$project"
+        cd "$project"
+        dotnet restore --configfile "$scratch/nuget.config" -p:DisableImplicitLibraryPacksFolder=true
+        dotnet build --no-restore -c Release -m:1 -warnaserror
+        output="$(dotnet run --no-build -c Release)"
+        printf '%s\n' "$output"
+        [[ "$output" == "Saved and reloaded: Your first note" ]]
+        test -s "${project//./_}.db"
+    )
+done
+
+# The guide reserves TextNote because its root namespace would shadow the entity.
+(
+    cd "$scratch"
+    template_new spo-app -n TextNote
+    cd TextNote
+    dotnet restore --configfile "$scratch/nuget.config" -p:DisableImplicitLibraryPacksFolder=true
+    if dotnet build --no-restore -c Release -m:1 -warnaserror > "$scratch/text-note-build.log" 2>&1; then
+        echo "Expected the TextNote project namespace to shadow the sample entity." >&2
+        exit 1
+    fi
+    grep -F 'Program.cs(' "$scratch/text-note-build.log" | grep -F 'error CS0118:'
+)
 
 cp spo-ids.json "$scratch/original-registry.json"
 template_new spo-module -n Sales

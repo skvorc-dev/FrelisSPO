@@ -10,6 +10,7 @@
     <ProjectReference Include="../../src/Frelis.SPO.Generators/Frelis.SPO.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="../Shared/LostConnectionCases.cs" Link="LostConnectionCases.cs" />
     <Compile Include="../Frelis.SPO.Tests.SQLite/Golden/GoldenSql.cs" Link="Golden/GoldenSql.cs" />
     <Compile Include="../Frelis.SPO.Tests.SQLite/Golden/FileSchemaGolden.cs" Link="Golden/FileSchemaGolden.cs" />
     <Compile Include="../Frelis.SPO.Tests.SQLite/Golden/DynamicFilterGolden.cs" Link="Golden/DynamicFilterGolden.cs" />

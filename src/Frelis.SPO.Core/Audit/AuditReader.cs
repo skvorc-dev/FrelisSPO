@@ -46,7 +46,8 @@ internal static class AuditReader
     {
         if (isSystem)
             return ValueTask.FromResult(true);
-        if (model.AuditAccess is not { } access || context is null)
+        if (model.AuditAccess is not { } access || context is null
+            || ((permission is SpoAuditPermission.Read or SpoAuditPermission.Decrypt) && string.IsNullOrWhiteSpace(context.UserId)))
             return ValueTask.FromResult(false);
         if (async)
             return new ValueTask<bool>(access.IsAllowedAsync(context, permission, cancellationToken));

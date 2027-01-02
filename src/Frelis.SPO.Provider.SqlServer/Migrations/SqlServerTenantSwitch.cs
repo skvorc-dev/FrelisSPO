@@ -327,7 +327,7 @@ internal static partial class SqlServerTenantSwitch
                     var referenced = reader.GetString(2);
                     Check(table, name);
                     Check(table, referenced);
-                    // FrankenSPO writes foreign keys without an action (D-83); a table of another schema is outside the switch.
+                    // Frelis SPO writes foreign keys without an action (D-83); a table of another schema is outside the switch.
                     if (reader.GetByte(4) != 0 || reader.GetByte(5) != 0 || !string.Equals(reader.GetString(3), dialect.SchemaName, StringComparison.Ordinal))
                         throw TenantSwitchPlan.NotConvertible(Provider, kind, table, name);
                     foreignKeys.Add((reader.GetInt32(0), name, referenced, [], []));

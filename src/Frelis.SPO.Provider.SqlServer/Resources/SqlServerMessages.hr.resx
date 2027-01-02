@@ -94,7 +94,7 @@
     <value>Aktivacija sheme SQL Servera zaustavljena je jer je čekanje na zaključavanje kataloga premašilo dopušteno vrijeme. Provjera sheme nije dovršena.</value>
   </data>
   <data name="DatabaseMissing" xml:space="preserve">
-    <value>Baza podataka ne postoji. Frelis SPO je stvara u načinima sheme CreateOrCheck i Migrate kad je provider dobio niz veze; inače je prvo stvorite.</value>
+    <value>Bazu podataka na SQL Serveru nije moguće otvoriti. Provjerite naziv baze podataka, prava pristupa i dostupnost. Za stvaranje baze koja ne postoji upotrijebite CreateOrCheck ili Migrate uz niz veze providera.</value>
     <comment>Error codes: SPO1102</comment>
   </data>
   <data name="DatabaseNameMissing" xml:space="preserve">

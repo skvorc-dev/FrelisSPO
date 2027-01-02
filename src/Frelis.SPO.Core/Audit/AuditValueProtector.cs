@@ -11,6 +11,7 @@ namespace Frelis.SPO.Core.Audit;
 /// </summary>
 internal static class AuditValueProtector
 {
+    // Fixed input of the key derivation, never stored: with other text every existing seal and protected audit value would fail its check.
     private static readonly byte[] AuditKeyInfo = "frankenspo:audit:key:v1"u8.ToArray();
     private static readonly byte[] AuditSealKeyInfo = "frankenspo:audit:seal:v1"u8.ToArray();
     private static readonly byte[] AuditValueInfoPrefix = "frankenspo:audit:val:v1:"u8.ToArray();

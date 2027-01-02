@@ -149,10 +149,10 @@
     <value>Klasa '{0}' implementira ISpoModule, pa njezin naziv mora završavati s 'Module'</value>
   </data>
   <data name="SPO0017_Title" xml:space="preserve">
-    <value>Ključ mora biti Guid, string, int ili long koji nije nullable</value>
+    <value>Ključ mora biti nenullabilnog tipa Guid, string, int ili long</value>
   </data>
   <data name="SPO0017_Message" xml:space="preserve">
-    <value>Ključ '{1}' entiteta '{0}' ima tip '{2}'; ključ mora biti Guid, string, int ili long koji nije nullable</value>
+    <value>Ključ '{1}' entiteta '{0}' ima tip '{2}'; ključ mora biti nenullabilnog tipa Guid, string, int ili long</value>
   </data>
   <data name="SPO0025_Title" xml:space="preserve">
     <value>Navigacijsko svojstvo mora biti partial</value>
@@ -248,7 +248,7 @@
     <value>Promjene perzistentnog svojstva se ne prate</value>
   </data>
   <data name="SPO0042_Message" xml:space="preserve">
-    <value>Promjene svojstva '{0}.{1}' se ne prate i nikad se ne spremaju: napišite setter koji poziva SetPropertyValue za '{1}'</value>
+    <value>Promjene svojstva '{0}.{1}' se ne prate i nikad se ne spremaju: napišite setter koji poziva SetPropertyValue za '{1}'. Upotrijebite nameof(Property) sa stvarnim nazivom svojstva.</value>
   </data>
   <data name="SPO0054_Title" xml:space="preserve">
     <value>Lock na hooku koji nije poslužiteljski hook spremanja</value>
@@ -413,7 +413,7 @@
     <value>SeriesBy navodi svojstvo dvaput ili sam broj</value>
   </data>
   <data name="SPO0066_Message" xml:space="preserve">
-    <value>SeriesBy od '{0}.{1}' navodi '{2}' dvaput ili navodi samo redno svojstvo; navedite svako polje serije jednom</value>
+    <value>SeriesBy od '{0}.{1}' navodi '{2}' dvaput ili navodi svojstvo rednog broja kao vlastito polje serije; navedite svako polje serije jednom</value>
   </data>
   <data name="SPO0067_Title" xml:space="preserve">
     <value>SeriesBy navodi više od četiri svojstva</value>
@@ -617,7 +617,7 @@
     <value>Referenca prosljeđuje SetPropertyValue po ref nešto što nije polje njezine klase</value>
   </data>
   <data name="SPO0095_Message" xml:space="preserve">
-    <value>Referenca '{1}' entiteta '{0}' prosljeđuje SetPropertyValue po ref argument koji nije (nepromjenjivo) instancijsko polje iste klase s tipom svojstva: koristite polje koje drži cilj, čitajte je s GetPropertyValue&lt;T&gt;(nameof({1})) i postavljajte sa SetPropertyValue(nameof({1}), value), ili je deklarirajte kao 'partial' svojstvo</value>
+    <value>Referenca '{1}' entiteta '{0}' prosljeđuje SetPropertyValue po ref argument koji nije instancijsko polje iste klase, tipa svojstva i bez oznake readonly: koristite polje koje drži cilj, čitajte je s GetPropertyValue&lt;T&gt;(nameof({1})) i postavljajte sa SetPropertyValue(nameof({1}), value), ili je deklarirajte kao 'partial' svojstvo</value>
   </data>
   <data name="SPO0096_Title" xml:space="preserve">
     <value>Ručno napisana navigacija ne ide kroz pristupne metode osnovne klase</value>
@@ -635,7 +635,7 @@
     <value>Nevaljana bazna klasa pogleda</value>
   </data>
   <data name="SPO0099_Message" xml:space="preserve">
-    <value>Pogled '{0}' mora izravno nasljeđivati SPOBaseView ili SPOBaseView&lt;TKey&gt; s ključem tipa Guid, string, int ili long koji ne dopušta null</value>
+    <value>Pogled '{0}' mora izravno nasljeđivati SPOBaseView ili SPOBaseView&lt;TKey&gt; s ključem koji ne dopušta null i ima tip Guid, string, int ili long</value>
   </data>
   <data name="SPO0100_Title" xml:space="preserve">
     <value>Nevaljani ID pogleda</value>
@@ -1061,7 +1061,7 @@
     <value>Cjelobrojna aritmetika u aliasu nije dokazano unutar 32-bitnog int raspona</value>
   </data>
   <data name="SPO0168_Message" xml:space="preserve">
-    <value>Alias '{0}.{1}' izvodi '{2}' čiji cjelobrojni rezultat nije dokazano unutar 32-bitnog 'int' raspona; C# se prelijeva dok baze podataka javljaju pogrešku. Upotrijebite operande ograničenog raspona ili premjestite aritmetiku iz SQL aliasa.</value>
+    <value>Alias '{0}.{1}' izvodi '{2}' čiji cjelobrojni rezultat nije dokazano unutar 32-bitnog 'int' raspona; C# pri preljevu zadržava samo donje bitove rezultata dok baze podataka javljaju pogrešku. Upotrijebite operande ograničenog raspona ili premjestite aritmetiku iz SQL aliasa.</value>
   </data>
   <data name="SPO0169_Title" xml:space="preserve">
     <value>Aritmetika nad 64-bitnim tipom long nije dopuštena u aliasu</value>
@@ -1160,7 +1160,7 @@
     <value>'{0}' nosi [SpoDatabaseValue], što nije dopušteno uz {1}. Uklonite [SpoDatabaseValue] ili ga premjestite na pohranjeni skalar samo za čitanje bez suprotstavljene opcije.</value>
   </data>
   <data name="SPO0187_Title" xml:space="preserve">
-    <value>Vrijednost baze podataka treba zaštićeno svojstvo samo za čitanje</value>
+    <value>Vrijednost baze podataka treba svojstvo samo s getterom koji koristi GetPropertyValue</value>
   </data>
   <data name="SPO0187_Message" xml:space="preserve">
     <value>'{0}' nosi [SpoDatabaseValue] i traži svojstvo samo s getterom i [SpoField]. Getter koristi GetPropertyValue s pozadinskim poljem</value>

@@ -64,7 +64,7 @@ public abstract partial class SpoFileBase : SPOBaseObject
     internal string? SuppliedFileProtectionField =>
         ContentId != SpoLocatorStamp ? nameof(ContentId) : ProtectedName is not null ? nameof(ProtectedName) : null;
 
-    // The locator FrankenSPO gave this attempt's copy of the content in a store outside the database (card P1.CR.13); a commit accepts it and no other.
+    // The locator Frelis SPO gave this attempt's copy of the content in a store outside the database (card P1.CR.13); a commit accepts it and no other.
     internal Guid? SpoLocatorStamp { get; private set; }
 
     // The stamp is set first so a notification raised by the setter already sees an accepted value. A failure before the locator is stored (a
@@ -102,7 +102,7 @@ public abstract partial class SpoFileBase : SPOBaseObject
         }
     }
 
-    // What FrankenSPO itself put on a row that is not saved yet: a commit accepts these values and no other (card P1.F5d.1b).
+    // What Frelis SPO itself put on a row that is not saved yet: a commit accepts these values and no other (card P1.F5d.1b).
     internal (Guid Type, string Id, int Field)? SpoOwnerStamp { get; private set; }
 
     internal (long Size, byte[] Sha256, string Store, string? Detected)? SpoContentStamp { get; private set; }
