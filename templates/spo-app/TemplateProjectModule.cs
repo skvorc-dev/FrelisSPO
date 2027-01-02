@@ -5,5 +5,5 @@ namespace Spo.Starter_App;
 
 public sealed class TemplateProjectModule : ISpoModule
 {
-    public IEnumerable<EntityMetadata> Entities => [Note.SpoMetadata];
+    public IEnumerable<EntityMetadata> Entities => [TextNote.SpoMetadata];
 }

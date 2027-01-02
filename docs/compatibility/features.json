@@ -458,7 +458,7 @@
       "Tests.Generators: IdRegistryFormatTests (legacy and optional physical table key round trips), IdRegistryCheckTests (missing, retired, and stale records; severity modes; hierarchy and assembly ownership), IncrementalCachingTests"
     ],
     "dotnet_templates": [
-      "TemplateSnapshotTests and scripts/test-templates.sh exercise the versioned spo-entity, spo-module and spo-app package from a local feed, all entity switch combinations, the enforced ID registry and SQLite save and reload."
+      "TemplateSnapshotTests and scripts/test-templates.sh exercise the versioned spo-entity, spo-module and spo-app package from a local feed, all entity switch combinations, the enforced ID registry and SQLite save and reload. The starter uses TextNote and covers projects named Note and Note.Notes plus the documented TextNote namespace collision."
     ],
     "id_registry_ide_fixes": [
       "Tests.Generators: NextFieldNumberCodeFixTests (localized next-number advice, missing reference attributes, value member numbers, framework reservations, hierarchy, retired numbers, solution Fix All and linked documents), SynchronizeRegistryCodeFixTests (add and retire records, UTC date and sorted output), NewEntityIdCodeFixTests (retired IDs and view IDs), AnalyzerMessageResourcesTests (format arguments across locales)"
