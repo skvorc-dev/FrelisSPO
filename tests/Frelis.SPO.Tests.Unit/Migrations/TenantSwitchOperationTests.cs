@@ -58,15 +58,15 @@ public sealed class TenantSwitchOperationTests
     public void AStreamThatDoesNotCarryTheModelHashIsCheckedByItsVersionOnly()
     {
         var history = new SchemaHistory("spo_migrations",
-            [new SchemaHistoryStream("frankenspo", 1, "new") { ChecksHash = false }, new SchemaHistoryStream("app", 2, "new")], DateTimeOffset.UnixEpoch, "1");
+            [new SchemaHistoryStream("frelis-spo", 1, "new") { ChecksHash = false }, new SchemaHistoryStream("app", 2, "new")], DateTimeOffset.UnixEpoch, "1");
 
         // The built-in stream's row keeps the hash of the model it was applied with; the application's row has the current one.
-        history.RequireCurrent(true, true, [new SpoHistoryRow("frankenspo", 1, "old"), new SpoHistoryRow("app", 2, "new")]);
+        history.RequireCurrent(true, true, [new SpoHistoryRow("frelis-spo", 1, "old"), new SpoHistoryRow("app", 2, "new")]);
 
         Assert.Equal("SPO1042", Assert.Throws<SpoMigrationStateException>(() =>
-            history.RequireCurrent(true, true, [new SpoHistoryRow("frankenspo", 1, "new"), new SpoHistoryRow("app", 2, "old")])).Code);
+            history.RequireCurrent(true, true, [new SpoHistoryRow("frelis-spo", 1, "new"), new SpoHistoryRow("app", 2, "old")])).Code);
         Assert.Equal("SPO1042", Assert.Throws<SpoMigrationStateException>(() =>
-            history.RequireCurrent(true, true, [new SpoHistoryRow("frankenspo", 0, "new"), new SpoHistoryRow("app", 2, "new")])).Code);
+            history.RequireCurrent(true, true, [new SpoHistoryRow("frelis-spo", 0, "new"), new SpoHistoryRow("app", 2, "new")])).Code);
     }
 
     private static readonly SpoMigrationColumn Other = new("Other", SpoStorageType.Int32, true);

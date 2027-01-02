@@ -29,8 +29,9 @@ dotnet new spo-app -n Notes
 dotnet run --project Notes
 ```
 
-The app saves a note and reads it back from `Notes.db` in the working directory. It includes a module and a
-`spo-ids.json` registry configured to treat registry diagnostics as errors.
+The app saves a `TextNote` and reads it back from `Notes.db` in the working directory. It includes a module and a
+`spo-ids.json` registry configured to treat registry diagnostics as errors. Any project name works except
+`TextNote`, the name of the example entity.
 
 In an existing project that references Core, `dotnet new spo-entity -n Tag` adds a partial entity with one tracked
 field. Use `--base base|lite|full` and `--key guid|string|int|long` to choose its base and key.

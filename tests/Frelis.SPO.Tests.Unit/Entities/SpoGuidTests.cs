@@ -3,7 +3,7 @@ using Xunit;
 
 namespace Frelis.SPO.Tests.Unit.Entities;
 
-/// <summary>The version-7 Guids FrankenSPO makes are ordered within one process, also within one millisecond (RFC 9562 §6.2).</summary>
+/// <summary>The version-7 Guids Frelis SPO makes are ordered within one process, also within one millisecond (RFC 9562 §6.2).</summary>
 public sealed class SpoGuidTests
 {
     private sealed class Clock : TimeProvider

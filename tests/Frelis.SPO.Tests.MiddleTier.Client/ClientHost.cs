@@ -22,15 +22,20 @@ internal sealed class ClientHost : IAsyncDisposable
     private readonly WebApplication app;
     private readonly string path;
 
-    private ClientHost(WebApplication app, string path)
+    private ClientHost(WebApplication app, string path, bool loopback)
     {
         this.app = app;
         this.path = path;
-        Server = new SyncHandler(app.GetTestServer().CreateHandler());
+        Server = loopback ? new SocketsHttpHandler { AllowAutoRedirect = false, MaxResponseDrainSize = 0 }
+            : new SyncHandler(app.GetTestServer().CreateHandler());
+        Address = loopback ? new Uri(app.Urls.Single() + "/spo/") : new Uri("https://server.test/spo/");
     }
 
     /// <summary>The server's handler with a synchronous <c>Send</c>, as the desktop handler has.</summary>
-    public SyncHandler Server { get; }
+    public HttpMessageHandler Server { get; }
+
+    /// <summary>The request base address for either transport.</summary>
+    public Uri Address { get; }
 
     /// <summary>The server's services, to prepare and check data on its side.</summary>
     public IServiceProvider Services => app.Services;
@@ -39,8 +44,9 @@ internal sealed class ClientHost : IAsyncDisposable
     /// <param name="services">Further services of the server.</param>
     /// <param name="definition">The served model; <see cref="ClientModel"/> with its classes exposed when null.</param>
     /// <param name="layer">Further options of the server's data layer.</param>
+    /// <param name="loopback">Use Kestrel on a loopback socket so tests can observe a real HTTP connection ending.</param>
     public static async Task<ClientHost> StartAsync(Action<SpoMiddleTierOptions>? configure = null, Action<IServiceCollection>? services = null,
-        SpoModelDefinition? definition = null, Action<SpoHostingOptions>? layer = null)
+        SpoModelDefinition? definition = null, Action<SpoHostingOptions>? layer = null, bool loopback = false)
     {
         var path = Path.Combine(Path.GetTempPath(), $"spo-client-{Guid.CreateVersion7():N}.db");
         // No reload of appsettings: a watched configuration file takes an inotify instance per server on Linux that outlives the disposed host,
@@ -50,7 +56,10 @@ internal sealed class ClientHost : IAsyncDisposable
             EnvironmentName = "Production",
             Args = ["--hostBuilder:reloadConfigOnChange=false"],
         });
-        builder.WebHost.UseTestServer().UseTestRequestScopes();
+        if (loopback)
+            builder.WebHost.UseUrls("http://127.0.0.1:0");
+        else
+            builder.WebHost.UseTestServer().UseTestRequestScopes();
         builder.Logging.ClearProviders();
         builder.Services.AddSpo(definition ?? ClientModel.Definition(), o =>
         {
@@ -73,7 +82,7 @@ internal sealed class ClientHost : IAsyncDisposable
         app.UseAuthentication();
         app.MapSpoMiddleTier("/spo");
         await app.StartAsync();
-        return new ClientHost(app, path);
+        return new ClientHost(app, path, loopback);
     }
 
     /// <summary>A service provider with the client registered over <paramref name="handler"/>; the token callbacks come from the test.</summary>

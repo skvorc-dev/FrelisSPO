@@ -188,7 +188,7 @@
     <value>Die Rolle '{0}' gibt Kriterien für die Sicht '{1}' an, die mit [SpoViewUnrestricted] markiert ist: Sie würden nicht angewendet.</value>
   </data>
   <data name="RuleViewRejected" xml:space="preserve">
-    <value>Eine Regel für eine Sicht kann so nicht gespeichert werden (SPO1650): Eine Sicht wird nur zum Lesen berechtigt und hat keine Mitgliedsberechtigungen; eine [SpoViewUnrestricted]-Sicht berechtigt nur eine Rolle im Code; eine vorhandene Sicht braucht [SpoViewFilter], um per Daten berechtigt zu werden.</value>
+    <value>Eine Regel für eine Sicht kann so nicht gespeichert werden (SPO1650): Eine Sicht wird nur zum Lesen berechtigt und hat keine Mitgliedsberechtigungen; Zugriff auf eine mit [SpoViewUnrestricted] gekennzeichnete Sicht kann nur eine im Code definierte Rolle gewähren; eine vorhandene Sicht braucht [SpoViewFilter], um per Daten berechtigt zu werden.</value>
     <comment>Error codes: SPO1650</comment>
   </data>
   <data name="FieldSelectorInvalid" xml:space="preserve">

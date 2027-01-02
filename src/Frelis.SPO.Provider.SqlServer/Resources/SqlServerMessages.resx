@@ -94,7 +94,7 @@
     <value>SQL Server schema activation stopped because a catalog lock exceeded the wait limit. The schema check did not complete.</value>
   </data>
   <data name="DatabaseMissing" xml:space="preserve">
-    <value>The database does not exist. Frelis SPO creates it in the schema modes CreateOrCheck and Migrate when the provider was given a connection string; otherwise create it first.</value>
+    <value>The SQL Server database could not be opened. Check the database name, access and availability. To create a missing database, use CreateOrCheck or Migrate with a provider connection string.</value>
     <comment>Error codes: SPO1102</comment>
   </data>
   <data name="DatabaseNameMissing" xml:space="preserve">

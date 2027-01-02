@@ -442,6 +442,7 @@
     "connection_resilience": [
       "Tests.Conformance, run on SQLite by Tests.SQLite (the PostgreSQL and SQL Server wrappers run in the test gate): TransientErrorTests, TransactionBlockTests, AvailabilityTests, RetryTests (the retry of whole reads: once and twice, the maximum, the back-off cap, the per-call timeout, cancellation, nothing in a block or on an application connection, the counter and the warning), CommitRetryTests (whole commits, a fresh connection after an interrupted save, and no retry of an uncertain commit)",
       "Tests.SQLite: SqliteTransientDialectTests",
+      "Tests.PostgreSQL and Tests.SqlServer: LostConnectionTests (fixture-owned session loss during maintenance scans, recovery inside savepoints, repeated losses, row locks, delayed loading, number series, key checks and subject export)",
       "Tests.SqlServer: SqlServerOpenFailureDialectTests (connection-open classification, including Windows native connection refusal and wait timeout), SqlServerTransientDialectTests (managed TCP connection termination after a request may have been sent)"
     ],
     "application_connection": [
@@ -457,7 +458,7 @@
       "Tests.Generators: IdRegistryFormatTests (legacy and optional physical table key round trips), IdRegistryCheckTests (missing, retired, and stale records; severity modes; hierarchy and assembly ownership), IncrementalCachingTests"
     ],
     "dotnet_templates": [
-      "TemplateSnapshotTests and scripts/test-templates.sh exercise the versioned spo-entity, spo-module and spo-app package from a local feed, all entity switch combinations, the enforced ID registry and SQLite save and reload."
+      "TemplateSnapshotTests and scripts/test-templates.sh exercise the versioned spo-entity, spo-module and spo-app package from a local feed, all entity switch combinations, the enforced ID registry and SQLite save and reload. The starter uses TextNote and covers projects named Note and Note.Notes plus the documented TextNote namespace collision."
     ],
     "id_registry_ide_fixes": [
       "Tests.Generators: NextFieldNumberCodeFixTests (localized next-number advice, missing reference attributes, value member numbers, framework reservations, hierarchy, retired numbers, solution Fix All and linked documents), SynchronizeRegistryCodeFixTests (add and retire records, UTC date and sorted output), NewEntityIdCodeFixTests (retired IDs and view IDs), AnalyzerMessageResourcesTests (format arguments across locales)"
@@ -530,6 +531,7 @@
       "PostgreSQL and SQL Server: CollationConformanceTests on SQLite, PostgreSQL and SQL Server (Croatian order, the Unicode order, a unique index that ignores case, equality that ignores case but not accents, string matches that stay ordinal, CheckOnly of the created schema), PostgreSqlCollationsTests and SqlServerCollationsTests (the ICU statements and the Windows collation map, refusals, SPO1237), SqliteCollatedColumnGoldenTests, PostgreSqlCollatedColumnGoldenTests and SqlServerCollatedColumnGoldenTests, and the migration renderer tests of PostgreSQL and SQL Server"
     ],
     "audit_levels": [
+      "Tests.Conformance on SQLite, PostgreSQL and SQL Server: AuditReaderTests (verified user context and system access across root, nested and linked readers)",
       "Tests.Remote: CompanyLinkAuditTests (SQLite locally; PostgreSQL and SQL Server wrappers in the provider gate): company-owned explicit and implicit link changes, batched inserts, hard deletes, boxed rows, cascade and purge, bulk row company, staged security events, legacy NULL-company audit visibility and history refusal, company-independent raw-write marker redaction)",
       "KeyDestructionTests cover subject and tenant key-destruction entries, an idempotent repeat, and the destroyed sealing key finding for the former tenant trail.",
       "KeyRotationTests cover an audited root rotation, interrupted and repeated data-key resumes, the shared correlation id, and sealing and verification of the completed trail.",

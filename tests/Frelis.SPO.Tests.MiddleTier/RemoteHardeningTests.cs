@@ -322,7 +322,7 @@ public sealed class RemoteHardeningTests
         await using var host = await TestServerHost.StartAsync();
         var logs = new CollectingLoggerProvider();
         host.App.Services.GetRequiredService<ILoggerFactory>().AddProvider(logs);
-        // As a provider reports a value: at the bottom of the chain, under FrankenSPO's own exception (card P1.INNER).
+        // As a provider reports a value: at the bottom of the chain, under Frelis SPO's own exception (card P1.INNER).
         var failure = new InvalidOperationException("outer secret value", new SpoTransientException(
             new FormatException("Truncated value: 'secret value'")));
         host.Operations.Set(RemoteRoute.Read, (_, _) => throw failure);

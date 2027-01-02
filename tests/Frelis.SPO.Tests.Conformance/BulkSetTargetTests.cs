@@ -213,7 +213,7 @@ public sealed class BstLooseModule : ISpoModule
 
 /// <summary>
 /// A set statement does not set what a commit protects (#557): owned and file references, the owner reference of an attachment, the series
-/// fields of a sequential number, what FrankenSPO writes on a file, a required field and the link to a data subject. Each is <c>SPO1177</c>
+/// fields of a sequential number, what Frelis SPO writes on a file, a required field and the link to a data subject. Each is <c>SPO1177</c>
 /// (a required field: the value error of any non-nullable column) before any statement; the neighbouring fields are still set.
 /// </summary>
 public abstract class BulkSetTargetTests(ProviderFixture fixture) : ConformanceTests(fixture)
@@ -428,7 +428,7 @@ public abstract class BulkSetTargetTests(ProviderFixture fixture) : ConformanceT
     }
 
     [ConformanceFact]
-    public void WhatFrankenSpoWritesOnAFileIsNotSet()
+    public void WhatFrelisSpoWritesOnAFileIsNotSet()
     {
         var model = FileModel();
         using var space = Open(model);

@@ -241,7 +241,7 @@ public abstract class MigrationAdoptionTests(ProviderFixture fixture) : Conforma
     [ConformanceFact]
     public void ExistingCounterAndTypeTablesAreAdoptedWithTheBaselineAndASecondRunChangesNothing()
     {
-        // D-175: a hierarchy with sequential numbers created by CreateOrCheck already has FrankenSPO's counter and type tables.
+        // D-175: a hierarchy with sequential numbers created by CreateOrCheck already has Frelis SPO's counter and type tables.
         var model = new SpoModelBuilder().AddModule<HierarchyCounterModule>().UseSchemaMode(SpoSchemaMode.CreateOrCheck).Build(NewProvider());
         Go(model);
         SpoModel Adopting() => new SpoModelBuilder().AddModule<HierarchyCounterModule>().UseSchemaMode(SpoSchemaMode.Migrate)
@@ -252,7 +252,7 @@ public abstract class MigrationAdoptionTests(ProviderFixture fixture) : Conforma
         IReadOnlyList<(string, long, string, string)> HistoryRows() =>
             [.. Db.Rows($"SELECT \"stream\", \"version\", \"kind\", \"adopted_from\" FROM \"{History}\" ORDER BY \"stream\"")
                 .Select(static r => ((string)r[0]!, Convert.ToInt64(r[1], System.Globalization.CultureInfo.InvariantCulture), (string)r[2]!, (string)r[3]!))];
-        Assert.Equal([("app", 1L, "adopted", "structure"), ("frankenspo", 1L, "adopted", "structure"), ("frankenspo-types", 1L, "adopted", "structure")], HistoryRows());
+        Assert.Equal([("app", 1L, "adopted", "structure"), ("frelis-spo", 1L, "adopted", "structure"), ("frelis-spo-types", 1L, "adopted", "structure")], HistoryRows());
         var before = HistoryRows();
         Go(Adopting());
         Assert.Equal(before, HistoryRows());
