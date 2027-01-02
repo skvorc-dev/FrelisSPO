@@ -36,7 +36,7 @@ public sealed class ApplicationConnectionSqliteTests : IDisposable
             command.ExecuteNonQuery();
         }
 
-        // The original failure: FrankenSPO opens its own connection to the same file and waits for the application's write lock.
+        // The original failure: Frelis SPO opens its own connection to the same file and waits for the application's write lock.
         var ex = Assert.Throws<Frelis.SPO.Abstractions.Exceptions.SpoLockTimeoutException>(() =>
         {
             using var space = model.OpenObjectSpace(_db.ConnectionString);

@@ -6,11 +6,11 @@ Commit `ed6a086`, with the statement cache core and the cached select-by-key. On
 
 | GetByKeyBenchmarks (SQLite) | Before the cache (the previous commit) | After (`ed6a086`) |
 |---|---:|---:|
-| FrankenSPO, allocated per get in a fresh ObjectSpace | 7.77 KB | **6.44 KB** (-17 %) |
+| Frelis SPO, allocated per get in a fresh ObjectSpace | 7.77 KB | **6.44 KB** (-17 %) |
 | Dapper, allocated | 2.49 KB | 2.49 KB |
 | EF Core, allocated | 65.25 KB | 65.53 KB |
-| FrankenSPO, mean (load average) | 82.15 µs (18.5) | 155.6 µs (30.7) |
+| Frelis SPO, mean (load average) | 82.15 µs (18.5) | 155.6 µs (30.7) |
 | Dapper, mean (load average) | 26.15 µs (18.5) | 181.1 µs (30.7) |
-| FrankenSPO / Dapper, same run | 3.1 | 0.9 (both off by load, error bars larger than the mean) |
+| Frelis SPO / Dapper, same run | 3.1 | 0.9 (both off by load, error bars larger than the mean) |
 
 What the saving is: the SQL text of the select-by-key is rendered once per entity and scope shape instead of on every get. What this baseline does **not** show: a speed-up. Rerun on a quiet machine before quoting a time.

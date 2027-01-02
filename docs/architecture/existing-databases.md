@@ -135,7 +135,7 @@ from the type table by type name (escaped literals from the model), the same tex
 instead of comparing, since a rollback may have taken those rows away.
 
 A class without a row is a schema difference under `CheckOnly` and `RequireCurrent`; `Migrate` and `CreateOrCheck` add
-it, with the id from the table's own generator. A table without one is `SPO1508`. FrankenSPO never creates or alters the
+it, with the id from the table's own generator. A table without one is `SPO1508`. Frelis SPO never creates or alters the
 type table and never changes or deletes a row of it.
 
 Limits: not with a data subject or a protected property, and type names are unique within a hierarchy (`SPO1509`). One

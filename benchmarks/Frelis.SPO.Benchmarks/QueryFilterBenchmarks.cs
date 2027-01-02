@@ -22,7 +22,7 @@ public class QueryFilterBenchmarks : BenchmarkBase
     }
 
     [Benchmark(Baseline = true)]
-    public List<BenchmarkItem> FrankenSPO()
+    public List<BenchmarkItem> FrelisSPO()
     {
         using var space = SpoModel.OpenObjectSpace(ConnectionString);
         return space.Query<BenchmarkItem>().Where(x => x.Value >= 100 && x.Value < 200).ToList();

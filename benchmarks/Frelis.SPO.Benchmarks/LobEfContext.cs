@@ -63,7 +63,7 @@ public abstract class LobEfContext(DbContextOptions options, LobMode mode) : DbC
     /// <summary>The name of the shadow property that holds the scope (<c>TenantId</c> or <c>CompanyId</c>); null in plain mode.</summary>
     public string? ScopeProperty => mode switch { LobMode.Company => "CompanyId", LobMode.Secured => "TenantId", _ => null };
 
-    /// <summary>Stamps the scope on a new row, as FrankenSPO does: the first active company, or the tenant.</summary>
+    /// <summary>Stamps the scope on a new row, as Frelis SPO does: the first active company, or the tenant.</summary>
     public void Stamp(object entity)
     {
         if (ScopeProperty is { } name)

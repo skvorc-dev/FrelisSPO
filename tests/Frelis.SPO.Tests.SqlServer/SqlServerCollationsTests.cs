@@ -7,7 +7,7 @@ using Xunit;
 
 namespace Frelis.SPO.Tests.SqlServer;
 
-/// <summary>The map from FrankenSPO collations to SQL Server's Windows collations (D-154, card P1.F18.20).</summary>
+/// <summary>The map from Frelis SPO collations to SQL Server's Windows collations (D-154, card P1.F18.20).</summary>
 public sealed class SqlServerCollationsTests
 {
     [Theory]

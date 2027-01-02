@@ -33,7 +33,7 @@ PROJECTS = {
     "android": "MiddleTier.Platforms/Platforms.Android/Platforms.Android.csproj",
     "browser-sqlite": "Browser.Sqlite/Browser.Sqlite.csproj",
 }
-ANDROID_APP = "dev.frankenspo.platforms"
+ANDROID_APP = "dev.frelisspo.platforms"
 
 
 def validate_inventory(root=ROOT):

@@ -32,7 +32,7 @@ public sealed class CompanyOrdersModule : ISpoModule
 /// <summary>
 /// An application of two modules, each with its own migration stream, in company mode and in tenant plus company mode (card P1.F9.12,
 /// D-88, D-157). A module writes its migrations in the company shape, because company ownership is declared on its classes; in tenant
-/// mode FrankenSPO puts the tenant column in front, as for any module migration (P1.F10.15).
+/// mode Frelis SPO puts the tenant column in front, as for any module migration (P1.F10.15).
 /// </summary>
 public abstract class CompanyModuleStreamTests(ProviderFixture fixture) : ConformanceTests(fixture)
 {

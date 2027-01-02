@@ -170,19 +170,19 @@
     <comment>Error codes: SPO1033</comment>
   </data>
   <data name="MigrationStateNotUnderMigrations" xml:space="preserve">
-    <value>Table '{0}' is missing: the database has tables but no migration history, so it is not under migrations. Nothing was changed.</value>
+    <value>Table '{0}' is missing: the database has tables but no migration history, so it is not under migrations. Nothing was changed. Check the existing schema, then adopt a reviewed baseline if you intend to use migrations on this database.</value>
     <comment>Error codes: SPO1041</comment>
   </data>
   <data name="MigrationStatePendingEmpty" xml:space="preserve">
-    <value>The database is empty and has no migration history, so it is not installed yet. Nothing was changed.</value>
+    <value>The database is empty and has no migration history, so it is not installed yet. Nothing was changed. Run the application’s migration step to initialize the database.</value>
     <comment>Error codes: SPO1042</comment>
   </data>
   <data name="MigrationStatePending" xml:space="preserve">
-    <value>Stream '{0}' of the database is older than the model: a migration is pending, or the model changed since the database was stamped. Nothing was changed.</value>
+    <value>Stream '{0}' of the database is older than the model: a migration is pending, or the model changed since the database was stamped. Nothing was changed. Check migration status and apply the reviewed pending migrations. If a model change still has no migration, add one first.</value>
     <comment>Error codes: SPO1042</comment>
   </data>
   <data name="MigrationStateNewer" xml:space="preserve">
-    <value>The database is newer than the application: stream '{0}' has version {1}, which this application does not know. Nothing was changed.</value>
+    <value>The database is newer than the application: stream '{0}' has version {1}, which this application does not know. Nothing was changed. Use an application version that recognizes the installed migration history.</value>
     <comment>Error codes: SPO1043</comment>
   </data>
   <data name="MigrationOperationEngineTooOld" xml:space="preserve">
@@ -214,7 +214,7 @@
     <comment>Error codes: SPO1151</comment>
   </data>
   <data name="MigrationOperationTableNotConvertible" xml:space="preserve">
-    <value>{0} cannot rebuild table '{2}' for the tenant switch: '{3}' is a part Frelis SPO does not rebuild (an index on an expression, a check or generated column, or a foreign key to a table outside the switch). Nothing was changed.</value>
+    <value>{0} cannot rebuild table '{2}' for the tenant switch: '{3}' is a part Frelis SPO does not rebuild (an index on an expression, a CHECK constraint, a generated column, or a foreign key to a table outside the switch). Nothing was changed.</value>
     <comment>Error codes: SPO1152</comment>
   </data>
   <data name="MigrationOperationDuplicateRows" xml:space="preserve">

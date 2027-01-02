@@ -35,9 +35,9 @@ class FeatureComparisonTests(unittest.TestCase):
         actual = (ROOT / "site/comparison.md").read_text(encoding="utf-8")
         self.assertEqual(expected, actual)
 
-    def test_frankenspo_column_matches_features_json(self) -> None:
+    def test_frelis_spo_column_matches_features_json(self) -> None:
         for row in self.comparison["rows"]:
-            fkey = row["frankenspo_feature_key"]
+            fkey = row["frelis_spo_feature_key"]
             if fkey.startswith("provider:"):
                 status = self.features["providers"][fkey.removeprefix("provider:")]
             else:
@@ -48,12 +48,12 @@ class FeatureComparisonTests(unittest.TestCase):
                 expected = "partly"
             else:
                 expected = "no"
-            self.assertEqual(expected, row["cells"]["frankenspo"]["value"], msg=f"Mismatch on {fkey}")
+            self.assertEqual(expected, row["cells"]["frelis-spo"]["value"], msg=f"Mismatch on {fkey}")
 
     def test_experimental_provider_needs_a_scope_note(self) -> None:
         data = copy.deepcopy(self.comparison)
-        row = next(r for r in data["rows"] if r["frankenspo_feature_key"] == "provider:sqlserver")
-        row["cells"]["frankenspo"]["note"] = ""
+        row = next(r for r in data["rows"] if r["frelis_spo_feature_key"] == "provider:sqlserver")
+        row["cells"]["frelis-spo"]["note"] = ""
         problems = validate_repository.check_feature_comparison(data, self.features)
         self.assertTrue(any("'partly' cell requires a note" in p for p in problems), msg=str(problems))
 
@@ -82,12 +82,12 @@ class FeatureComparisonTests(unittest.TestCase):
         problems = validate_repository.check_feature_comparison(data, self.features)
         self.assertTrue(any("requires a YYYY-MM-DD checked_on date" in p for p in problems), msg=str(problems))
 
-    def test_validator_rejects_frankenspo_mismatch_with_features_json(self) -> None:
+    def test_validator_rejects_frelis_spo_mismatch_with_features_json(self) -> None:
         data = copy.deepcopy(self.comparison)
         features = copy.deepcopy(self.features)
         features["features"]["views"] = "planned"
-        planned_row = next(r for r in data["rows"] if r["frankenspo_feature_key"] == "views")
-        planned_row["cells"]["frankenspo"]["value"] = "yes"
+        planned_row = next(r for r in data["rows"] if r["frelis_spo_feature_key"] == "views")
+        planned_row["cells"]["frelis-spo"]["value"] = "yes"
         problems = validate_repository.check_feature_comparison(data, features)
         self.assertTrue(any("expected 'no' from features.json" in p for p in problems), msg=str(problems))
 
@@ -102,7 +102,7 @@ class FeatureComparisonTests(unittest.TestCase):
             {
                 "section": "empty_section",
                 "feature": "Unverified feature",
-                "frankenspo_feature_key": "views",
+                "frelis_spo_feature_key": "views",
                 "cells": unverified_cells,
             }
         )

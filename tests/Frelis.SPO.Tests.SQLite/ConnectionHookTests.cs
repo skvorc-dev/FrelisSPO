@@ -167,7 +167,7 @@ public sealed class ConnectionHookTests : IDisposable
     }
 
     [Fact]
-    public void TheHookRunsBeforeAnyFrankenSpoSql()
+    public void TheHookRunsBeforeAnyFrelisSpoSql()
     {
         CreateSchema();
         string? journalInHook = null;
@@ -180,7 +180,7 @@ public sealed class ConnectionHookTests : IDisposable
 
         provider.Open(ConnectionString).Dispose();
 
-        // FrankenSPO switches a file database to WAL after the hook, so the hook still sees the SQLite default.
+        // Frelis SPO switches a file database to WAL after the hook, so the hook still sees the SQLite default.
         Assert.Equal("delete", journalInHook);
         Assert.Equal("wal", Scalar("PRAGMA journal_mode")?.ToString());
     }

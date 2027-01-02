@@ -26,7 +26,7 @@ public sealed class MeterModule : ISpoModule
 }
 
 /// <summary>
-/// The instruments of FrankenSPO (card P1.F23.3, D-120): each moves for a scripted run, with the right unit and tags, and no tag carries a value. On every provider,
+/// The instruments of Frelis SPO (card P1.F23.3, D-120): each moves for a scripted run, with the right unit and tags, and no tag carries a value. On every provider,
 /// with a real database. Other tests run in parallel and may move the same instruments, so a check looks at the entity it owns or at "at least".
 /// </summary>
 public abstract class MetricsTests(ProviderFixture fixture) : ConformanceTests(fixture)

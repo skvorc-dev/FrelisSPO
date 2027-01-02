@@ -221,6 +221,126 @@ public abstract class DatabaseKeyReferenceTests(ProviderFixture fixture) : Confo
     }
 
     [ConformanceTheory]
+    [InlineData("constraint")]
+    [InlineData("conflict")]
+    [InlineData("timeout")]
+    [InlineData("handler")]
+    public async Task AFailedSaveKeepsThePendingGraphAndRetryWritesItOnce(string failure)
+    {
+        var model = Model<DkReferenceModule>();
+        int existingId;
+        using (var seed = Open(model))
+        {
+            var existing = seed.CreateObject<DkOrder>();
+            existing.Code = "stored";
+            seed.CreateObject<DkTag>().Id = 7;
+            seed.CommitChanges();
+            existingId = existing.Id;
+        }
+
+        var timeout = TimeSpan.FromSeconds(30);
+        var clock = new DeadlineClock();
+        await using var space = Db.OpenObjectSpace(model, new SpoObjectSpaceOptions { Timeout = timeout });
+        ((SpoObjectSpace)space).CallTimeoutClock = clock;
+        var prior = space.GetObjectByKey<DkOrder>(existingId)!;
+        var tag = space.GetObjectByKey<DkTag>(7)!;
+        prior.Code = "pending update";
+        if (failure == "conflict")
+        {
+            using var concurrent = Open(model);
+            concurrent.GetObjectByKey<DkOrder>(existingId)!.Code = "concurrent update";
+            concurrent.CommitChanges();
+        }
+
+        var (order, lines) = Order(space);
+        order.Tags.Add(tag);
+        var first = space.CreateObject<DkNote>();
+        var second = space.CreateObject<DkNote>();
+        first.Title = "first";
+        second.Title = failure == "constraint" ? "first" : "second";
+        var modified = space.ModifiedObjects.ToArray();
+        var keyNotifications = 0;
+        order.PropertyChanged += (_, e) => keyNotifications += e.PropertyName == nameof(DkOrder.Id) ? 1 : 0;
+        _trace.Clear();
+
+        switch (failure)
+        {
+            case "constraint":
+                await Assert.ThrowsAsync<SpoUniqueViolationException>(() => space.CommitChangesAsync());
+                Assert.Contains(Statements(), static sql => sql.StartsWith("INSERT", StringComparison.OrdinalIgnoreCase)
+                    && sql.Contains("DkOrder", StringComparison.Ordinal));
+                break;
+            case "conflict":
+                var conflict = await Assert.ThrowsAsync<SpoConcurrencyException>(() => space.CommitChangesAsync());
+                Assert.Same(prior, conflict.Object);
+                break;
+            case "timeout":
+                space.Committing += Expire;
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => space.CommitChangesAsync());
+                space.Committing -= Expire;
+                Assert.True(((SpoObjectSpace)space).LastCommitWasCancelled);
+                break;
+            case "handler":
+                space.Committing += Reject;
+                Assert.Equal("stop this save", (await Assert.ThrowsAsync<InvalidOperationException>(
+                    () => space.CommitChangesAsync())).Message);
+                space.Committing -= Reject;
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(failure));
+        }
+
+        Assert.Equal("pending update", prior.Code);
+        Assert.Equal(0, order.Id);
+        Assert.Equal(0, keyNotifications);
+        Assert.All(lines, line =>
+        {
+            Assert.Equal(0L, line.Id);
+            Assert.Same(order, line.Order);
+        });
+        Assert.Equal(lines, order.Lines.ToArray());
+        Assert.Same(tag, Assert.Single(order.Tags));
+        Assert.Same(order, Assert.Single(tag.Orders));
+        Assert.Equal(modified.Length, space.ModifiedObjects.Count);
+        Assert.All(modified, obj => Assert.Contains(obj, space.ModifiedObjects));
+        Assert.Equal(1L, Number("SELECT count(*) FROM \"DkOrder\""));
+        Assert.Equal(0L, Number("SELECT count(*) FROM \"DkLine\""));
+        Assert.Equal(0L, Number("SELECT count(*) FROM \"DkOrderTags\""));
+        Assert.Equal(0L, Number("SELECT count(*) FROM \"DkNote\""));
+
+        if (failure == "conflict")
+        {
+            await space.ReloadObjectAsync(prior);
+            prior.Code = "pending update";
+        }
+        second.Title = "second";
+        var result = await space.CommitChangesAsync();
+
+        Assert.Equal(6, result.Inserted.Count);
+        Assert.Same(prior, Assert.Single(result.Updated));
+        Assert.Single(result.LinkChanges);
+        Assert.Equal(1, keyNotifications);
+        Assert.True(order.Id > 0);
+        Assert.All(lines, line => Assert.True(line.Id > 0));
+        Assert.Empty(space.ModifiedObjects);
+        Assert.True((await space.CommitChangesAsync()).IsEmpty);
+        Assert.Equal(2L, Number("SELECT count(*) FROM \"DkOrder\""));
+        Assert.Equal(3L, Number("SELECT count(*) FROM \"DkLine\""));
+        Assert.Equal(1L, Number("SELECT count(*) FROM \"DkOrderTags\""));
+        Assert.Equal(2L, Number("SELECT count(*) FROM \"DkNote\""));
+        using var fresh = Open(model);
+        var savedPrior = fresh.GetObjectByKey<DkOrder>(existingId)!;
+        Assert.Equal("pending update", savedPrior.Code);
+        Assert.Equal(failure == "conflict" ? 3L : 2L, savedPrior.Version);
+        var stored = fresh.GetObjectByKey<DkOrder>(order.Id)!;
+        Assert.Equal(lines.Select(line => line.Id).Order(), stored.Lines.Select(line => line.Id).Order());
+        Assert.Equal(tag.Id, Assert.Single(stored.Tags).Id);
+
+        void Expire(object? sender, SpoCommittingEventArgs e) => clock.Advance(timeout);
+        static void Reject(object? sender, SpoCommittingEventArgs e) => throw new InvalidOperationException("stop this save");
+    }
+
+    [ConformanceTheory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task AnOuterRollbackMakesTheKeysPendingAgainAndALaterCommitWorks(bool async)

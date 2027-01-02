@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Frelis.SPO.Tests.Benchmarks;
 
-/// <summary>The EF Core side of the benchmarks maps the table FrankenSPO creates, so both do the same work.</summary>
+/// <summary>The EF Core side of the benchmarks maps the table Frelis SPO creates, so both do the same work.</summary>
 public sealed class EfCoreMappingTests
 {
     [Fact]

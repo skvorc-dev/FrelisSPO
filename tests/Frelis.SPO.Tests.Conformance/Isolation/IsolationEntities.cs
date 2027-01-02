@@ -20,7 +20,7 @@ public partial class IxDoc : SPOObject<int>
     [SpoAssociation("IxNote-Doc")] public partial SpoCollection<IxNote> Notes { get; }
 }
 
-/// <summary>A company-owned note with a Guid key, which FrankenSPO fills (a version-7 Guid, D-110 and the owner's rule).</summary>
+/// <summary>A company-owned note with a Guid key, which Frelis SPO fills (a version-7 Guid, D-110 and the owner's rule).</summary>
 [SpoCompanyOwned]
 [SpoEntity("4d9b2e61-8c3a-4f75-a1e0-6b2d8f4c3a03")]
 public partial class IxNote : SPOLiteObject<Guid>

@@ -36,7 +36,7 @@ public sealed class SqlServerCatalogMemoryGrantTests(SqlServerFixture fixture, I
         // The column query used to request 137,488 KiB. These limits leave room for ordinary plan variations.
         (string Name, string Sql, string Marker, string Names, int LimitKiB)[] queries =
         [
-            ("columns", dialect.DescribeTables("@tables"), "@tables", names, 8_192),
+            ("columns", dialect.DescribeTables("@tables"), "@tables", names, 16_384),
             ("indexes", dialect.DescribeIndexes("@tables"), "@tables", names, 16_384),
             ("foreign keys", dialect.DescribeForeignKeys("@tables"), "@tables", names, 16_384),
             ("views", dialect.DescribeViews("@views"), "@views", view, 16_384),

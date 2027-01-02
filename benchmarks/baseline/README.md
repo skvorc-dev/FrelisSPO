@@ -1,8 +1,8 @@
 # Benchmark baselines
 
 Reference summaries of the five standard scenarios, produced by `benchmarks/tools/gate_compare.py compare
---reference-only` from BenchmarkDotNet JSON reports. They record where FrankenSPO stood against EF Core and Dapper at a
-point in time. They are **not gated and not compared against**: the gate compares FrankenSPO with EF Core in the same run
+--reference-only` from BenchmarkDotNet JSON reports. They record where Frelis SPO stood against EF Core and Dapper at a
+point in time. They are **not gated and not compared against**: the gate compares Frelis SPO with EF Core in the same run
 (see [docs/benchmarks.md](../../docs/benchmarks.md)).
 
 - `before-276.md`: the commit before #276 (`081223b^`), with the earlier plain benchmark entity.
@@ -10,7 +10,7 @@ point in time. They are **not gated and not compared against**: the gate compare
 - `main-3f0b1af.md`: `main` after the typed connection path and the SQLite schema-check-once change: the five scenarios with change tracking by setters and the typed row path.
 - `main-ed6a086.md`: `main` after the statement cache: the get-by-key scenario before and after the statement cache, allocation only (the machine was loaded).
 - `main-fa94407.md`: `main` with the change that made Dapper methods read into the plain `BenchmarkRow` class instead of `BenchmarkItem`.
-- `main-3399edc.md`: the nightly of 2026-12-05 (FrankenSPO and hand-written data access only): the standard scenarios, the line-of-business get by
+- `main-3399edc.md`: the nightly of 2026-12-05 (Frelis SPO and hand-written data access only): the standard scenarios, the line-of-business get by
   key in three modes on SQLite and PostgreSQL, and the middle tier round trip. Superseded on the site by `main-8a8e2f1`.
 - `main-8a8e2f1/`: a full run of 2026-12-07 at commit `8a8e2f1`, Frelis SPO, Dapper, EF Core and hand-written ADO.NET on SQLite, the
   BenchmarkDotNet reports as they came out. Superseded on the site by `main-8a0236ce/`.

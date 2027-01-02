@@ -132,7 +132,7 @@ database for tests.
 ## The provider author contract
 
 These interfaces and their documented portable behavior form the provider contract. A provider can implement the public boxed
-row and portable query paths using its own storage engine. FrankenSPO adds an interface member only with a default implementation.
+row and portable query paths using its own storage engine. Frelis SPO adds an interface member only with a default implementation.
 A default must keep existing behavior or refuse a guarantee the provider cannot supply.
 
 | Public seam | Provider obligation |

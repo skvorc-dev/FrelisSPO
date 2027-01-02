@@ -3,7 +3,7 @@ using Frelis.SPO.Core.Query;
 
 namespace Frelis.SPO.Benchmarks;
 
-/// <summary>The FrankenSPO side of the line-of-business scenarios for one mode (card P1.F6.1). Each method does the work in the ObjectSpace it is given and returns what the scenario checks.</summary>
+/// <summary>The Frelis SPO side of the line-of-business scenarios for one mode (card P1.F6.1). Each method does the work in the ObjectSpace it is given and returns what the scenario checks.</summary>
 internal abstract class LobOps
 {
     public abstract void SeedOwner(ISpoObjectSpace space, int index, Guid? company);
