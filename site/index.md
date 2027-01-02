@@ -11,6 +11,7 @@ title: Frelis SPO — Modern ORM for .NET
 <section class="spo-hero">
 <div class="spo-hero-copy">
 <span class="spo-pill">Open Source · Early Development</span>
+<a href="https://github.com/skvorc-dev/FrelisSPO/pulls?q=is%3Apr+is%3Amerged" target="_blank" rel="noopener noreferrer" class="spo-pill">Reviewed by CodeRabbit ↗</a>
 
 # Frelis SPO
 

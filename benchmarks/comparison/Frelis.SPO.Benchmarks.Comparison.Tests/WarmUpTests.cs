@@ -38,7 +38,7 @@ public sealed class WarmUpTests
     {
         using var target = DatabaseTarget.Create(SqliteStorageMode.TempFile);
         SeedData.CreateSchemaAndSeed(target);
-        using var warm = new FrankenSpoSubject(SubjectLifecycle.ShortLived, TrackingMode.Tracked);
+        using var warm = new FrelisSpoSubject(SubjectLifecycle.ShortLived, TrackingMode.Tracked);
         warm.Initialize(target);
         Assert.NotNull(warm.GetByKeyHit(SeedData.HitKey));
 
@@ -50,7 +50,7 @@ public sealed class WarmUpTests
         }
 
         // A new model checks the schema and sees the missing table; the warm one must not look.
-        using var cold = new FrankenSpoSubject(SubjectLifecycle.ShortLived, TrackingMode.Tracked);
+        using var cold = new FrelisSpoSubject(SubjectLifecycle.ShortLived, TrackingMode.Tracked);
         cold.Initialize(target);
         Assert.ThrowsAny<Exception>(() => cold.GetByKeyHit(SeedData.HitKey));
         Assert.NotNull(warm.GetByKeyHit(SeedData.HitKey));
@@ -87,7 +87,7 @@ public sealed class WarmUpTests
             }
 
             SqliteConnection.ClearAllPools();
-            var open = Directory.EnumerateFiles("/proc/self/fd").Count(fd => File.ResolveLinkTarget(fd, returnFinalTarget: false)?.FullName == target.FilePath);
+            var open = Directory.EnumerateFiles("/proc/self/fd").Count(fd => PointsTo(fd, target.FilePath));
             if (open != 0)
             {
                 leaks.Add($"{id}: {open}");
@@ -95,6 +95,18 @@ public sealed class WarmUpTests
         }
 
         Assert.Empty(leaks);
+    }
+
+    private static bool PointsTo(string handle, string? path)
+    {
+        try
+        {
+            return File.ResolveLinkTarget(handle, returnFinalTarget: false)?.FullName == path;
+        }
+        catch (FileNotFoundException)
+        {
+            return false; // Another test closed this handle after the directory was listed.
+        }
     }
 
     private sealed class RecordingSubject(IComparisonSubject inner) : IComparisonSubject

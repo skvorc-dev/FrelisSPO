@@ -355,7 +355,7 @@ internal sealed class QueryFilterSeam
     }
 
     // The renderer matches fields by name (card P1.F10.6a), so a filter built for another entity would read the wrong columns. A filter
-    // over one of FrankenSPO's base classes (a rule on CreatedBy for every class) fits any entity whose table has its fields.
+    // over one of Frelis SPO's base classes (a rule on CreatedBy for every class) fits any entity whose table has its fields.
     private static void Check(ISpoQueryFilter source, SpoFilter filter, EntityInfo info)
     {
         if (BuiltFor(filter, info.Metadata.ClrName))

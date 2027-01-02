@@ -4,7 +4,7 @@
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
     <SupportedOSPlatformVersion>24</SupportedOSPlatformVersion>
-    <ApplicationId>dev.frankenspo.platforms</ApplicationId>
+    <ApplicationId>dev.frelisspo.platforms</ApplicationId>
     <RootNamespace>Frelis.SPO.Samples.Platforms.Phone</RootNamespace>
     <ApplicationVersion>1</ApplicationVersion>
     <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>

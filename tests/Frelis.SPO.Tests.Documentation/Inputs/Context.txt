@@ -38,6 +38,7 @@ internal abstract class ExampleContext
     protected IQueryable<DocsExamples.Product> selected = null!;
     protected IQueryable<DocsExamples.Product> query = null!;
     protected CancellationToken cancellationToken;
+    protected string[] args = [];
     protected CancellationToken ct;
     protected DateOnly today;
     protected DateOnly cutoff;

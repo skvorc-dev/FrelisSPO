@@ -265,7 +265,7 @@ internal static class SchemaBuilder
     }
 
     // Card P1.F20.7: the application's own integer column; nullable, since a row written before the first derived class holds NULL, and with no
-    // index of FrankenSPO's. The four names are checked here, whether the attribute or hand-written metadata gave them.
+    // index of Frelis SPO's. The four names are checked here, whether the attribute or hand-written metadata gave them.
     private static void AddLegacyTypeColumn(TableDraft draft, SpoLegacyTypeColumn legacy, int maxLength)
     {
         var column = Identifier(legacy.Column, maxLength);

@@ -248,7 +248,7 @@
     <value>Changes of a persistent property are not tracked</value>
   </data>
   <data name="SPO0042_Message" xml:space="preserve">
-    <value>Changes of '{0}.{1}' are not tracked and never saved: write a setter that calls SetPropertyValue for '{1}'</value>
+    <value>Changes of '{0}.{1}' are not tracked and never saved: write a setter that calls SetPropertyValue for '{1}'. Use nameof(Property) with the actual property name.</value>
   </data>
   <data name="SPO0054_Title" xml:space="preserve">
     <value>Lock on a hook that is not a server saving hook</value>

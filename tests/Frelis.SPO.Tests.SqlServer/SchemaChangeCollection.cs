@@ -19,7 +19,7 @@ namespace Frelis.SPO.Tests.SqlServer;
 /// (P1.F10.16), because its schema name is new. A class that runs migrations belongs here, the migration suites of tenant and
 /// company mode included.</para>
 /// <para>The application's connection (P1.F9.14): an open on the application's transaction reads the catalog inside it, the first time a
-/// model sees that database in that schema mode. SQL Server rolls the whole transaction of a deadlock victim back, so FrankenSPO cannot
+/// model sees that database in that schema mode. SQL Server rolls the whole transaction of a deadlock victim back, so Frelis SPO cannot
 /// repeat that read (<c>SqlServerSchemaInitializer</c> reports <c>SpoDeadlockException</c> at once) and a higher retry budget does not help.
 /// <c>ApplicationConnectionTests</c>, which does this on purpose, is therefore in this collection; a test elsewhere that only needs an
 /// ObjectSpace on a transaction first runs the check without one (<c>CheckSchemaOnApplicationConnection</c>).</para>

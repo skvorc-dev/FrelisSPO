@@ -1,12 +1,12 @@
 CREATE TABLE [dbo].[DeclaredDefaultItem] ([Id] int NOT NULL, [Amount] int NOT NULL CONSTRAINT [df_DeclaredDefaultItem_Amount] DEFAULT (44), CONSTRAINT [pk_DeclaredDefaultItem] PRIMARY KEY CLUSTERED ([Id]));
--- FrankenSPO migration script: stream 'app', version 1, 'DeclareInitialDefault', for SQL Server.
+-- Frelis SPO migration script: stream 'app', version 1, 'DeclareInitialDefault', for SQL Server.
 -- Scaffolded from the model for review. It writes no row to the migration history: Migrate records the migration when it applies it.
 SET XACT_ABORT ON;
 BEGIN TRANSACTION;
 SET LOCK_TIMEOUT 5000;
 CREATE TABLE [dbo].[DeclaredDefaultItem] ([Id] int NOT NULL, [Amount] int NOT NULL CONSTRAINT [df_DeclaredDefaultItem_Amount] DEFAULT (44), CONSTRAINT [pk_DeclaredDefaultItem] PRIMARY KEY CLUSTERED ([Id]));
 COMMIT TRANSACTION;
--- FrankenSPO migration script: stream 'app', version 2, 'ChangeDeclaredDefault', for SQL Server.
+-- Frelis SPO migration script: stream 'app', version 2, 'ChangeDeclaredDefault', for SQL Server.
 -- Scaffolded from the model for review. It writes no row to the migration history: Migrate records the migration when it applies it.
 SET XACT_ABORT ON;
 BEGIN TRANSACTION;

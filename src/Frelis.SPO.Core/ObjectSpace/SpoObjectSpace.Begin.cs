@@ -33,7 +33,8 @@ internal sealed partial class SpoObjectSpace
 
     private ValueTask ReleaseLostConnectionAsync(bool async)
     {
-        if (block is not null || (rare?.LostConnection ?? (HasClosedConnection ? opened : null)) is not { } lost)
+        // The open connection first: the noted one may be from an attempt that was already given back.
+        if (block is not null || (HasClosedConnection ? opened : rare?.LostConnection) is not { } lost)
             return ValueTask.CompletedTask;
         if (rare is not null)
             rare.LostConnection = null;

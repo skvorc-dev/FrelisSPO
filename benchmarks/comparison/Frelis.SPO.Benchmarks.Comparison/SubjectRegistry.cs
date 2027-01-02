@@ -10,9 +10,9 @@ public static class SubjectRegistry
     public static IReadOnlyList<Func<IComparisonSubject>> AllFactories { get; } =
     [
         static () => new AdoNetSubject(),
-        static () => new FrankenSpoSubject(SubjectLifecycle.ShortLived, TrackingMode.Tracked),
-        static () => new FrankenSpoSubject(SubjectLifecycle.ShortLived, TrackingMode.Untracked),
-        static () => new FrankenSpoSubject(SubjectLifecycle.LongLived, TrackingMode.Tracked),
+        static () => new FrelisSpoSubject(SubjectLifecycle.ShortLived, TrackingMode.Tracked),
+        static () => new FrelisSpoSubject(SubjectLifecycle.ShortLived, TrackingMode.Untracked),
+        static () => new FrelisSpoSubject(SubjectLifecycle.LongLived, TrackingMode.Tracked),
         static () => new EfCoreSubject(SubjectLifecycle.ShortLived, TrackingMode.Tracked),
         static () => new EfCoreSubject(SubjectLifecycle.ShortLived, TrackingMode.Untracked),
         static () => new EfCoreSubject(SubjectLifecycle.LongLived, TrackingMode.Tracked),

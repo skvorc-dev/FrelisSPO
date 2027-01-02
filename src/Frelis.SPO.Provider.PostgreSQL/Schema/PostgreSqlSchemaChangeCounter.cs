@@ -39,17 +39,17 @@ namespace Frelis.SPO.Provider.PostgreSQL.Schema;
 /// </remarks>
 internal static class PostgreSqlSchemaChangeCounter
 {
-    internal const string SchemaName = "frankenspo";
+    internal const string SchemaName = "frelis_spo";
     internal const string TableName = "schema_change_counter";
     internal const string FunctionName = "count_schema_change";
-    internal const string EndTrigger = "frankenspo_schema_change_end";
-    internal const string DropTrigger = "frankenspo_schema_change_drop";
+    internal const string EndTrigger = "frelis_spo_schema_change_end";
+    internal const string DropTrigger = "frelis_spo_schema_change_drop";
 
     /// <summary>
-    /// The MD5 of the body of <c>frankenspo.count_schema_change()</c> in <c>docs/sql/postgresql-schema-change-counter.sql</c>, without
+    /// The MD5 of the body of <c>frelis_spo.count_schema_change()</c> in <c>docs/sql/postgresql-schema-change-counter.sql</c>, without
     /// carriage returns. A function with another body is not the script's function, whatever its name; a test keeps both in step.
     /// </summary>
-    internal const string FunctionBodyHash = "392cc94eeb1b56b9096b89f0ffe28a5a";
+    internal const string FunctionBodyHash = "c9fca0d0de56682c1fd13c4920f9f341";
 
     /// <summary>The settings the script gives the function; without the pinned search path its names could be redirected.</summary>
     internal const string FunctionSettings = "search_path=pg_catalog, pg_temp";

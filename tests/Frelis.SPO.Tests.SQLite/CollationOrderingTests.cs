@@ -290,7 +290,7 @@ public sealed class CollationOrderingTests : IDisposable
 
     [Theory]
     [MemberData(nameof(MaliciousCollations))]
-    public void TheDialectRendersOnlyAFrankenSpoCollationName(string collation)
+    public void TheDialectRendersOnlyAFrelisSpoCollationName(string collation)
     {
         Assert.Throws<ArgumentException>(() => ((ISqlDialect)SqliteDialect.Instance).OrderingKey("\"Name\"", Text, false, collation));
 

@@ -699,8 +699,8 @@ public sealed partial class SpoMetadataGenerator : IIncrementalGenerator
         var indexes = isBaseClass || isNonPersistent ? [] : AnalyzeIndexes(symbol, displayName, classLocation, properties, associations, keyProperties, softDeleteOff, diagnostics, warnings, ct);
         var globalFilters = isBaseClass ? [] : AnalyzeGlobalFilters(symbol, displayName, classLocation, diagnostics, ct);
 
-        // D-84: the field numbers 1 to 999 belong to a FrankenSPO-owned class that applications may extend; an application class under one starts at 1000.
-        if (ancestors.FirstOrDefault(a => IsFrankenSpoOwned(a.Type, symbol)).Type is { } owned)
+        // D-84: the field numbers 1 to 999 belong to a Frelis SPO-owned class that applications may extend; an application class under one starts at 1000.
+        if (ancestors.FirstOrDefault(a => IsFrelisSpoOwned(a.Type, symbol)).Type is { } owned)
             foreach (var low in ownProperties.Where(p => p.Number < FirstExtensionFieldNumber))
                 warnings.Add(new(Diagnostics.LowFieldNumberUnderOwnedParent, classLocation, Args(low.Name, low.Number.ToString(), owned.ToDisplayString())));
 
@@ -757,9 +757,9 @@ public sealed partial class SpoMetadataGenerator : IIncrementalGenerator
         };
     }
 
-    // A class of FrankenSPO's own packages (an assembly named Frelis.SPO.*, never the one being compiled and never a test assembly) that
+    // A class of Frelis SPO's own packages (an assembly named Frelis.SPO.*, never the one being compiled and never a test assembly) that
     // applications may extend; it reserves the field numbers 1 to 999 (D-84).
-    internal static bool IsFrankenSpoOwned(INamedTypeSymbol parent, INamedTypeSymbol symbol) =>
+    internal static bool IsFrelisSpoOwned(INamedTypeSymbol parent, INamedTypeSymbol symbol) =>
         parent.ContainingAssembly is { Name: var name } assembly && !SymbolEqualityComparer.Default.Equals(assembly, symbol.ContainingAssembly)
         && FieldNumberPolicy.IsFrameworkAssembly(name);
 

@@ -16,7 +16,7 @@ internal static class TypeTable
     public const string Name = "spo_types";
 
     /// <summary>The migration stream Frelis SPO owns for this table.</summary>
-    public const string Stream = "frankenspo-types";
+    public const string Stream = "frelis-spo-types";
 
     public const string TypeId = "type_id";
     public const string TypeName = "name";

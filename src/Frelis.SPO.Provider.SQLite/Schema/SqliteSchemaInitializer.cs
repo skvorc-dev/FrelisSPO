@@ -174,7 +174,7 @@ internal static class SqliteSchemaInitializer
         return Convert.ToInt64(command.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture) == 0;
     }
 
-    // D-154: a text column must have the FrankenSPO collation the model declares, and one the model does not declare must not have one. Any other
+    // D-154: a text column must have the Frelis SPO collation the model declares, and one the model does not declare must not have one. Any other
     // collation an application gave a column of its own (NOCASE, RTRIM, a collation of its connection hook) is left as it was before.
     private static bool CollationMatches(SqliteConnection connection, string table, string column, SchemaColumn expected)
     {

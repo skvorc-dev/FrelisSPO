@@ -35,7 +35,7 @@ public partial class Customer : SPOBaseObject
 
 ## Retention policy rows per company
 
-The built-in schema stream `frankenspo-personal-data` creates `spo_retention_policy` and `spo_subject_state` automatically whenever the model has protected fields or `[SpoDataSubject]` classes.
+The built-in schema stream `frelis-spo-personal-data` creates `spo_retention_policy` and `spo_subject_state` automatically whenever the model has protected fields or `[SpoDataSubject]` classes.
 
 `sys.PersonalData.Policies` manages append-only retention policy rows:
 

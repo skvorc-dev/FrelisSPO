@@ -1,0 +1,16 @@
+namespace Frelis.SPO.Generated
+{
+    // Stands for the list the source generator writes for an assembly named Shop.
+    internal static class ShopMigrations
+    {
+        public static IReadOnlyList<SpoMigrationRegistration> All { get; } = [];
+    }
+}
+
+internal class RegisterExample
+{
+    private void Run()
+    {
+// block current
+    }
+}

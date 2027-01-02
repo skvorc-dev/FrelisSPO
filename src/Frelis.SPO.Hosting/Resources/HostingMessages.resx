@@ -75,7 +75,7 @@
     <comment>Error codes: SPO1139</comment>
   </data>
   <data name="ConnectionStringNameMissing" xml:space="preserve">
-    <value>The connection string that '{0}' names is not in ConnectionStrings (SPO1140). The name is not repeated here.</value>
+    <value>The connection string that '{0}' names is not in ConnectionStrings (SPO1140). The name is not repeated here. Add the matching entry under ConnectionStrings or correct the named setting.</value>
     <comment>Error codes: SPO1140</comment>
   </data>
   <data name="DatabaseMissing" xml:space="preserve">

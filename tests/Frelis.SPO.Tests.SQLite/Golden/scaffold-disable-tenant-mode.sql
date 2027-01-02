@@ -1,4 +1,4 @@
--- FrankenSPO migration script: stream 'app', version 3, 'DisableTenantMode', for SQLite.
+-- Frelis SPO migration script: stream 'app', version 3, 'DisableTenantMode', for SQLite.
 -- Scaffolded from the model for review. It writes no row to the migration history: Migrate records the migration when it applies it.
 -- This script loses data: it drops tables or columns.
 -- Needs SQLite 3.35.0 or later (SELECT sqlite_version()).

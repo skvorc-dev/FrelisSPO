@@ -23,7 +23,7 @@ internal static class KeyTable
     public const string Name = "spo_keys";
 
     /// <summary>The migration stream Frelis SPO owns for this table.</summary>
-    public const string Stream = "frankenspo-keys";
+    public const string Stream = "frelis-spo-keys";
 
     public const string TenantId = "tenant_id";
     public const string KeyId = "key_id";

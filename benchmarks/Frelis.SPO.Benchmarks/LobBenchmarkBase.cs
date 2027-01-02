@@ -9,7 +9,7 @@ namespace Frelis.SPO.Benchmarks;
 /// </summary>
 /// <remarks>
 /// Before the first measurement every method of a scenario runs once and its result is checked against what the data must give, so a scenario
-/// that reads or writes the wrong thing stops the run instead of producing a number. On a server only the FrankenSPO method runs (the
+/// that reads or writes the wrong thing stops the run instead of producing a number. On a server only the Frelis SPO method runs (the
 /// report mode of D-144; the other libraries are measured there by the comparison suite, step F13).
 /// </remarks>
 [MemoryDiagnoser]

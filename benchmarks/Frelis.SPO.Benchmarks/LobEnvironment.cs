@@ -93,7 +93,7 @@ public sealed class LobEnvironment : IDisposable
         {
             // The same storage as the other benchmarks: a Guid as lowercase text.
             builder.UseStorageFormats(new SpoStorageFormats { Guid = SpoGuidFormat.TextLower });
-            sqlitePath = Path.Combine(Path.GetTempPath(), $"frankenspo_lob_{mode}_{Guid.NewGuid():N}.db");
+            sqlitePath = Path.Combine(Path.GetTempPath(), $"frelis_spo_lob_{mode}_{Guid.NewGuid():N}.db");
             SqliteConnectionString = $"Data Source={sqlitePath}";
         }
         else if (provider == LobProvider.SqlServer)
@@ -168,7 +168,7 @@ public sealed class LobEnvironment : IDisposable
     /// <summary>The key of the item with <see cref="TargetValue"/>.</summary>
     public Guid TargetKey { get; private set; }
 
-    /// <summary>The FrankenSPO side of the scenarios for this mode.</summary>
+    /// <summary>The Frelis SPO side of the scenarios for this mode.</summary>
     internal LobOps Ops { get; }
 
     /// <summary>A new ObjectSpace of the mode's context.</summary>

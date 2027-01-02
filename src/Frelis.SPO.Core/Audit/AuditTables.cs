@@ -11,8 +11,8 @@ namespace Frelis.SPO.Core.Audit;
 /// </summary>
 internal static class AuditTables
 {
-    public const string Stream = "frankenspo-audit";
-    public const string ReadStream = "frankenspo-audit-reads";
+    public const string Stream = "frelis-spo-audit";
+    public const string ReadStream = "frelis-spo-audit-reads";
 
     public const string AuditName = "spo_audit";
     public const string ValueName = "spo_audit_value";
