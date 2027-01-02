@@ -72,7 +72,7 @@ internal sealed partial class SpoObjectSpace
 
                 var references = new List<(EntityInfo Target, object Key)>();
                 var sets = set is null ? null : BulkTranslator.Sets(set, info, model.FindEntity, references);
-                // D-135: FrankenSPO never writes a column the database fills, in a set statement either.
+                // D-135: Frelis SPO never writes a column the database fills, in a set statement either.
                 if (sets is not null && sets.Any(a => info.Table.Columns.Any(c => c.IsDatabaseFilled && c.Name == a.Column)))
                     throw new SpoObjectSpaceException(SpoObjectSpaceException.BulkRefused, CoreMessages.ObjectSpaceBulkRefused(info.Metadata.ClrName, "database value"));
                 if (sets is not null)
@@ -216,7 +216,7 @@ internal sealed partial class SpoObjectSpace
                     if (association.IsAggregated)
                         throw Refused("owned objects");
                 }
-            // What FrankenSPO writes on a file row, and the media type, which a commit keeps within the type detected from the content
+            // What Frelis SPO writes on a file row, and the media type, which a commit keeps within the type detected from the content
             // (the generic type is within every one).
             if (isFile && (IsFileSystemField(property.Number)
                 || (property.Number == MimeTypeNumber && !(assignment.Value is BulkConstant { Value: string type } && Files.ContentSniffer.MayBeRenamed(type, null)))))

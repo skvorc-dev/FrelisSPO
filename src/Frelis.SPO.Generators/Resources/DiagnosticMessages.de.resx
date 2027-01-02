@@ -134,7 +134,7 @@
     <value>Abstrakte Entitätsklasse ohne abgeleitete Klasse</value>
   </data>
   <data name="SPO0012_Message" xml:space="preserve">
-    <value>'{0}' ist eine abstrakte [SpoEntity]-Klasse, und in dieser Kompilierung leitet keine Klasse von ihr ab; abgeleitete Klassen können in einer anderen Assembly liegen, sonst wird die Klasse nie gespeichert. Ergänzen Sie eine konkrete zugeordnete Entität oder entfernen Sie [SpoEntity], wenn die Klasse nur eine gemeinsame Basis ist.</value>
+    <value>'{0}' ist eine abstrakte [SpoEntity]-Klasse, und in dieser Kompilierung leitet keine Klasse von ihr ab; abgeleitete Klassen können in einer anderen Assembly liegen, sonst wird die Klasse nie gespeichert. Fügen Sie eine konkrete, zugeordnete abgeleitete Entität hinzu oder entfernen Sie [SpoEntity], wenn die Klasse nur eine gemeinsame Basis ist.</value>
   </data>
   <data name="SPO0013_Title" xml:space="preserve">
     <value>Entitätsmitglied verdeckt ein Basismitglied</value>
@@ -230,7 +230,7 @@
     <value>Zwei Migrationen eines Stroms haben dieselbe Version</value>
   </data>
   <data name="SPO0038_Message" xml:space="preserve">
-    <value>Die Migration '{0}' wiederholt die Version {2} des Stroms '{1}'; eine Version ist innerhalb ihres Stroms eindeutig. Wählen Sie eine freie Version im selben Stream und aktualisieren Sie After-Abhängigkeiten auf diese Version.</value>
+    <value>Die Migration '{0}' wiederholt die Version {2} des Stroms '{1}'; eine Version ist innerhalb ihres Stroms eindeutig. Wählen Sie eine freie Version im selben Stream und aktualisieren Sie die After-Abhängigkeiten, die auf die bisherige Version verweisen.</value>
   </data>
   <data name="SPO0039_Title" xml:space="preserve">
     <value>[SpoEnumFormat] ist für diese Eigenschaft ungültig</value>
@@ -248,7 +248,7 @@
     <value>Änderungen einer persistenten Eigenschaft werden nicht verfolgt</value>
   </data>
   <data name="SPO0042_Message" xml:space="preserve">
-    <value>Änderungen an '{0}.{1}' werden nicht verfolgt und nie gespeichert: Schreiben Sie einen Setter, der SetPropertyValue für '{1}' aufruft</value>
+    <value>Änderungen an '{0}.{1}' werden nicht verfolgt und nie gespeichert: Schreiben Sie einen Setter, der SetPropertyValue für '{1}' aufruft. Verwenden Sie nameof(Property) mit dem tatsächlichen Eigenschaftsnamen.</value>
   </data>
   <data name="SPO0054_Title" xml:space="preserve">
     <value>Lock auf einem Hook, der kein serverseitiger Speicher-Hook ist</value>
@@ -587,7 +587,7 @@
     <value>CommitChanges läuft bei jedem Durchlauf einer Schleife</value>
   </data>
   <data name="SPO0090_Message" xml:space="preserve">
-    <value>'{0}' wird im Rumpf einer Schleife aufgerufen, sodass jeder Durchlauf eine Transaktion und einen Lauf der Hooks bedeutet; ändern Sie die Objekte in der Schleife und speichern Sie einmal danach, oder führen Sie die Schleife in einem ExecuteInTransaction-Block aus</value>
+    <value>'{0}' wird im Rumpf einer Schleife aufgerufen, sodass jeder Durchlauf eine Transaktion und einen Lauf der Hooks bedeutet; ändern Sie die Objekte in der Schleife und führen Sie danach genau einen Commit aus, oder führen Sie die Schleife in einem ExecuteInTransaction-Block aus</value>
   </data>
   <data name="SPO0091_Title" xml:space="preserve">
     <value>Die Definition einer Server-Mode-Sammlung seitet oder materialisiert die Abfrage</value>
@@ -722,13 +722,13 @@
     <value>ein Datensatz nennt nicht jeden Schlüssel seiner Art</value>
   </data>
   <data name="SPO0097_ReasonId" xml:space="preserve">
-    <value>die 'ID' eines Entitätsdatensatzes ist keine GUID oder nicht 'clr:' + ein Klassenname</value>
+    <value>die ID ('id') eines Entitätsdatensatzes ist keine GUID oder nicht 'clr:' + ein Klassenname</value>
   </data>
   <data name="SPO0097_ReasonNumber" xml:space="preserve">
-    <value>die 'Nummer' eines Felddatensatzes ist keine positive ganze Zahl</value>
+    <value>die Feldnummer ('number') eines Felddatensatzes ist keine positive ganze Zahl</value>
   </data>
   <data name="SPO0097_ReasonStatus" xml:space="preserve">
-    <value>der 'Status' eines Datensatzes ist nicht 'active' oder 'retired'</value>
+    <value>der Status ('status') eines Datensatzes ist nicht 'active' oder 'retired'</value>
   </data>
   <data name="SPO0097_ReasonDate" xml:space="preserve">
     <value>ein Datum ist nicht die genaue Form 'yyyy-MM-dd'</value>
@@ -1061,7 +1061,7 @@
     <value>Ganzzahl-Arithmetik im Alias bleibt nicht nachweislich im 32-Bit-int-Bereich</value>
   </data>
   <data name="SPO0168_Message" xml:space="preserve">
-    <value>Der Alias '{0}.{1}' führt '{2}' aus, dessen Ganzzahlergebnis nicht nachweislich im 32-Bit-'int'-Bereich bleibt; C# läuft über, Datenbanken melden einen Fehler. Verwenden Sie begrenzte Operanden oder verschieben Sie die Arithmetik aus dem SQL-Alias.</value>
+    <value>Der Alias '{0}.{1}' führt '{2}' aus, dessen Ganzzahlergebnis nicht nachweislich im 32-Bit-'int'-Bereich bleibt; C# behält beim Überlauf nur die unteren Bits, Datenbanken melden einen Fehler. Verwenden Sie begrenzte Operanden oder verschieben Sie die Arithmetik aus dem SQL-Alias.</value>
   </data>
   <data name="SPO0169_Title" xml:space="preserve">
     <value>Arithmetik auf 64-Bit-long ist in einem Alias nicht zulässig</value>
@@ -1160,7 +1160,7 @@
     <value>'{0}' trägt [SpoDatabaseValue], was zusammen mit {1} nicht erlaubt ist. Entfernen Sie [SpoDatabaseValue] oder verschieben Sie es auf einen gespeicherten schreibgeschützten Skalar ohne die kollidierende Option.</value>
   </data>
   <data name="SPO0187_Title" xml:space="preserve">
-    <value>Ein Datenbankwert braucht eine geschützte Eigenschaft nur mit Getter</value>
+    <value>Ein Datenbankwert braucht eine Eigenschaft, die nur einen Getter hat, der GetPropertyValue verwendet</value>
   </data>
   <data name="SPO0187_Message" xml:space="preserve">
     <value>'{0}' trägt [SpoDatabaseValue] und benötigt eine Eigenschaft nur mit Getter und [SpoField]. Der Getter verwendet GetPropertyValue mit dem Hintergrundfeld</value>

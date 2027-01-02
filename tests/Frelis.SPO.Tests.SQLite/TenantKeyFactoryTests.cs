@@ -49,7 +49,7 @@ public sealed class TenantKeyFactoryTests
         var second = await factory.CreateTenantKeysAsync(Guid.Empty);
 
         Assert.Equal(32, first.Length);
-        // Nothing was kept: FrankenSPO never holds a root it was not told to store, so a second call makes another one.
+        // Nothing was kept: Frelis SPO never holds a root it was not told to store, so a second call makes another one.
         Assert.NotEqual(first, second);
     }
 

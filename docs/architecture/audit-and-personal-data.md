@@ -265,7 +265,7 @@ goes through the value codec. A destroyed key makes opening the content `SPO1422
 | Kind | 1 company, 2 privacy, 3 retention, 4 unattributed, 5 search, 6 person |
 | Owner | The rest of the associated data, UTF-8: empty for a purpose key of the tenant; the company id as text for a company key and a purpose key of a company; for a person key the subject's entity id, a colon and the row key text as above |
 
-A key is 32 random bytes. The table `spo_keys` (application table prefix, stream `frankenspo-keys`) holds per tenant
+A key is 32 random bytes. The table `spo_keys` (application table prefix, stream `frelis-spo-keys`) holds per tenant
 the key id (a version-7 `Guid`), kind, owner, parent key id, wrapped bytes, state (1 active, 2 retired, 3 destroyed),
 creation time and, for a destroyed key, its time and reason; the wrapped bytes of a destroyed key are removed. A unique
 index allows one active key per tenant, owner and kind. The tenant is an ordinary column of the table (the empty id
@@ -276,7 +276,7 @@ of a company hang under the company key, all others under the root. The root key
 
 | Part | Content |
 |---|---|
-| Table | `spo_tenant_keys` (application table prefix, stream `frankenspo-tenant-keys`), one row per tenant (the empty id without tenant mode): tenant id, `root_form`, `root_key`, `keys_version`, creation time |
+| Table | `spo_tenant_keys` (application table prefix, stream `frelis-spo-tenant-keys`), one row per tenant (the empty id without tenant mode): tenant id, `root_form`, `root_key`, `keys_version`, creation time |
 | `root_form` | 0 no root stored (the provider is elsewhere; the row only counts versions), 1 the root as it is, 2 the root wrapped under a server key |
 | Wrapped root | The same layout as a wrapped key, under the 32-byte server key; associated data as for a key with the empty key id, the empty parent id, kind 0 and the owner `root` |
 | `keys_version` | Raised in the transaction of every change that makes a cached key wrong (destroying a key); other instances compare it at most once per interval |

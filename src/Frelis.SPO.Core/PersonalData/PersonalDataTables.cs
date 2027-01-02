@@ -13,7 +13,7 @@ namespace Frelis.SPO.Core.PersonalData;
 internal static class PersonalDataTables
 {
     /// <summary>The migration stream Frelis SPO owns for these tables.</summary>
-    public const string Stream = "frankenspo-personal-data";
+    public const string Stream = "frelis-spo-personal-data";
 
     /// <summary>Unprefixed name of the append-only retention policy table.</summary>
     public const string PolicyName = "spo_retention_policy";

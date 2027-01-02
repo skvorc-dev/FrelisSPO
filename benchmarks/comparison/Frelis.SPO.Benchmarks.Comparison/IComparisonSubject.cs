@@ -20,7 +20,7 @@ public interface IComparisonSubject : IDisposable
     /// <summary>Change-tracking mode measured by this subject.</summary>
     TrackingMode Tracking { get; }
 
-    /// <summary>Pinned package version (or <c>project</c> for FrankenSPO).</summary>
+    /// <summary>Pinned package version (or <c>project</c> for Frelis SPO).</summary>
     string PackageVersion { get; }
 
     /// <summary>Official product documentation URL whose recommended pattern this adapter follows.</summary>

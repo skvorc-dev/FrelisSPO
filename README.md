@@ -7,6 +7,7 @@
   <a href="https://github.com/skvorc-dev/FrelisSPO/actions/workflows/ci.yml"><img src="https://github.com/skvorc-dev/FrelisSPO/actions/workflows/ci.yml/badge.svg?branch=main" alt="Databases and packages"/></a>
   <a href="https://spo.frelis.dev/"><img src="https://github.com/skvorc-dev/FrelisSPO/actions/workflows/pages.yml/badge.svg?branch=main" alt="Documentation"/></a>
   <a href="https://github.com/skvorc-dev/FrelisSPO/releases"><img src="https://img.shields.io/github/v/release/skvorc-dev/FrelisSPO?include_prereleases&amp;label=release" alt="Latest release"/></a>
+  <a href="https://coderabbit.ai"><img src="https://img.shields.io/coderabbit/prs/github/skvorc-dev/FrelisSPO?label=Reviewed%20by%20CodeRabbit&amp;logo=coderabbit" alt="Pull requests reviewed by CodeRabbit"/></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"/></a>
 </p>
 
@@ -27,6 +28,7 @@ there as `nuget.config`:
 ```xml
 <configuration>
   <packageSources>
+    <clear />
     <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
     <add key="frelis" value="./frelis-packages" />
   </packageSources>

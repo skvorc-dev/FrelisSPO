@@ -1,6 +1,6 @@
 namespace Frelis.SPO.Benchmarks;
 
-// Plain row class with the same columns as BenchmarkItem, so Dapper does not pay for FrankenSPO's setter change tracking (P1.F6a.1).
+// Plain row class with the same columns as BenchmarkItem, so Dapper does not pay for Frelis SPO's setter change tracking (P1.F6a.1).
 public sealed class BenchmarkRow
 {
     public Guid Id { get; set; }

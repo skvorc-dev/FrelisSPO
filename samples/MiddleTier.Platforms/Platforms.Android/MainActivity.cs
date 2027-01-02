@@ -6,8 +6,8 @@ using Frelis.SPO.Samples.Platforms;
 namespace Frelis.SPO.Samples.Platforms.Phone;
 
 /// <summary>Runs the round trip once and shows the result; the server address comes from the intent extra <c>server</c>
-/// (<c>adb shell am start -n dev.frankenspo.platforms/.MainActivity --es server http://192.0.2.10:5080/spo/</c>), else the emulator's host.</summary>
-[Activity(Name = "dev.frankenspo.platforms.MainActivity", Label = "SPO platforms", MainLauncher = true, Exported = true)]
+/// (<c>adb shell am start -n dev.frelisspo.platforms/.MainActivity --es server http://192.0.2.10:5080/spo/</c>), else the emulator's host.</summary>
+[Activity(Name = "dev.frelisspo.platforms.MainActivity", Label = "SPO platforms", MainLauncher = true, Exported = true)]
 public sealed class MainActivity : Activity
 {
     protected override async void OnCreate(Bundle? savedInstanceState)

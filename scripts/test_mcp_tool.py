@@ -12,7 +12,7 @@ from pathlib import Path
 
 LEGACY = "2025-11-25"
 MODERN = "2026-07-28"
-CLIENT = {"name": "frankenspo-package-check", "version": "1.0"}
+CLIENT = {"name": "frelis-spo-package-check", "version": "1.0"}
 META_PREFIX = "io.modelcontextprotocol/"
 TOOL_NAMES = {
     "search_docs", "fetch_doc", "list_model", "next_field_number", "new_entity_id", "validate_model",
@@ -91,7 +91,7 @@ class McpToolTests(unittest.TestCase):
             modern_request("discover", "server/discover"),
             modern_request("list", "tools/list"),
             modern_request("fetch", "tools/call", {"name": "fetch_doc", "arguments": {"page": "middle-tier"}}),
-            modern_request("empty", "tools/call", {"name": "search_docs", "arguments": {"query": "frankenspo-no-such-topic"}}),
+            modern_request("empty", "tools/call", {"name": "search_docs", "arguments": {"query": "frelis-spo-no-such-topic"}}),
         ])
         self.assertEqual([MODERN], discovery["result"]["supportedVersions"])
         for reply in (discovery, listing):
@@ -363,7 +363,7 @@ class McpToolTests(unittest.TestCase):
         ]
         overloaded, ping = self.exchange([self.model_call(1, "query_sql"), modern_request(2, "ping")],
                                          [*args, "McpFixtures.PreviewQueries::Overloaded"])
-        # The fixture query is not a FrankenSPO query, so reaching that refusal proves the method was selected and run.
+        # The fixture query is not a Frelis SPO query, so reaching that refusal proves the method was selected and run.
         self.assertIn("LINQ query from the supplied ObjectSpace", self.model_result(overloaded, is_error=True)["message"])
         self.assertEqual(2, ping["id"])
         generic, = self.exchange([self.model_call(1, "query_sql")], [*args, "McpFixtures.PreviewQueries::GenericOnly"])

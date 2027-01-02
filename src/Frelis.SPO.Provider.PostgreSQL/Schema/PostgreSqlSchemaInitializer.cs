@@ -261,7 +261,7 @@ internal static class PostgreSqlSchemaInitializer
     }
 
     // The differences of one existing table, in model order: columns, then the key, then extra columns by name (CHK-01).
-    // The type text the catalog query reports for a model column: with its FrankenSPO collation when it declares one (D-154).
+    // The type text the catalog query reports for a model column: with its Frelis SPO collation when it declares one (D-154).
     private static string ExpectedType(PostgreSqlDialect dialect, SchemaColumn column) =>
         PostgreSqlCollations.NameOf(column) is { } collation ? $"{dialect.ColumnType(column)} COLLATE \"{collation}\"" : dialect.ColumnType(column);
 

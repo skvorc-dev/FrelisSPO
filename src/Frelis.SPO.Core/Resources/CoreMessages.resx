@@ -94,7 +94,7 @@
     <comment>Error codes: SPO1088</comment>
   </data>
   <data name="ObjectSpaceConcurrencyConflict" xml:space="preserve">
-    <value>Saving '{0}' failed: the row was changed or deleted elsewhere since it was read (SPO1017). Nothing was saved; reload the entity and try again.</value>
+    <value>Saving '{0}' failed: the row was changed or deleted elsewhere since it was read (SPO1017). Nothing was saved. Check whether the row still exists. If it does, reload it and reconcile the changes before retrying.</value>
     <comment>Error codes: SPO1017</comment>
   </data>
   <data name="ObjectSpaceKeyAlreadyTracked" xml:space="preserve">
@@ -154,7 +154,7 @@
     <comment>Error codes: SPO1012</comment>
   </data>
   <data name="QueryNotSupported" xml:space="preserve">
-    <value>The query uses '{0}', which is not supported.</value>
+    <value>The query uses '{0}', which is not supported. Rewrite the query in a supported form.</value>
   </data>
   <data name="QuerySavedFilterNotSupported" xml:space="preserve">
     <value>'{0}' is not supported in a saved filter (SpoFilter) (SPO1013). A query's own Where may accept it.</value>
@@ -261,7 +261,7 @@
     <comment>Error codes: SPO1035</comment>
   </data>
   <data name="DecimalNotRepresentable" xml:space="preserve">
-    <value>Column '{1}' of table '{0}' got a decimal with more fraction or integer digits than its [SpoPrecision] allows. It is never rounded; nothing was written.</value>
+    <value>Column '{1}' of table '{0}' got a decimal with more fraction or integer digits than its [SpoPrecision] allows. It is never rounded; nothing was written. Use no more fractional digits than the scale and no more integer digits than the precision minus the scale.</value>
     <comment>Error codes: SPO1039</comment>
   </data>
   <data name="ModelDecimalScaledIntegerNeedsPrecision" xml:space="preserve">
@@ -390,7 +390,7 @@
     <comment>Error codes: SPO1131</comment>
   </data>
   <data name="ModelDataLayerOpenFailed" xml:space="preserve">
-    <value>The data layer '{0}' could not open or activate its database through its setting '{1}' (SPO1132); the driver reported {2}. The driver's exception is the inner exception. This message never contains the connection string.</value>
+    <value>The data layer '{0}' could not open or activate its database through its setting '{1}' (SPO1132); the driver reported {2}. The driver's exception is the inner exception. This message never contains the connection string. Check the named setting and that the application can reach the database or open its file.</value>
     <comment>Error codes: SPO1132</comment>
   </data>
   <data name="DefaultDataLayer" xml:space="preserve">
@@ -930,7 +930,7 @@
     <comment>Error codes: SPO1384</comment>
   </data>
   <data name="AuditAccessDenied" xml:space="preserve">
-    <value>Audit operation '{0}' is denied (SPO1385): no ISpoAuditAccess granted the required permission, or a system ObjectSpace is required.</value>
+    <value>Audit operation '{0}' is denied (SPO1385): no ISpoAuditAccess granted the required permission, the context has no user ID, or a system ObjectSpace is required.</value>
     <comment>Error codes: SPO1385</comment>
   </data>
   <data name="AuditNotEnabled" xml:space="preserve">

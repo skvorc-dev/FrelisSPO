@@ -155,7 +155,7 @@ public sealed class DatabaseTarget : IDisposable
             return new DatabaseTarget(ComparisonProvider.Sqlite, storageMode, connectionString, null, sentinel);
         }
 
-        var path = Path.Combine(Path.GetTempPath(), $"frankenspo_comp_{Guid.NewGuid():N}.db");
+        var path = Path.Combine(Path.GetTempPath(), $"frelis_spo_comp_{Guid.NewGuid():N}.db");
         var fileConnectionString = $"Data Source={path};Pooling=True";
         SqliteFileDurability.Register(path, storageMode);
         return new DatabaseTarget(ComparisonProvider.Sqlite, storageMode, fileConnectionString, path, null);

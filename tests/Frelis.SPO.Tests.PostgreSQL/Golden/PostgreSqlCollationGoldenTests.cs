@@ -35,7 +35,7 @@ public sealed class PostgreSqlCollationGoldenTests
     [InlineData("C")]
     [InlineData("spo_xx_nope")]
     [InlineData("SPO_HR_HR")]
-    public void TheDialectRendersOnlyAFrankenSpoCollationName(string collation) =>
+    public void TheDialectRendersOnlyAFrelisSpoCollationName(string collation) =>
         Assert.Throws<ArgumentException>(() => ((ISqlDialect)PostgreSqlDialect.Instance).OrderingKey("\"Name\"",
             new Frelis.SPO.Abstractions.Schema.SchemaColumn("Name", Frelis.SPO.Abstractions.Schema.SpoStorageType.String, false), false, collation));
 }

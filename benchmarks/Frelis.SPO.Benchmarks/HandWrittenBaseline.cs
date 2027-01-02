@@ -4,7 +4,7 @@ namespace Frelis.SPO.Benchmarks;
 
 /// <summary>
 /// The hand-written data access of the get-by-key ratio (D-105 (7), card P1.F6.1): plain ADO.NET on SQLite, a new connection and command per
-/// call, parameters, ordinal reads, the same SQL shape as FrankenSPO's statement (the key and the mode's restriction in the WHERE clause).
+/// call, parameters, ordinal reads, the same SQL shape as Frelis SPO's statement (the key and the mode's restriction in the WHERE clause).
 /// It is the floor a library is measured against, not a competitor: it maps nothing and tracks nothing.
 /// </summary>
 internal sealed class HandWrittenBaseline

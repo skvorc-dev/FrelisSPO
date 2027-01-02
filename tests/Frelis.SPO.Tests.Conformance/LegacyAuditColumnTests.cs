@@ -165,7 +165,7 @@ public abstract class LegacyAuditColumnTests(ProviderFixture fixture) : Conforma
     }
 
     [ConformanceFact]
-    public void AnInsertOfFrankenSpoFillsTheColumnsAsAlways()
+    public void AnInsertOfFrelisSpoFillsTheColumnsAsAlways()
     {
         var model = Model<LaItemModule>();
         using var space = Db.OpenObjectSpace(model, SpoExecutionContext.Create(static b => b.UserId = "ana"));

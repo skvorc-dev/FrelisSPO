@@ -72,7 +72,7 @@ public sealed class SpoSecurityContext : ISpoExecutionContext, ISpoApplicationIt
     public bool TryGetItem<T>(string key, out T? value)
     {
         ArgumentNullException.ThrowIfNull(key);
-        // FrankenSPO's one item of a sealed context: the built-in user's key, which the commit stamps and SpoFilterContext.UserKey reads. It is
+        // Frelis SPO's one item of a sealed context: the built-in user's key, which the commit stamps and SpoFilterContext.UserKey reads. It is
         // answered from the handle only, never from the application items.
         object? stored = string.Equals(key, SpoExecutionContext.UserKeyItem, StringComparison.Ordinal)
             ? Handle.UserKey

@@ -9,12 +9,12 @@ using var factory = SpoDataLayers.Create(layers =>
 Guid noteId;
 using (var write = factory.CreateObjectSpace())
 {
-    var note = write.CreateObject<Note>();
+    var note = write.CreateObject<TextNote>();
     note.Text = "Your first note";
     write.CommitChanges();
     noteId = note.Id;
 }
 
 using var read = factory.CreateObjectSpace();
-var saved = read.GetObjectByKey<Note>(noteId) ?? throw new InvalidOperationException("The saved note was not found.");
+var saved = read.GetObjectByKey<TextNote>(noteId) ?? throw new InvalidOperationException("The saved note was not found.");
 Console.WriteLine($"Saved and reloaded: {saved.Text}");

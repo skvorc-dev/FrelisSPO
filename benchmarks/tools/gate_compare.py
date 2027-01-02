@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""EF Core speed gate (D-96, D-108): compare FrankenSPO with EF Core from BenchmarkDotNet JSON reports.
+"""EF Core speed gate (D-96, D-108): compare Frelis SPO with EF Core from BenchmarkDotNet JSON reports.
 
 Python standard library only. Subcommands:
 
   slower  RESULTS_DIR [--scenarios standard|lob|all]
-      Print, one per line, the scenario classes in which FrankenSPO's median is slower than EF Core's.
+      Print, one per line, the scenario classes in which Frelis SPO's median is slower than EF Core's.
       The workflow reruns exactly these classes once.
 
   crashed RESULTS_DIR
@@ -21,7 +21,7 @@ Python standard library only. Subcommands:
       With --report-only the table keeps the verdict of each case ("ahead" or "behind" EF Core) and the exit code is 0
       whatever the table shows, also for a missing scenario or method (the PostgreSQL run, D-144, which has no EF Core).
       --scenarios chooses the classes: the five standard ones of the gate (default), the line-of-business ones (card
-      P1.F6.1), or both. A scenario with a HandWritten method (get by key) also shows FrankenSPO / HandWritten; with
+      P1.F6.1), or both. A scenario with a HandWritten method (get by key) also shows Frelis SPO / HandWritten; with
       --hand-written-limit 2 a gated run fails when a case is more than twice the hand-written ADO.NET time (D-105 (7)).
 """
 
@@ -57,12 +57,12 @@ SCENARIO_SETS = {
     "lob": LOB_SCENARIOS,
     "all": SCENARIOS + LOB_SCENARIOS,
 }
-FRANKENSPO = "FrankenSPO"
+FRELIS_SPO = "FrelisSPO"
 EFCORE = "EFCore"
 DAPPER = "Dapper"
 HANDWRITTEN = "HandWritten"
 
-# FrankenSPO may be at most 5 % slower than EF Core. Compared as integers (median * 100 > other * 105) so that
+# Frelis SPO may be at most 5 % slower than EF Core. Compared as integers (median * 100 > other * 105) so that
 # a ratio of exactly 1.05 is never misjudged by floating-point rounding.
 MARGIN_PERCENT = 5
 
@@ -172,9 +172,9 @@ def load_cases(results_dir: str | Path) -> dict[tuple[str, str], Case]:
     return cases
 
 
-def is_slower(frankenspo: float, other: float, percent: int = 0) -> bool:
-    """True when frankenspo is more than `percent` % slower than other."""
-    return frankenspo * 100 > other * (100 + percent)
+def is_slower(frelis_spo: float, other: float, percent: int = 0) -> bool:
+    """True when frelis_spo is more than `percent` % slower than other."""
+    return frelis_spo * 100 > other * (100 + percent)
 
 
 def ratio(numerator: float, denominator: float) -> float:
@@ -182,16 +182,16 @@ def ratio(numerator: float, denominator: float) -> float:
 
 
 def missing_methods(case: Case) -> list[str]:
-    return [m for m in (FRANKENSPO, EFCORE) if m not in case.medians]
+    return [m for m in (FRELIS_SPO, EFCORE) if m not in case.medians]
 
 
 def slower_scenarios(cases: dict[tuple[str, str], Case], scenarios: tuple[str, ...] = SCENARIOS) -> list[str]:
-    """Scenario classes with at least one case in which FrankenSPO is slower than EF Core (in the order of `scenarios`)."""
+    """Scenario classes with at least one case in which Frelis SPO is slower than EF Core (in the order of `scenarios`)."""
     result = []
     for scenario in scenarios:
         for case in cases.values():
             if case.scenario == scenario and not missing_methods(case) and is_slower(
-                case.medians[FRANKENSPO], case.medians[EFCORE]
+                case.medians[FRELIS_SPO], case.medians[EFCORE]
             ):
                 result.append(scenario)
                 break
@@ -229,8 +229,8 @@ def evaluate(
                 rows.append(Row(case, None, None, None, "FAIL", "result missing"))
                 continue
 
-            first_ratio = ratio(case.medians[FRANKENSPO], case.medians[EFCORE])
-            if not is_slower(case.medians[FRANKENSPO], case.medians[EFCORE]):
+            first_ratio = ratio(case.medians[FRELIS_SPO], case.medians[EFCORE])
+            if not is_slower(case.medians[FRELIS_SPO], case.medians[EFCORE]):
                 verdict = "REFERENCE" if reference_only else "PASS"
                 rows.append(Row(case, first_ratio, None, case, verdict, "not slower than EF Core"))
                 continue
@@ -240,7 +240,7 @@ def evaluate(
                 if again is None or missing_methods(again):
                     rows.append(Row(case, first_ratio, None, case, "REFERENCE", "slower than EF Core in the first run"))
                 else:
-                    rerun_ratio = ratio(again.medians[FRANKENSPO], again.medians[EFCORE])
+                    rerun_ratio = ratio(again.medians[FRELIS_SPO], again.medians[EFCORE])
                     rows.append(Row(case, first_ratio, rerun_ratio, again, "REFERENCE", "slower in the first run, rerun shown"))
                 continue
 
@@ -251,8 +251,8 @@ def evaluate(
                 rows.append(Row(case, first_ratio, None, None, "FAIL", "no rerun result"))
                 continue
 
-            rerun_ratio = ratio(again.medians[FRANKENSPO], again.medians[EFCORE])
-            if is_slower(again.medians[FRANKENSPO], again.medians[EFCORE], MARGIN_PERCENT):
+            rerun_ratio = ratio(again.medians[FRELIS_SPO], again.medians[EFCORE])
+            if is_slower(again.medians[FRELIS_SPO], again.medians[EFCORE], MARGIN_PERCENT):
                 text = f"{case.label}: {format_percent(rerun_ratio)} slower than EF Core after the rerun (limit {MARGIN_PERCENT} %)"
                 problems.append(text)
                 rows.append(Row(case, first_ratio, rerun_ratio, again, "FAIL", f"{format_percent(rerun_ratio)} slower after the rerun"))
@@ -262,9 +262,9 @@ def evaluate(
     if hand_written_limit is not None:
         for row in rows:
             medians = (row.decisive or row.case).medians
-            if HANDWRITTEN in medians and FRANKENSPO in medians and ratio(medians[FRANKENSPO], medians[HANDWRITTEN]) > hand_written_limit:
+            if HANDWRITTEN in medians and FRELIS_SPO in medians and ratio(medians[FRELIS_SPO], medians[HANDWRITTEN]) > hand_written_limit:
                 problems.append(
-                    f"{row.case.label}: {ratio(medians[FRANKENSPO], medians[HANDWRITTEN]):.2f}x the hand-written ADO.NET time "
+                    f"{row.case.label}: {ratio(medians[FRELIS_SPO], medians[HANDWRITTEN]):.2f}x the hand-written ADO.NET time "
                     f"(limit {hand_written_limit:g}x)"
                 )
 
@@ -292,17 +292,17 @@ def render(rows: list[Row], problems: list[str], title: str, note: str, referenc
     if note:
         lines += [note, ""]
     lines += [
-        "Medians from BenchmarkDotNet. A ratio below 1 means FrankenSPO is faster. "
-        f"Gate: FrankenSPO/EF Core must not be more than {MARGIN_PERCENT} % above 1 (D-108); "
+        "Medians from BenchmarkDotNet. A ratio below 1 means Frelis SPO is faster. "
+        f"Gate: Frelis SPO/EF Core must not be more than {MARGIN_PERCENT} % above 1 (D-108); "
         "a slower case is rerun once and the rerun decides. Dapper is reported, never gated.",
         "",
-        "| Scenario | FrankenSPO | EF Core | FrankenSPO / EF Core | Rerun ratio | Dapper | FrankenSPO / Dapper | FrankenSPO / hand-written | Result |",
+        "| Scenario | Frelis SPO | EF Core | Frelis SPO / EF Core | Rerun ratio | Dapper | Frelis SPO / Dapper | Frelis SPO / hand-written | Result |",
         "|---|---:|---:|---:|---:|---:|---:|---:|---|",
     ]
     for row in rows:
         medians = (row.decisive or row.case).medians
         dapper = medians.get(DAPPER)
-        fran = medians.get(FRANKENSPO)
+        fran = medians.get(FRELIS_SPO)
         ef = medians.get(EFCORE)
         dapper_ratio = ratio(fran, dapper) if fran is not None and dapper is not None else None
         hand = medians.get(HANDWRITTEN)
@@ -369,7 +369,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
 
-    slower = sub.add_parser("slower", help="list scenario classes in which FrankenSPO is slower than EF Core")
+    slower = sub.add_parser("slower", help="list scenario classes in which Frelis SPO is slower than EF Core")
     slower.add_argument("results")
     slower.add_argument("--scenarios", choices=sorted(SCENARIO_SETS), default="standard")
     slower.set_defaults(handler=command_slower)
@@ -385,7 +385,7 @@ def build_parser() -> argparse.ArgumentParser:
     compare.add_argument("--reference-only", action="store_true", help="write the table without a verdict; exit 0")
     compare.add_argument("--report-only", action="store_true", help="write the table with the verdicts but never fail; exit 0 (PostgreSQL, D-144)")
     compare.add_argument("--scenarios", choices=sorted(SCENARIO_SETS), default="standard", help="the scenario classes to judge")
-    compare.add_argument("--hand-written-limit", type=float, help="fail a gated run above this FrankenSPO / HandWritten ratio (2 for D-105 (7))")
+    compare.add_argument("--hand-written-limit", type=float, help="fail a gated run above this Frelis SPO / HandWritten ratio (2 for D-105 (7))")
     compare.add_argument("--title", default="EF Core speed gate")
     compare.add_argument("--note", default="")
     compare.set_defaults(handler=command_compare)

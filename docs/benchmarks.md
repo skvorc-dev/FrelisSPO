@@ -250,10 +250,10 @@ FRANKENSPO_PG="<connection string>" dotnet run --project benchmarks/Frelis.SPO.B
 python3 benchmarks/tools/gate_compare.py compare --first out/lob-pg --scenarios lob --report-only --title "Line of business, PostgreSQL"
 # PostgreSQL get by key only. Set FRANKENSPO_PG to the direct connection string, with no preparation overrides.
 dotnet run --project benchmarks/Frelis.SPO.Benchmarks -c Release --no-build -- \
-  --filter '*LobGetByKeyBenchmarks.FrankenSPO*PostgreSql*' --job short --exporters json --artifacts out/lob-pg-key
+  --filter '*LobGetByKeyBenchmarks.FrelisSPO*PostgreSql*' --job short --exporters json --artifacts out/lob-pg-key
 # Run the same case on the same runner and server with preparation disabled.
 FRANKENSPO_PG="${FRANKENSPO_PG};Max Auto Prepare=0" dotnet run --project benchmarks/Frelis.SPO.Benchmarks -c Release --no-build -- \
-  --filter '*LobGetByKeyBenchmarks.FrankenSPO*PostgreSql*' --job short --exporters json --artifacts out/lob-pg-key-unprepared
+  --filter '*LobGetByKeyBenchmarks.FrelisSPO*PostgreSql*' --job short --exporters json --artifacts out/lob-pg-key-unprepared
 # SQL Server, report only:
 FRANKENSPO_MSSQL="<connection string>" dotnet run --project benchmarks/Frelis.SPO.Benchmarks -c Release --no-build -- \
   --filter '*Lob*Benchmarks*' --job short --exporters json --artifacts out/lob-mssql

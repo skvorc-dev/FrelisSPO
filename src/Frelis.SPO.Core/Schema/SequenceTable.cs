@@ -19,7 +19,7 @@ internal static class SequenceTable
     public const string Name = SpoMigrationBuilder.SequenceTableName;
 
     /// <summary>The migration stream Frelis SPO owns for its system tables. Its migrations are built in, never registered by an application.</summary>
-    public const string Stream = "frankenspo";
+    public const string Stream = "frelis-spo";
 
     public const string EntityId = SpoMigrationBuilder.SequenceEntityIdColumn;
     public const string FieldNumber = SpoMigrationBuilder.SequenceFieldNumberColumn;

@@ -588,7 +588,7 @@ internal sealed partial class QueryTranslator(EntityInfo info, ISqlDialect? dial
     }
 
     // Card P1.F18.12 (D-154): OrderBy(key, comparer) with a culture's comparer, StringComparer.Create(culture, ignoreCase), orders by that
-    // culture's FrankenSPO collation in SQL. Any other comparer is refused: it would be ignored by SQL, and the order is never sorted on the client.
+    // culture's Frelis SPO collation in SQL. Any other comparer is refused: it would be ignored by SQL, and the order is never sorted on the client.
     private string? CollationOf(MethodCallExpression call, SchemaColumn column)
     {
         var comparer = Value(call.Arguments[2]);
@@ -601,7 +601,7 @@ internal sealed partial class QueryTranslator(EntityInfo info, ISqlDialect? dial
         var ignoreCase = options == CompareOptions.IgnoreCase;
         // The invariant culture's name is empty; its order is the general Unicode order (and so is that of a culture without its own).
         var name = compareInfo.Name.Length == 0 ? Abstractions.Metadata.SpoCollationAttribute.Unicode : compareInfo.Name;
-        // A sort variant (de-DE_phoneb) is no collation name FrankenSPO makes; it is never shown or turned into SQL.
+        // A sort variant (de-DE_phoneb) is no collation name Frelis SPO makes; it is never shown or turned into SQL.
         var valid = TextCollation.IsValidName(name);
         if (collations is { Supported: false })
             throw new SpoObjectSpaceException(SpoObjectSpaceException.OrderingCollationNotSupported,

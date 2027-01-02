@@ -126,7 +126,7 @@ public abstract class ValueLoggingTests(ProviderFixture fixture) : ConformanceTe
         public ValueTask<byte[]?> GetRootKeyAsync(Guid tenantId, CancellationToken cancellationToken = default) => ValueTask.FromResult<byte[]?>((byte[])RootKey.Clone());
     }
 
-    // Every span of FrankenSPO made while it lives, under a root of its own so that tests running in parallel stay out.
+    // Every span of Frelis SPO made while it lives, under a root of its own so that tests running in parallel stay out.
     private sealed class Spans : IDisposable
     {
         private const string OwnName = "Frelis.SPO.Tests.Values";

@@ -170,19 +170,19 @@
     <comment>Error codes: SPO1033</comment>
   </data>
   <data name="MigrationStateNotUnderMigrations" xml:space="preserve">
-    <value>Die Tabelle '{0}' fehlt: Die Datenbank hat Tabellen, aber keine Migrationshistorie und ist damit nicht unter Migrationen. Es wurde nichts geändert.</value>
+    <value>Die Tabelle '{0}' fehlt: Die Datenbank hat Tabellen, aber keine Migrationshistorie und ist damit nicht unter Migrationen. Es wurde nichts geändert. Prüfen Sie das vorhandene Schema. Wenn Sie Migrationen für diese Datenbank verwenden möchten, übernehmen Sie anschließend eine geprüfte Baseline.</value>
     <comment>Error codes: SPO1041</comment>
   </data>
   <data name="MigrationStatePendingEmpty" xml:space="preserve">
-    <value>Die Datenbank ist leer und hat keine Migrationshistorie, sie ist also noch nicht installiert. Es wurde nichts geändert.</value>
+    <value>Die Datenbank ist leer und hat keine Migrationshistorie, sie ist also noch nicht installiert. Es wurde nichts geändert. Führen Sie den Migrationsschritt der Anwendung aus, um die Datenbank einzurichten.</value>
     <comment>Error codes: SPO1042</comment>
   </data>
   <data name="MigrationStatePending" xml:space="preserve">
-    <value>Der Stream '{0}' der Datenbank ist älter als das Modell: Eine Migration steht aus, oder das Modell hat sich seit dem Stempeln der Datenbank geändert. Es wurde nichts geändert.</value>
+    <value>Der Stream '{0}' der Datenbank ist älter als das Modell: Eine Migration steht aus, oder das Modell hat sich seit dem Stempeln der Datenbank geändert. Es wurde nichts geändert. Prüfen Sie den Migrationsstatus und wenden Sie die geprüften ausstehenden Migrationen an. Fehlt für eine Modelländerung noch eine Migration, fügen Sie sie zuerst hinzu.</value>
     <comment>Error codes: SPO1042</comment>
   </data>
   <data name="MigrationStateNewer" xml:space="preserve">
-    <value>Die Datenbank ist neuer als die Anwendung: Der Stream '{0}' hat die Version {1}, die diese Anwendung nicht kennt. Es wurde nichts geändert.</value>
+    <value>Die Datenbank ist neuer als die Anwendung: Der Stream '{0}' hat die Version {1}, die diese Anwendung nicht kennt. Es wurde nichts geändert. Verwenden Sie eine Anwendungsversion, die den installierten Migrationsverlauf kennt.</value>
     <comment>Error codes: SPO1043</comment>
   </data>
   <data name="MigrationOperationEngineTooOld" xml:space="preserve">
@@ -214,7 +214,7 @@
     <comment>Error codes: SPO1151</comment>
   </data>
   <data name="MigrationOperationTableNotConvertible" xml:space="preserve">
-    <value>{0} kann die Tabelle '{2}' für den Mandantenwechsel nicht neu aufbauen: '{3}' ist ein Teil, den Frelis SPO nicht neu aufbaut (ein Index auf einem Ausdruck, eine Prüf- oder berechnete Spalte oder ein Fremdschlüssel auf eine Tabelle außerhalb des Wechsels). Nichts wurde geändert.</value>
+    <value>{0} kann die Tabelle '{2}' für den Mandantenwechsel nicht neu aufbauen: '{3}' ist ein Teil, den Frelis SPO nicht neu aufbaut (ein Index auf einem Ausdruck, ein CHECK-Constraint, eine generierte Spalte oder ein Fremdschlüssel auf eine Tabelle außerhalb des Wechsels). Nichts wurde geändert.</value>
     <comment>Error codes: SPO1152</comment>
   </data>
   <data name="MigrationOperationDuplicateRows" xml:space="preserve">

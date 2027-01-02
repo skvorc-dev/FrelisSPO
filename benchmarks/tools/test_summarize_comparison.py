@@ -34,8 +34,8 @@ class SummarizeComparisonTests(unittest.TestCase):
         self.assertEqual(60_000.0, compute_iqr(ordered))  # Q3 (180_000) - Q1 (120_000)
 
         cell = CellMetric(
-            subject_id="frankenspo-short-tracked",
-            library="FrankenSPO",
+            subject_id="frelis-spo-short-tracked",
+            library="Frelis SPO",
             status="ok",
             samples_ns=samples,
             allocated_bytes=4096,
@@ -91,8 +91,8 @@ class SummarizeComparisonTests(unittest.TestCase):
                             },
                             {
                                 "scenario": "Include10x10",
-                                "subjectId": "frankenspo-short-tracked",
-                                "library": "FrankenSPO",
+                                "subjectId": "frelis-spo-short-tracked",
+                                "library": "Frelis SPO",
                                 "status": "ok",
                                 "samplesNs": [150_000, 165_000, 180_000],
                                 "allocatedBytes": 4096,
@@ -120,7 +120,7 @@ class SummarizeComparisonTests(unittest.TestCase):
             self.assertIn("PostgreSQL: `18.0`", text)
             self.assertIn("### Include10x10 (PostgreSQL)", text)
             self.assertIn("| `adonet` | ADO.NET | 110.00 µs | 1.00x | 2.00 KB |", text)
-            self.assertIn("| `frankenspo-short-tracked` | FrankenSPO | 165.00 µs | 1.50x | 4.00 KB |", text)
+            self.assertIn("| `frelis-spo-short-tracked` | Frelis SPO | 165.00 µs | 1.50x | 4.00 KB |", text)
             self.assertIn(
                 "| `dapper` | Dapper | – | – | – | – | not available (micro-ORM without navigation-graph Include) |",
                 text,

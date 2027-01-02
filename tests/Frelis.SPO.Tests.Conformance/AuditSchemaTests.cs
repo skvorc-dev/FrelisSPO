@@ -33,7 +33,7 @@ public sealed class AuditSchemaModule : ISpoModule
     public IEnumerable<EntityMetadata> Entities => [AuditSchemaItem.SpoMetadata];
 }
 
-/// <summary>Audit trail tables, indexes, and FrankenSPO-owned migration streams on every provider (card P1.F15.2).</summary>
+/// <summary>Audit trail tables, indexes, and Frelis SPO-owned migration streams on every provider (card P1.F15.2).</summary>
 public abstract class AuditSchemaTests(ProviderFixture fixture) : ConformanceTests(fixture)
 {
     [ConformanceFact]

@@ -186,7 +186,7 @@ internal static class PostgreSqlTenantSwitch
                     Check(table, referenced, kind);
                     foreach (var column in referencedColumns)
                         Check(table, column, kind);
-                    // FrankenSPO writes foreign keys without an action and with MATCH SIMPLE (D-83); another schema is outside the switch.
+                    // Frelis SPO writes foreign keys without an action and with MATCH SIMPLE (D-83); another schema is outside the switch.
                     if (reader.GetString(3) != "a" || reader.GetString(4) != "a" || reader.GetString(5) != "s" || !reader.GetBoolean(7))
                         throw TenantSwitchPlan.NotConvertible(Provider, kind, table, name);
                     foreignKeys.Add(new TenantSwitchPlan.ForeignKey(name, keyColumns, referenced, referencedColumns));

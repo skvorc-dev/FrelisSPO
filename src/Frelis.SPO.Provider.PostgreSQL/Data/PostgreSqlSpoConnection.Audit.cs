@@ -37,7 +37,7 @@ internal sealed partial class PostgreSqlSpoConnection : IAuditLockConnection
 
     private static long ComputeAdvisoryLockKey(Guid tenantId)
     {
-        var bytes = Encoding.UTF8.GetBytes("frankenspo:audit:seal:" + tenantId.ToString("D"));
+        var bytes = Encoding.UTF8.GetBytes("frelis-spo:audit:seal:" + tenantId.ToString("D"));
         Span<byte> hash = stackalloc byte[32];
         SHA256.HashData(bytes, hash);
         return BinaryPrimitives.ReadInt64BigEndian(hash);

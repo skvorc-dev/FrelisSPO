@@ -386,7 +386,7 @@ internal sealed class SqlServerDialect(string schema) : ISqlDialect
 
     public string DerivedTable(string select) => $"({select}) AS [t]";
 
-    // D-154, card P1.F18.20: an order by a culture uses the Windows collation mapped for it; only a FrankenSPO collation name of a text
+    // D-154, card P1.F18.20: an order by a culture uses the Windows collation mapped for it; only a Frelis SPO collation name of a text
     // column whose culture has one is taken, and the collation name comes from the fixed map, never from the query.
     public string OrderingKey(string column, SchemaColumn schema, bool descending, string collation) =>
         OrderingOperand(column, schema, collation) + (descending ? " DESC" : " ASC");
