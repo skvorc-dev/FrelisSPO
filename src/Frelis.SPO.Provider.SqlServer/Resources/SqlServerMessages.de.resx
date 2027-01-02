@@ -94,7 +94,7 @@
     <value>Die SQL Server-Schemaaktivierung wurde abgebrochen, weil das Warten auf eine Katalogsperre das Zeitlimit überschritten hat. Die Schemaprüfung wurde nicht abgeschlossen.</value>
   </data>
   <data name="DatabaseMissing" xml:space="preserve">
-    <value>Die Datenbank existiert nicht. Frelis SPO erstellt sie in den Schemamodi CreateOrCheck und Migrate, wenn der Provider eine Verbindungszeichenfolge erhalten hat; andernfalls erstellen Sie sie zuerst.</value>
+    <value>Die SQL Server-Datenbank konnte nicht geöffnet werden. Prüfen Sie den Datenbanknamen, die Zugriffsrechte und die Verfügbarkeit. Um eine fehlende Datenbank zu erstellen, verwenden Sie CreateOrCheck oder Migrate mit einer Verbindungszeichenfolge des Providers.</value>
     <comment>Error codes: SPO1102</comment>
   </data>
   <data name="DatabaseNameMissing" xml:space="preserve">

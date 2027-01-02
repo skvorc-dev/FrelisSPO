@@ -94,7 +94,7 @@
     <value>La activación del esquema de SQL Server se detuvo porque la espera de un bloqueo del catálogo superó el límite. La comprobación del esquema no se completó.</value>
   </data>
   <data name="DatabaseMissing" xml:space="preserve">
-    <value>La base de datos no existe. Frelis SPO la crea en los modos de esquema CreateOrCheck y Migrate cuando el proveedor recibió una cadena de conexión; en otro caso, créela primero.</value>
+    <value>No se pudo abrir la base de datos de SQL Server. Compruebe el nombre de la base de datos, los permisos de acceso y su disponibilidad. Para crear una base de datos que no existe, use CreateOrCheck o Migrate con una cadena de conexión del proveedor.</value>
     <comment>Error codes: SPO1102</comment>
   </data>
   <data name="DatabaseNameMissing" xml:space="preserve">

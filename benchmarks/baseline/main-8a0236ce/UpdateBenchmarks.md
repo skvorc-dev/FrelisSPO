@@ -11,6 +11,6 @@ InvocationCount=1  UnrollFactor=1
 ```
 | Method     | Mean      | Error     | StdDev    | Median    | Ratio | RatioSD | Allocated | Alloc Ratio |
 |----------- |----------:|----------:|----------:|----------:|------:|--------:|----------:|------------:|
-| FrankenSPO |  2.615 ms | 0.0581 ms | 0.1678 ms |  2.640 ms |  1.00 |    0.09 | 173.06 KB |        1.00 |
+| Frelis SPO |  2.615 ms | 0.0581 ms | 0.1678 ms |  2.640 ms |  1.00 |    0.09 | 173.06 KB |        1.00 |
 | Dapper     |  1.826 ms | 0.1040 ms | 0.3033 ms |  1.786 ms |  0.70 |    0.12 |  205.3 KB |        1.19 |
 | EFCore     | 15.545 ms | 0.7261 ms | 2.0950 ms | 14.852 ms |  5.97 |    0.89 | 990.84 KB |        5.73 |

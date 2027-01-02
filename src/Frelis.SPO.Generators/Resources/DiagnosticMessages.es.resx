@@ -149,10 +149,10 @@
     <value>La clase '{0}' implementa ISpoModule, así que su nombre debe terminar en 'Module'</value>
   </data>
   <data name="SPO0017_Title" xml:space="preserve">
-    <value>La clave debe ser Guid, string, int o long no anulable</value>
+    <value>La clave debe ser de un tipo no anulable: Guid, string, int o long</value>
   </data>
   <data name="SPO0017_Message" xml:space="preserve">
-    <value>La clave '{1}' de la entidad '{0}' tiene el tipo '{2}'; una clave debe ser Guid, string, int o long no anulable</value>
+    <value>La clave '{1}' de la entidad '{0}' tiene el tipo '{2}'; una clave debe ser de un tipo no anulable: Guid, string, int o long</value>
   </data>
   <data name="SPO0025_Title" xml:space="preserve">
     <value>La propiedad de navegación debe ser partial</value>
@@ -248,7 +248,7 @@
     <value>Los cambios de una propiedad persistente no se registran</value>
   </data>
   <data name="SPO0042_Message" xml:space="preserve">
-    <value>Los cambios de '{0}.{1}' no se registran ni se guardan: escriba un descriptor set que llame a SetPropertyValue para '{1}'</value>
+    <value>Los cambios de '{0}.{1}' no se registran ni se guardan: escriba un descriptor set que llame a SetPropertyValue para '{1}'. Use nameof(Property) con el nombre real de la propiedad.</value>
   </data>
   <data name="SPO0054_Title" xml:space="preserve">
     <value>Lock en un hook que no es un hook de guardado del servidor</value>
@@ -635,7 +635,7 @@
     <value>Clase base de vista no válida</value>
   </data>
   <data name="SPO0099_Message" xml:space="preserve">
-    <value>La vista '{0}' debe derivar directamente de SPOBaseView o SPOBaseView&lt;TKey&gt; con una clave Guid, string, int o long no anulable</value>
+    <value>La vista '{0}' debe derivar directamente de SPOBaseView o SPOBaseView&lt;TKey&gt; con una clave no anulable de tipo Guid, string, int o long</value>
   </data>
   <data name="SPO0100_Title" xml:space="preserve">
     <value>Identificador de vista no válido</value>
@@ -959,7 +959,7 @@
     <value>[SpoAlias] en una propiedad que no es una propiedad de instancia de solo lectura con cuerpo de expresión</value>
   </data>
   <data name="SPO0151_Message" xml:space="preserve">
-    <value>[SpoAlias] en '{0}.{1}': un alias es una propiedad de instancia con solo getter y cuerpo de expresión ('=&gt;') que no es static, partial, abstract, virtual, una invalidación ni un indizador. Usa una propiedad de instancia de solo lectura con cuerpo de expresión o quita [SpoAlias] para conservar una propiedad solo de CLR.</value>
+    <value>[SpoAlias] en '{0}.{1}': un alias es una propiedad de instancia con solo getter y cuerpo de expresión ('=&gt;') que no es static, partial, abstract, virtual, una propiedad declarada con override ni un indizador. Usa una propiedad de instancia de solo lectura con cuerpo de expresión o quita [SpoAlias] para conservar una propiedad solo de CLR.</value>
   </data>
   <data name="SPO0152_Title" xml:space="preserve">
     <value>[SpoAlias] en una propiedad [SpoField]</value>
@@ -1061,7 +1061,7 @@
     <value>La aritmética entera del alias no está probada dentro del rango int de 32 bits</value>
   </data>
   <data name="SPO0168_Message" xml:space="preserve">
-    <value>El alias '{0}.{1}' realiza '{2}' cuyo resultado entero no está probado dentro del rango 'int' de 32 bits; C# desborda en silencio mientras las bases de datos fallan. Usa operandos acotados o saca la aritmética del alias SQL.</value>
+    <value>El alias '{0}.{1}' realiza '{2}' cuyo resultado entero no está probado dentro del rango 'int' de 32 bits; C# conserva solo los bits inferiores del resultado en caso de desbordamiento mientras las bases de datos fallan. Usa operandos acotados o saca la aritmética del alias SQL.</value>
   </data>
   <data name="SPO0169_Title" xml:space="preserve">
     <value>La aritmética sobre long de 64 bits no está permitida en un alias</value>
@@ -1160,7 +1160,7 @@
     <value>'{0}' lleva [SpoDatabaseValue], que no se permite con {1}. Quita [SpoDatabaseValue] o muévelo a un escalar almacenado de solo lectura sin la opción en conflicto.</value>
   </data>
   <data name="SPO0187_Title" xml:space="preserve">
-    <value>Un valor de la base de datos necesita una propiedad protegida de solo lectura</value>
+    <value>Un valor de la base de datos necesita una propiedad con solo getter que use GetPropertyValue</value>
   </data>
   <data name="SPO0187_Message" xml:space="preserve">
     <value>'{0}' lleva [SpoDatabaseValue] y necesita una propiedad de solo lectura con [SpoField]. El getter usa GetPropertyValue con el campo de respaldo</value>

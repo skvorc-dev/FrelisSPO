@@ -16,8 +16,8 @@ namespace Frelis.SPO.Tests.PostgreSQL;
 public sealed class PostgreSqlSchemaChangeCounterTests(ITestOutputHelper output) : IDisposable
 {
     private const string AccountDdl = "CREATE TABLE \"Account\" (\"Id\" uuid NOT NULL, \"Name\" text NOT NULL, PRIMARY KEY (\"Id\"))";
-    private const string DisableBoth = "ALTER EVENT TRIGGER frankenspo_schema_change_end DISABLE; ALTER EVENT TRIGGER frankenspo_schema_change_drop DISABLE";
-    private const string EnableBoth = "ALTER EVENT TRIGGER frankenspo_schema_change_end ENABLE ALWAYS; ALTER EVENT TRIGGER frankenspo_schema_change_drop ENABLE ALWAYS";
+    private const string DisableBoth = "ALTER EVENT TRIGGER frelis_spo_schema_change_end DISABLE; ALTER EVENT TRIGGER frelis_spo_schema_change_drop DISABLE";
+    private const string EnableBoth = "ALTER EVENT TRIGGER frelis_spo_schema_change_end ENABLE ALWAYS; ALTER EVENT TRIGGER frelis_spo_schema_change_drop ENABLE ALWAYS";
 
     private PostgreSqlCounterDatabase? _db;
 
@@ -92,7 +92,7 @@ public sealed class PostgreSqlSchemaChangeCounterTests(ITestOutputHelper output)
         return PostgreSqlSchemaFingerprint.Read(connection, null, schema, SpoSchemaMode.CheckOnly);
     }
 
-    private long Changes() => (long)Db.Scalar("SELECT changes FROM frankenspo.schema_change_counter")!;
+    private long Changes() => (long)Db.Scalar("SELECT changes FROM frelis_spo.schema_change_counter")!;
 
     // The three ways of checking at open, with the same cases (card P1.F6a.8).
 
@@ -263,43 +263,43 @@ public sealed class PostgreSqlSchemaChangeCounterTests(ITestOutputHelper output)
 
     public static TheoryData<string> Untrusted => new()
     {
-        "DROP EVENT TRIGGER frankenspo_schema_change_end",
-        "DROP EVENT TRIGGER frankenspo_schema_change_drop",
-        "ALTER EVENT TRIGGER frankenspo_schema_change_end DISABLE",
-        "ALTER EVENT TRIGGER frankenspo_schema_change_drop DISABLE",
+        "DROP EVENT TRIGGER frelis_spo_schema_change_end",
+        "DROP EVENT TRIGGER frelis_spo_schema_change_drop",
+        "ALTER EVENT TRIGGER frelis_spo_schema_change_end DISABLE",
+        "ALTER EVENT TRIGGER frelis_spo_schema_change_drop DISABLE",
         // Enabled, but not ALWAYS: a session with session_replication_role = replica would change the schema uncounted.
-        "ALTER EVENT TRIGGER frankenspo_schema_change_drop ENABLE",
-        "ALTER EVENT TRIGGER frankenspo_schema_change_end ENABLE REPLICA",
+        "ALTER EVENT TRIGGER frelis_spo_schema_change_drop ENABLE",
+        "ALTER EVENT TRIGGER frelis_spo_schema_change_end ENABLE REPLICA",
         // A tag filter: only some commands would be counted.
-        "DROP EVENT TRIGGER frankenspo_schema_change_end; CREATE EVENT TRIGGER frankenspo_schema_change_end ON ddl_command_end " +
-        "WHEN TAG IN ('CREATE TABLE') EXECUTE FUNCTION frankenspo.count_schema_change(); ALTER EVENT TRIGGER frankenspo_schema_change_end ENABLE ALWAYS",
+        "DROP EVENT TRIGGER frelis_spo_schema_change_end; CREATE EVENT TRIGGER frelis_spo_schema_change_end ON ddl_command_end " +
+        "WHEN TAG IN ('CREATE TABLE') EXECUTE FUNCTION frelis_spo.count_schema_change(); ALTER EVENT TRIGGER frelis_spo_schema_change_end ENABLE ALWAYS",
         // The right name on another function.
         "CREATE FUNCTION public.count_nothing() RETURNS event_trigger LANGUAGE plpgsql AS $$ BEGIN END $$; " +
-        "DROP EVENT TRIGGER frankenspo_schema_change_end; CREATE EVENT TRIGGER frankenspo_schema_change_end ON ddl_command_end " +
-        "EXECUTE FUNCTION public.count_nothing(); ALTER EVENT TRIGGER frankenspo_schema_change_end ENABLE ALWAYS",
+        "DROP EVENT TRIGGER frelis_spo_schema_change_end; CREATE EVENT TRIGGER frelis_spo_schema_change_end ON ddl_command_end " +
+        "EXECUTE FUNCTION public.count_nothing(); ALTER EVENT TRIGGER frelis_spo_schema_change_end ENABLE ALWAYS",
         // The right name on the wrong event.
-        "DROP EVENT TRIGGER frankenspo_schema_change_drop; CREATE EVENT TRIGGER frankenspo_schema_change_drop ON ddl_command_start " +
-        "EXECUTE FUNCTION frankenspo.count_schema_change(); ALTER EVENT TRIGGER frankenspo_schema_change_drop ENABLE ALWAYS",
-        "DELETE FROM frankenspo.schema_change_counter",
-        DisableBoth + "; DROP TABLE frankenspo.schema_change_counter; " + EnableBoth,
-        DisableBoth + "; ALTER TABLE frankenspo.schema_change_counter RENAME COLUMN changes TO n; " + EnableBoth,
-        DisableBoth + "; DROP TABLE frankenspo.schema_change_counter; CREATE VIEW frankenspo.schema_change_counter AS SELECT true AS id, 1::bigint AS changes; " + EnableBoth,
+        "DROP EVENT TRIGGER frelis_spo_schema_change_drop; CREATE EVENT TRIGGER frelis_spo_schema_change_drop ON ddl_command_start " +
+        "EXECUTE FUNCTION frelis_spo.count_schema_change(); ALTER EVENT TRIGGER frelis_spo_schema_change_drop ENABLE ALWAYS",
+        "DELETE FROM frelis_spo.schema_change_counter",
+        DisableBoth + "; DROP TABLE frelis_spo.schema_change_counter; " + EnableBoth,
+        DisableBoth + "; ALTER TABLE frelis_spo.schema_change_counter RENAME COLUMN changes TO n; " + EnableBoth,
+        DisableBoth + "; DROP TABLE frelis_spo.schema_change_counter; CREATE VIEW frelis_spo.schema_change_counter AS SELECT true AS id, 1::bigint AS changes; " + EnableBoth,
         // The function of the right name with another body, even with the script's attributes: it would count nothing.
-        "CREATE OR REPLACE FUNCTION frankenspo.count_schema_change() RETURNS event_trigger LANGUAGE plpgsql SECURITY DEFINER " +
+        "CREATE OR REPLACE FUNCTION frelis_spo.count_schema_change() RETURNS event_trigger LANGUAGE plpgsql SECURITY DEFINER " +
         "SET search_path = pg_catalog, pg_temp AS $$ BEGIN END $$",
         // The script's function without its attributes.
-        "ALTER FUNCTION frankenspo.count_schema_change() SECURITY INVOKER",
-        "ALTER FUNCTION frankenspo.count_schema_change() RESET search_path",
+        "ALTER FUNCTION frelis_spo.count_schema_change() SECURITY INVOKER",
+        "ALTER FUNCTION frelis_spo.count_schema_change() RESET search_path",
         // Not one owner for the whole counter ({role} is a role the test creates).
-        "ALTER TABLE frankenspo.schema_change_counter OWNER TO {role}",
-        "GRANT USAGE ON SCHEMA frankenspo TO {role}; GRANT SELECT, UPDATE ON frankenspo.schema_change_counter TO {role}; " +
-        "ALTER FUNCTION frankenspo.count_schema_change() OWNER TO {role}",
-        "ALTER SCHEMA frankenspo OWNER TO {role}",
+        "ALTER TABLE frelis_spo.schema_change_counter OWNER TO {role}",
+        "GRANT USAGE ON SCHEMA frelis_spo TO {role}; GRANT SELECT, UPDATE ON frelis_spo.schema_change_counter TO {role}; " +
+        "ALTER FUNCTION frelis_spo.count_schema_change() OWNER TO {role}",
+        "ALTER SCHEMA frelis_spo OWNER TO {role}",
         // Something on the table that could run code, swallow the update or hide the row.
-        "CREATE FUNCTION frankenspo.keep() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$; " +
-        "CREATE TRIGGER keep BEFORE UPDATE ON frankenspo.schema_change_counter FOR EACH ROW EXECUTE FUNCTION frankenspo.keep()",
-        "CREATE RULE quiet AS ON UPDATE TO frankenspo.schema_change_counter DO INSTEAD NOTHING",
-        "ALTER TABLE frankenspo.schema_change_counter ENABLE ROW LEVEL SECURITY",
+        "CREATE FUNCTION frelis_spo.keep() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$; " +
+        "CREATE TRIGGER keep BEFORE UPDATE ON frelis_spo.schema_change_counter FOR EACH ROW EXECUTE FUNCTION frelis_spo.keep()",
+        "CREATE RULE quiet AS ON UPDATE TO frelis_spo.schema_change_counter DO INSTEAD NOTHING",
+        "ALTER TABLE frelis_spo.schema_change_counter ENABLE ROW LEVEL SECURITY",
     };
 
     // A role for one test; roles belong to the whole server, so the name is unique and the role is removed again.
@@ -312,7 +312,7 @@ public sealed class PostgreSqlSchemaChangeCounterTests(ITestOutputHelper output)
 
     // The event triggers go first: with them in place nothing of the counter can be dropped.
     private void DropRole(string role) =>
-        Db.Execute("DROP EVENT TRIGGER IF EXISTS frankenspo_schema_change_end; DROP EVENT TRIGGER IF EXISTS frankenspo_schema_change_drop; " +
+        Db.Execute("DROP EVENT TRIGGER IF EXISTS frelis_spo_schema_change_end; DROP EVENT TRIGGER IF EXISTS frelis_spo_schema_change_drop; " +
                    $"DROP OWNED BY \"{role}\" CASCADE; DROP ROLE \"{role}\"");
 
     [ConformanceTheory]
@@ -353,7 +353,7 @@ public sealed class PostgreSqlSchemaChangeCounterTests(ITestOutputHelper output)
         var model = Model(PostgreSqlSchemaCheck.Counter, SpoSchemaMode.CheckOnly);
         OpenAndClose(model);
         OpenAndClose(model);
-        Db.Execute("CREATE OR REPLACE FUNCTION frankenspo.count_schema_change() RETURNS event_trigger LANGUAGE plpgsql AS $$ BEGIN END $$");
+        Db.Execute("CREATE OR REPLACE FUNCTION frelis_spo.count_schema_change() RETURNS event_trigger LANGUAGE plpgsql AS $$ BEGIN END $$");
         // Opens behind the replacement must not settle on a counter that no longer counts.
         OpenAndClose(model);
         OpenAndClose(model);
@@ -382,17 +382,17 @@ public sealed class PostgreSqlSchemaChangeCounterTests(ITestOutputHelper output)
     }
 
     [ConformanceTheory]
-    [InlineData("DROP EVENT TRIGGER frankenspo_schema_change_end", "")]
-    [InlineData("DROP EVENT TRIGGER frankenspo_schema_change_end; DROP EVENT TRIGGER frankenspo_schema_change_drop", "")]
+    [InlineData("DROP EVENT TRIGGER frelis_spo_schema_change_end", "")]
+    [InlineData("DROP EVENT TRIGGER frelis_spo_schema_change_end; DROP EVENT TRIGGER frelis_spo_schema_change_drop", "")]
     [InlineData(DisableBoth, "")]
     // Switched off for the change and on again: the counter never moved, the triggers did.
     [InlineData(DisableBoth, EnableBoth)]
-    [InlineData("DELETE FROM frankenspo.schema_change_counter", "")]
-    [InlineData("DELETE FROM frankenspo.schema_change_counter", "INSERT INTO frankenspo.schema_change_counter (id, changes) VALUES (true, {0})")]
+    [InlineData("DELETE FROM frelis_spo.schema_change_counter", "")]
+    [InlineData("DELETE FROM frelis_spo.schema_change_counter", "INSERT INTO frelis_spo.schema_change_counter (id, changes) VALUES (true, {0})")]
     // The change is counted, then the counter is set back by hand.
-    [InlineData("", "UPDATE frankenspo.schema_change_counter SET changes = {0}")]
+    [InlineData("", "UPDATE frelis_spo.schema_change_counter SET changes = {0}")]
     // The function is replaced by one that counts nothing: the replacement itself is seen.
-    [InlineData("CREATE OR REPLACE FUNCTION frankenspo.count_schema_change() RETURNS event_trigger LANGUAGE plpgsql AS $$ BEGIN END $$", "")]
+    [InlineData("CREATE OR REPLACE FUNCTION frelis_spo.count_schema_change() RETURNS event_trigger LANGUAGE plpgsql AS $$ BEGIN END $$", "")]
     public void ChangeMadeWhileTheCounterIsOffOrTamperedWithIsFound(string before, string after)
     {
         Db.InstallCounter();
@@ -424,7 +424,7 @@ public sealed class PostgreSqlSchemaChangeCounterTests(ITestOutputHelper output)
         Assert.Equal(Fingerprint(model.Schema), Counter(model.Schema, out var fromCounter));
         Assert.False(fromCounter);
         // The library creates nothing.
-        Assert.Equal(0L, Db.Scalar("SELECT count(*) FROM pg_namespace WHERE nspname = 'frankenspo'"));
+        Assert.Equal(0L, Db.Scalar("SELECT count(*) FROM pg_namespace WHERE nspname = 'frelis_spo'"));
         Assert.Equal(0L, Db.Scalar("SELECT count(*) FROM pg_event_trigger"));
 
         Db.Execute("ALTER TABLE \"Account\" DROP COLUMN \"Name\"");
@@ -441,7 +441,7 @@ public sealed class PostgreSqlSchemaChangeCounterTests(ITestOutputHelper output)
         if (installed)
         {
             Db.InstallCounter();
-            Db.Execute("REVOKE SELECT ON frankenspo.schema_change_counter FROM PUBLIC");
+            Db.Execute("REVOKE SELECT ON frelis_spo.schema_change_counter FROM PUBLIC");
         }
 
         Db.Execute(AccountDdl);
@@ -530,26 +530,26 @@ public sealed class PostgreSqlSchemaChangeCounterTests(ITestOutputHelper output)
     // The administrator's script.
 
     [ConformanceTheory]
-    [InlineData("CREATE SCHEMA frankenspo AUTHORIZATION {role}")]
-    [InlineData("CREATE SCHEMA frankenspo; CREATE TABLE frankenspo.schema_change_counter (id boolean PRIMARY KEY, changes bigint); " +
-                "ALTER TABLE frankenspo.schema_change_counter OWNER TO {role}")]
-    [InlineData("CREATE SCHEMA frankenspo; CREATE FUNCTION frankenspo.count_schema_change() RETURNS event_trigger LANGUAGE plpgsql AS $$ BEGIN END $$; " +
-                "ALTER FUNCTION frankenspo.count_schema_change() OWNER TO {role}")]
-    [InlineData("CREATE SCHEMA frankenspo; CREATE VIEW frankenspo.schema_change_counter AS SELECT true AS id, 1::bigint AS changes")]
+    [InlineData("CREATE SCHEMA frelis_spo AUTHORIZATION {role}")]
+    [InlineData("CREATE SCHEMA frelis_spo; CREATE TABLE frelis_spo.schema_change_counter (id boolean PRIMARY KEY, changes bigint); " +
+                "ALTER TABLE frelis_spo.schema_change_counter OWNER TO {role}")]
+    [InlineData("CREATE SCHEMA frelis_spo; CREATE FUNCTION frelis_spo.count_schema_change() RETURNS event_trigger LANGUAGE plpgsql AS $$ BEGIN END $$; " +
+                "ALTER FUNCTION frelis_spo.count_schema_change() OWNER TO {role}")]
+    [InlineData("CREATE SCHEMA frelis_spo; CREATE VIEW frelis_spo.schema_change_counter AS SELECT true AS id, 1::bigint AS changes")]
     public void ScriptStopsOnObjectsItDidNotMakeAndChangesNothing(string prepared)
     {
         var role = CreateRole();
         try
         {
             Db.Execute(prepared.Replace("{role}", "\"" + role + "\"", StringComparison.Ordinal));
-            var before = Db.Scalar("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'frankenspo'");
+            var before = Db.Scalar("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'frelis_spo'");
 
             var error = Assert.Throws<PostgresException>(Db.InstallCounter);
 
             Assert.Equal(PostgresErrorCodes.RaiseException, error.SqlState);
             Assert.Contains("nothing was changed", error.MessageText, StringComparison.Ordinal);
             Assert.Equal(0L, Db.Scalar("SELECT count(*) FROM pg_event_trigger"));
-            Assert.Equal(before, Db.Scalar("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'frankenspo'"));
+            Assert.Equal(before, Db.Scalar("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'frelis_spo'"));
 
             // The counter option still checks: without a counter it can trust, every open reads the fingerprint.
             var model = Model(PostgreSqlSchemaCheck.Counter);
@@ -569,22 +569,22 @@ public sealed class PostgreSqlSchemaChangeCounterTests(ITestOutputHelper output)
     {
         // The administrator's own leftovers: a table with a trigger, a rule and a row-level security policy, and an event trigger
         // of the script's name that calls something else.
-        Db.Execute("CREATE SCHEMA frankenspo; " +
-                   "CREATE TABLE frankenspo.schema_change_counter (id boolean PRIMARY KEY DEFAULT true CHECK (id), changes bigint NOT NULL DEFAULT 0); " +
-                   "CREATE FUNCTION frankenspo.keep() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NULL; END $$; " +
-                   "CREATE TRIGGER keep BEFORE UPDATE ON frankenspo.schema_change_counter FOR EACH ROW EXECUTE FUNCTION frankenspo.keep(); " +
-                   "CREATE RULE quiet AS ON DELETE TO frankenspo.schema_change_counter DO INSTEAD NOTHING; " +
-                   "ALTER TABLE frankenspo.schema_change_counter ENABLE ROW LEVEL SECURITY; ALTER TABLE frankenspo.schema_change_counter FORCE ROW LEVEL SECURITY; " +
-                   "CREATE POLICY nobody ON frankenspo.schema_change_counter USING (false); " +
+        Db.Execute("CREATE SCHEMA frelis_spo; " +
+                   "CREATE TABLE frelis_spo.schema_change_counter (id boolean PRIMARY KEY DEFAULT true CHECK (id), changes bigint NOT NULL DEFAULT 0); " +
+                   "CREATE FUNCTION frelis_spo.keep() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NULL; END $$; " +
+                   "CREATE TRIGGER keep BEFORE UPDATE ON frelis_spo.schema_change_counter FOR EACH ROW EXECUTE FUNCTION frelis_spo.keep(); " +
+                   "CREATE RULE quiet AS ON DELETE TO frelis_spo.schema_change_counter DO INSTEAD NOTHING; " +
+                   "ALTER TABLE frelis_spo.schema_change_counter ENABLE ROW LEVEL SECURITY; ALTER TABLE frelis_spo.schema_change_counter FORCE ROW LEVEL SECURITY; " +
+                   "CREATE POLICY nobody ON frelis_spo.schema_change_counter USING (false); " +
                    "CREATE FUNCTION public.count_nothing() RETURNS event_trigger LANGUAGE plpgsql AS $$ BEGIN END $$; " +
-                   "CREATE EVENT TRIGGER frankenspo_schema_change_end ON ddl_command_end EXECUTE FUNCTION public.count_nothing()");
+                   "CREATE EVENT TRIGGER frelis_spo_schema_change_end ON ddl_command_end EXECUTE FUNCTION public.count_nothing()");
 
         Db.InstallCounter();
 
-        Assert.Equal(0L, Db.Scalar("SELECT count(*) FROM pg_trigger WHERE tgrelid = 'frankenspo.schema_change_counter'::regclass"));
-        Assert.Equal(0L, Db.Scalar("SELECT count(*) FROM pg_rewrite WHERE ev_class = 'frankenspo.schema_change_counter'::regclass"));
-        Assert.Equal(0L, Db.Scalar("SELECT count(*) FROM pg_policy WHERE polrelid = 'frankenspo.schema_change_counter'::regclass"));
-        Assert.Equal(false, Db.Scalar("SELECT relrowsecurity OR relforcerowsecurity FROM pg_class WHERE oid = 'frankenspo.schema_change_counter'::regclass"));
+        Assert.Equal(0L, Db.Scalar("SELECT count(*) FROM pg_trigger WHERE tgrelid = 'frelis_spo.schema_change_counter'::regclass"));
+        Assert.Equal(0L, Db.Scalar("SELECT count(*) FROM pg_rewrite WHERE ev_class = 'frelis_spo.schema_change_counter'::regclass"));
+        Assert.Equal(0L, Db.Scalar("SELECT count(*) FROM pg_policy WHERE polrelid = 'frelis_spo.schema_change_counter'::regclass"));
+        Assert.Equal(false, Db.Scalar("SELECT relrowsecurity OR relforcerowsecurity FROM pg_class WHERE oid = 'frelis_spo.schema_change_counter'::regclass"));
         Db.Execute(AccountDdl);
         var schema = Model(PostgreSqlSchemaCheck.Counter).Schema;
         var changes = Changes();
@@ -600,7 +600,7 @@ public sealed class PostgreSqlSchemaChangeCounterTests(ITestOutputHelper output)
     {
         Db.InstallCounter();
         Db.InstallCounter();
-        Assert.Equal(1L, Db.Scalar("SELECT count(*) FROM frankenspo.schema_change_counter"));
+        Assert.Equal(1L, Db.Scalar("SELECT count(*) FROM frelis_spo.schema_change_counter"));
         Assert.Equal(2L, Db.Scalar("SELECT count(*) FROM pg_event_trigger WHERE evtenabled = 'A'"));
 
         var lines = PostgreSqlCounterDatabase.Script.Split('\n').Select(l => l.TrimEnd('\r')).ToList();
@@ -611,7 +611,7 @@ public sealed class PostgreSqlSchemaChangeCounterTests(ITestOutputHelper output)
             Db.Execute(statement);
 
         Assert.Equal(0L, Db.Scalar("SELECT count(*) FROM pg_event_trigger"));
-        Assert.Equal(0L, Db.Scalar("SELECT count(*) FROM pg_namespace WHERE nspname = 'frankenspo'"));
+        Assert.Equal(0L, Db.Scalar("SELECT count(*) FROM pg_namespace WHERE nspname = 'frelis_spo'"));
         // And schema changes work again without it.
         Db.Execute(AccountDdl);
     }

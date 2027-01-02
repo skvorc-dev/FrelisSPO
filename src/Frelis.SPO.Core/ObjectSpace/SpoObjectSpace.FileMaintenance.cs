@@ -81,7 +81,14 @@ internal sealed partial class SpoObjectSpace : ISpoFiles
         var order = take is null ? Array.Empty<SpoOrdering>() : [new SpoOrdering(info.Table.PrimaryKey[0], false)];
         var query = rowScope.Unfiltered(new SpoQuery(info.Table, where, order, null, take, [.. columns.Select(c => info.Table.Columns[c].Name)]));
         TraceAs(Diagnostics.SpoTraceOperation.Query, info);
-        return async ? await connection.QueryAsync(query, ct).ConfigureAwait(false) : connection.Query(query);
+        try
+        {
+            return async ? await connection.QueryAsync(query, ct).ConfigureAwait(false) : connection.Query(query);
+        }
+        catch (Exception failure) when (LockError(failure) is { } mapped)
+        {
+            throw mapped;
+        }
     }
 
     // The pages of the rows of a table in key order; the first column asked for is the key.

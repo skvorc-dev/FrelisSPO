@@ -18,7 +18,7 @@ internal static class TenantKeyTable
     public const string Name = "spo_tenant_keys";
 
     /// <summary>The migration stream Frelis SPO owns for this table.</summary>
-    public const string Stream = "frankenspo-tenant-keys";
+    public const string Stream = "frelis-spo-tenant-keys";
 
     public const string TenantId = "tenant_id";
     public const string RootForm = "root_form";

@@ -31,7 +31,7 @@ public class GetByKeyBenchmarks : BenchmarkBase
     }
 
     [Benchmark(Baseline = true)]
-    public BenchmarkItem? FrankenSPO()
+    public BenchmarkItem? FrelisSPO()
     {
         using var space = SpoModel.OpenObjectSpace(ConnectionString);
         return space.GetObjectByKey<BenchmarkItem>(targetKey);

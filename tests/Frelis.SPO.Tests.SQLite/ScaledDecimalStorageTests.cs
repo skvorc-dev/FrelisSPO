@@ -105,7 +105,7 @@ public sealed class ScaledDecimalStorageTests(SqliteFixture fixture) : Conforman
     }
 
     [Fact]
-    public void ARowWrittenOutsideFrankenSpoIsReadWithTheDeclaredScale()
+    public void ARowWrittenOutsideFrelisSpoIsReadWithTheDeclaredScale()
     {
         Guid id;
         using (var space = Open(Scaled))

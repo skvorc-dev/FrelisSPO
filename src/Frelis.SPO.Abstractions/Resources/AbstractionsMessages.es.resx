@@ -170,19 +170,19 @@
     <comment>Error codes: SPO1033</comment>
   </data>
   <data name="MigrationStateNotUnderMigrations" xml:space="preserve">
-    <value>Falta la tabla '{0}': la base de datos tiene tablas pero no historial de migraciones, así que no está bajo migraciones. No se cambió nada.</value>
+    <value>Falta la tabla '{0}': la base de datos tiene tablas pero no historial de migraciones, así que no está bajo migraciones. No se cambió nada. Compruebe el esquema existente y, si va a usar migraciones en esta base de datos, adopte una línea base revisada.</value>
     <comment>Error codes: SPO1041</comment>
   </data>
   <data name="MigrationStatePendingEmpty" xml:space="preserve">
-    <value>La base de datos está vacía y no tiene historial de migraciones, así que aún no está instalada. No se cambió nada.</value>
+    <value>La base de datos está vacía y no tiene historial de migraciones, así que aún no está instalada. No se cambió nada. Ejecute el paso de migración de la aplicación para inicializar la base de datos.</value>
     <comment>Error codes: SPO1042</comment>
   </data>
   <data name="MigrationStatePending" xml:space="preserve">
-    <value>El flujo '{0}' de la base de datos es más antiguo que el modelo: hay una migración pendiente o el modelo cambió desde que se marcó la base de datos. No se cambió nada.</value>
+    <value>El flujo '{0}' de la base de datos es más antiguo que el modelo: hay una migración pendiente o el modelo cambió desde que se marcó la base de datos. No se cambió nada. Compruebe el estado de las migraciones y aplique las migraciones pendientes revisadas. Si un cambio del modelo aún carece de migración, añádala primero.</value>
     <comment>Error codes: SPO1042</comment>
   </data>
   <data name="MigrationStateNewer" xml:space="preserve">
-    <value>La base de datos es más nueva que la aplicación: el flujo '{0}' tiene la versión {1}, que esta aplicación no conoce. No se cambió nada.</value>
+    <value>La base de datos es más nueva que la aplicación: el flujo '{0}' tiene la versión {1}, que esta aplicación no conoce. No se cambió nada. Use una versión de la aplicación que reconozca el historial de migraciones instalado.</value>
     <comment>Error codes: SPO1043</comment>
   </data>
   <data name="MigrationOperationEngineTooOld" xml:space="preserve">
@@ -214,7 +214,7 @@
     <comment>Error codes: SPO1151</comment>
   </data>
   <data name="MigrationOperationTableNotConvertible" xml:space="preserve">
-    <value>{0} no puede reconstruir la tabla '{2}' para el cambio del modo de inquilino: '{3}' es una parte que Frelis SPO no reconstruye (un índice sobre una expresión, una columna de comprobación o calculada, o una clave foránea a una tabla fuera del cambio). No se cambió nada.</value>
+    <value>{0} no puede reconstruir la tabla '{2}' para el cambio del modo de inquilino: '{3}' es una parte que Frelis SPO no reconstruye (un índice sobre una expresión, una restricción CHECK, una columna generada, o una clave foránea a una tabla fuera del cambio). No se cambió nada.</value>
     <comment>Error codes: SPO1152</comment>
   </data>
   <data name="MigrationOperationDuplicateRows" xml:space="preserve">

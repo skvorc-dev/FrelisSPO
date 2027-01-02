@@ -239,8 +239,8 @@ public abstract class CompanyMigrationTests(ProviderFixture fixture) : Conforman
 
         Db.ApplyMigrations(release);
 
-        // FrankenSPO's own stream creates the counter table the full model needs; the application's baseline is adopted, then migration 2.
-        Assert.Equal([("app", 1L, "adopted"), ("app", 2L, "migration"), ("frankenspo", 1L, "migration")], HistoryRows());
+        // Frelis SPO's own stream creates the counter table the full model needs; the application's baseline is adopted, then migration 2.
+        Assert.Equal([("app", 1L, "adopted"), ("app", 2L, "migration"), ("frelis-spo", 1L, "migration")], HistoryRows());
         Assert.Contains("CoOrder", Db.TableNames());
         Assert.Contains("CompanyId", Db.ColumnNames("spo_sequence"));
         Assert.Equal(1L, Convert.ToInt64(Db.Scalar("SELECT count(*) FROM \"CoCustomer\""), System.Globalization.CultureInfo.InvariantCulture));
@@ -302,8 +302,8 @@ public abstract class CompanyMigrationTests(ProviderFixture fixture) : Conforman
 
         Db.ApplyMigrations(CounterAdoptingRelease(tenantMode));
 
-        // FrankenSPO's own stream is adopted with the application's baseline, so its migration does not create the table again.
-        Assert.Equal([("app", 1L, "adopted"), ("app", 2L, "migration"), ("frankenspo", 1L, "adopted")], HistoryRows());
+        // Frelis SPO's own stream is adopted with the application's baseline, so its migration does not create the table again.
+        Assert.Equal([("app", 1L, "adopted"), ("app", 2L, "migration"), ("frelis-spo", 1L, "adopted")], HistoryRows());
         Assert.Contains("CoBranch", Db.TableNames());
 
         var before = HistoryRows();
@@ -337,7 +337,7 @@ public abstract class CompanyMigrationTests(ProviderFixture fixture) : Conforman
         var ex = Assert.Throws<SpoMigrationAdoptionException>(() => Db.ApplyMigrations(CounterAdoptingRelease(tenantMode: true)));
 
         Assert.Equal(SpoMigrationAdoptionException.MismatchCode, ex.Code);
-        Assert.Equal("frankenspo", ex.Stream);
+        Assert.Equal("frelis-spo", ex.Stream);
         Assert.Equal(SpoSchemaMismatchKind.MissingColumn, ex.MismatchKind);
         Assert.Equal(("spo_sequence", "next_value"), (ex.Table, ex.Column));
         Assert.DoesNotContain("spo_migrations", Db.TableNames());

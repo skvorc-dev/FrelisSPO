@@ -202,7 +202,7 @@ internal sealed class SqliteDialect : ISqlDialect
 
     public string OrderingKey(string column, bool descending) => column + (descending ? " DESC NULLS LAST" : " ASC NULLS FIRST");
 
-    // D-154: only a FrankenSPO collation, by the name it makes (spo_…), and only on a text column; any other name is refused, never quoted
+    // D-154: only a Frelis SPO collation, by the name it makes (spo_…), and only on a text column; any other name is refused, never quoted
     // into the statement. The model's provider registers the collation on its connections; the translator refused any it does not declare.
     public string OrderingKey(string column, SchemaColumn schema, bool descending, string collation) =>
         OrderingOperand(column, schema, collation) + (descending ? " DESC NULLS LAST" : " ASC NULLS FIRST");

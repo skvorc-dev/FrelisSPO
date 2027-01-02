@@ -511,7 +511,7 @@ internal sealed class SpoDataLayer : ISpoConnectionOpener, IDisposable, IAsyncDi
         }
     }
 
-    // FrankenSPO's own exceptions (a schema mismatch, a pending migration, a hook failure) pass unchanged: they name what failed and
+    // Frelis SPO's own exceptions (a schema mismatch, a pending migration, a hook failure) pass unchanged: they name what failed and
     // never carry a connection string. Everything else came from the driver, whose message may quote the connection string.
     internal static bool IsDriverException(Exception ex) =>
         ex is not OperationCanceledException and not ObjectDisposedException

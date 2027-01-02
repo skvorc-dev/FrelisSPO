@@ -138,7 +138,7 @@ public sealed class BaseClassGenerationTests
     }
 
     [Fact]
-    public void AFieldNumberBelow1000UnderAFrankenSpoOwnedClassIsAWarningAndTheClassStillGenerates()
+    public void AFieldNumberBelow1000UnderAFrelisSpoOwnedClassIsAWarningAndTheClassStillGenerates()
     {
         var owned = GeneratorHarness.NamedReferenceOf("Frelis.SPO.Fake", Usings + $"[SpoEntity(\"{RootId}\")] public abstract partial class Party : SPOBaseObject {{ [SpoField(1)] public string Name {{ get => field; set => SetPropertyValue(nameof(Name), ref field, value); }} = \"\"; }}");
 

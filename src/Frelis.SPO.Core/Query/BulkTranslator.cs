@@ -117,7 +117,7 @@ internal static class BulkTranslator
         return sets;
     }
 
-    // The key, the tenant and company, the audit, soft-delete and version columns are written by FrankenSPO or by nobody.
+    // The key, the tenant and company, the audit, soft-delete and version columns are written by Frelis SPO or by nobody.
     private static bool IsProtected(EntityInfo info, int column) =>
         info.IsKeyColumn(column) || column == info.CreatedColumn || column == info.ModifiedColumn || column == info.IsDeletedColumn || column == info.DeletedAtColumn
         || column == info.VersionColumn || column == info.CreatedByColumn || column == info.ModifiedByColumn || column == info.DeletedByColumn

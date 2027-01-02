@@ -195,15 +195,15 @@ public sealed class AppUpdateLifecycleTests
         using var replayed = new AlApplication();
         using var replayModel = AlApplication.Model(AlRelease.Last);
         SpoMigrationVerifier.ReplayMatchesModel(replayModel, replayed.ConnectionString);
-        Assert.Equal(migrated.Schema().Where(NotFrankenSpo), replayed.Schema().Where(NotFrankenSpo));
+        Assert.Equal(migrated.Schema().Where(NotFrelisSpo), replayed.Schema().Where(NotFrelisSpo));
 
         // Both databases pass the full structure check of the last release.
         using var check = AlApplication.Model(AlRelease.Last, SpoSchemaMode.CheckOnly);
         foreach (var database in new[] { migrated, created })
             check.OpenObjectSpace(database.ConnectionString, AlApplication.Context(AlApplication.Units[0])).Dispose();
 
-        // A replay writes no history and no run records, so FrankenSPO's own two tables are left out of that comparison.
-        static bool NotFrankenSpo(string line) => !line.StartsWith("spo_migrations ", StringComparison.Ordinal) && !line.StartsWith("spo_update_script ", StringComparison.Ordinal);
+        // A replay writes no history and no run records, so Frelis SPO's own two tables are left out of that comparison.
+        static bool NotFrelisSpo(string line) => !line.StartsWith("spo_migrations ", StringComparison.Ordinal) && !line.StartsWith("spo_update_script ", StringComparison.Ordinal);
     }
 
     [Fact]

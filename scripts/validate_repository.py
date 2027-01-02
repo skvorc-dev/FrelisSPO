@@ -293,8 +293,8 @@ for expected_problem in (
         )
 
 # Feature comparison validation (D-96, card P1.F13.4a):
-# - Every non-FrankenSPO cell with value != 'not verified' requires an https:// source link and YYYY-MM-DD checked_on date.
-# - FrankenSPO's column matches docs/compatibility/features.json ('tested'/'provider-verified'/'release-ready' => 'yes', else 'no' with a note).
+# - Every cell of another product with value != 'not verified' requires an https:// source link and YYYY-MM-DD checked_on date.
+# - Frelis SPO's column matches docs/compatibility/features.json ('tested'/'provider-verified'/'release-ready' => 'yes', else 'no' with a note).
 # - Generated site/comparison.md matches scripts/generate_comparison.py output.
 COMPARISON_ALLOWED_VALUES = {"yes", "partly", "no", "not applicable", "not verified"}
 COMPARISON_VERIFIED_SPO_STATUSES = {"tested", "provider-verified", "release-ready"}
@@ -313,8 +313,8 @@ def check_feature_comparison(comparison_data, features_manifest, generated_page_
 
     products = comparison_data.get("products") or []
     product_ids = [p.get("id") for p in products]
-    if "frankenspo" not in product_ids:
-        problems.append("comparison.json: products must include 'frankenspo'")
+    if "frelis-spo" not in product_ids:
+        problems.append("comparison.json: products must include 'frelis-spo'")
 
     sections = comparison_data.get("sections") or []
     section_ids = {s.get("id") for s in sections}
@@ -335,7 +335,7 @@ def check_feature_comparison(comparison_data, features_manifest, generated_page_
                 problems.append(f"comparison.json/{feature}/{pid}: invalid value '{val}'")
                 continue
 
-            if pid != "frankenspo" and val != "not verified":
+            if pid != "frelis-spo" and val != "not verified":
                 source = (cell.get("source") or "").strip()
                 checked = (cell.get("checked_on") or "").strip()
                 if not source.startswith("https://"):
@@ -345,17 +345,17 @@ def check_feature_comparison(comparison_data, features_manifest, generated_page_
                 if val == "partly" and not (cell.get("note") or "").strip():
                     problems.append(f"comparison.json/{feature}/{pid}: value 'partly' requires a note")
 
-        fkey = row.get("frankenspo_feature_key")
-        spo_cell = cells.get("frankenspo")
+        fkey = row.get("frelis_spo_feature_key")
+        spo_cell = cells.get("frelis-spo")
         if not fkey:
-            problems.append(f"comparison.json/{feature}: missing frankenspo_feature_key")
+            problems.append(f"comparison.json/{feature}: missing frelis_spo_feature_key")
         elif spo_cell is not None:
             if fkey.startswith("provider:"):
                 status = features_manifest["providers"].get(fkey.removeprefix("provider:"))
             else:
                 status = features_manifest["features"].get(fkey)
             if status is None:
-                problems.append(f"comparison.json/{feature}: frankenspo_feature_key '{fkey}' not found in features.json")
+                problems.append(f"comparison.json/{feature}: frelis_spo_feature_key '{fkey}' not found in features.json")
             else:
                 if status in COMPARISON_VERIFIED_SPO_STATUSES:
                     expected_val = "yes"
@@ -365,10 +365,10 @@ def check_feature_comparison(comparison_data, features_manifest, generated_page_
                     expected_val = "no"
                 if spo_cell.get("value") != expected_val:
                     problems.append(
-                        f"comparison.json/{feature}/frankenspo: expected '{expected_val}' from features.json ({fkey}={status}), found '{spo_cell.get('value')}'"
+                        f"comparison.json/{feature}/frelis-spo: expected '{expected_val}' from features.json ({fkey}={status}), found '{spo_cell.get('value')}'"
                     )
                 if expected_val in {"no", "partly"} and not (spo_cell.get("note") or "").strip():
-                    problems.append(f"comparison.json/{feature}/frankenspo: '{expected_val}' cell requires a note explaining the scope or unavailable status")
+                    problems.append(f"comparison.json/{feature}/frelis-spo: '{expected_val}' cell requires a note explaining the scope or unavailable status")
 
     if generated_page_path is not None:
         import sys as _sys
@@ -397,7 +397,7 @@ neg_data = {
     "schema_version": 1,
     "updated_on": "2026-11-22",
     "products": [
-        {"id": "frankenspo", "name": "FrankenSPO"},
+        {"id": "frelis-spo", "name": "Frelis SPO"},
         {"id": "efcore", "name": "EF Core"},
     ],
     "sections": [{"id": "querying", "title": "Querying"}],
@@ -405,9 +405,9 @@ neg_data = {
         {
             "section": "querying",
             "feature": "Database views",
-            "frankenspo_feature_key": "views",
+            "frelis_spo_feature_key": "views",
             "cells": {
-                "frankenspo": {"value": "no", "source": "https://example.invalid/features.json", "checked_on": "2026-11-22", "note": "Planned"},
+                "frelis-spo": {"value": "no", "source": "https://example.invalid/features.json", "checked_on": "2026-11-22", "note": "Planned"},
                 "efcore": {"value": "no", "source": None, "checked_on": "2026-11-22"},
             },
         }
@@ -428,7 +428,7 @@ except ValueError as error:
 if problem := check_reference():
     raise SystemExit(problem)
 
-print("FrankenSPO repository validation passed")
+print("Frelis SPO repository validation passed")
 
 if sys.argv[1:]:
     if sys.argv[1] != "--sample-smoke":

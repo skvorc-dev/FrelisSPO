@@ -32,7 +32,7 @@ public sealed class SpanModule : ISpoModule
 }
 
 /// <summary>
-/// The spans of FrankenSPO (card P1.F23.2, D-120): an operation span per commit, query, keyed load and get-by-key with the listed tags, statement spans by the
+/// The spans of Frelis SPO (card P1.F23.2, D-120): an operation span per commit, query, keyed load and get-by-key with the listed tags, statement spans by the
 /// provider and the switch, the error status of a failed commit, and no value, file path or connection string in any tag. On every provider, with a real database.
 /// </summary>
 public abstract class ActivityTests(ProviderFixture fixture) : ConformanceTests(fixture)

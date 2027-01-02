@@ -218,7 +218,7 @@ internal sealed partial class SpoObjectSpace
             return await RunNestedBlockAsync(async, outer, body, ct);
         }
 
-        // In the application's own transaction the block is a savepoint; FrankenSPO did not start that transaction (D-59), so it
+        // In the application's own transaction the block is a savepoint; Frelis SPO did not start that transaction (D-59), so it
         // can neither choose its level nor run it again.
         // Not opened yet means a connection of a data layer, which is never the application's (it opens at the block's first statement).
         var inApplicationTransaction = opened is IApplicationTransactionConnection { InApplicationTransaction: true };

@@ -343,7 +343,7 @@ public sealed partial class SqlServerProvider : ISpoProvider, Frelis.SPO.Core.Da
         Volatile.Write(ref databaseChecked, 1);
     }
 
-    // The hook runs before any FrankenSPO SQL. A failure becomes a coded exception that keeps the hook's exception (D-57).
+    // The hook runs before any Frelis SPO SQL. A failure becomes a coded exception that keeps the hook's exception (D-57).
     private void RunConnectionHook(SqlConnection connection)
     {
         if (connectionOpened is null)

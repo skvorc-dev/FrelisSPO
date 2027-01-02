@@ -7,7 +7,7 @@ using Xunit;
 namespace Frelis.SPO.Tests.Benchmarks;
 
 /// <summary>
-/// Every side of the line-of-business scenarios reads the columns FrankenSPO reads. What FrankenSPO reads is taken from the statement it renders;
+/// Every side of the line-of-business scenarios reads the columns Frelis SPO reads. What Frelis SPO reads is taken from the statement it renders;
 /// EF Core's from its statement; Dapper and the hand-written baseline select the lists of LobSql.
 /// </summary>
 public sealed partial class LineOfBusinessColumnTests
@@ -16,7 +16,7 @@ public sealed partial class LineOfBusinessColumnTests
     [InlineData(LobMode.Plain)]
     [InlineData(LobMode.Company)]
     [InlineData(LobMode.Secured)]
-    public void EverySideReadsTheColumnsFrankenSpoReads(LobMode mode)
+    public void EverySideReadsTheColumnsFrelisSpoReads(LobMode mode)
     {
         using var environment = new LobEnvironment(mode, LobProvider.Sqlite);
         using var space = environment.Open();
@@ -52,9 +52,9 @@ public sealed partial class LineOfBusinessColumnTests
         Assert.Equal(mode == LobMode.Secured, row.TenantId is not null);
     }
 
-    private static void Same(string frankenSpo, string efCore, string listed, Type dapperRow)
+    private static void Same(string frelisSpo, string efCore, string listed, Type dapperRow)
     {
-        var expected = Selected(frankenSpo);
+        var expected = Selected(frelisSpo);
         Assert.NotEmpty(expected);
         Assert.Equal(expected, Selected(efCore));
         Assert.Equal(expected, Sorted(listed.Split(", ")));

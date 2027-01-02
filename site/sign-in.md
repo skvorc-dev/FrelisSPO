@@ -13,6 +13,7 @@ there as `nuget.config`:
 ```xml
 <configuration>
   <packageSources>
+    <clear />
     <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
     <add key="frelis" value="./frelis-packages" />
   </packageSources>
